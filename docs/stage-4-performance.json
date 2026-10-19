@@ -1,0 +1,55 @@
+{
+  "date": "2026-10-18",
+  "seed": "stage4-qa-20261018",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "settings": "defaults",
+  "method": "Existing uncapped wall-clock FrameMetrics; independent four-second input windows reset on entering gameplay. HUD snapshots update at 250ms intervals.",
+  "samples": [
+    {
+      "scenario": "Walking with held pickaxe",
+      "metrics": {
+        "fps": 239.51522119230643,
+        "p95": 4.2999999999883585,
+        "max": 8.400000000008731,
+        "hitches": 0,
+        "samples": 1000
+      },
+      "player": {
+        "state": "Walking",
+        "grounded": true,
+        "crouching": false,
+        "x": -54.9814567565918,
+        "y": 4.067137241363525,
+        "z": 71.01103973388672,
+        "stamina": 100,
+        "colliders": 183,
+        "flying": false
+      }
+    },
+    {
+      "scenario": "Stage4 streaming 1/2",
+      "metrics": {
+        "fps": 206.23891188645726,
+        "p95": 8.30000000000291,
+        "max": 25.10000000000582,
+        "hitches": 0,
+        "samples": 837
+      },
+      "chunks": "89 / 89"
+    },
+    {
+      "scenario": "Stage4 streaming 2/2",
+      "metrics": {
+        "fps": 219.32325824541422,
+        "p95": 4.30000000000291,
+        "max": 25,
+        "hitches": 0,
+        "samples": 923
+      },
+      "chunks": "98 / 98"
+    }
+  ]
+}

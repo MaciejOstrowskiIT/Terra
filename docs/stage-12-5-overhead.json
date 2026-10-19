@@ -1,0 +1,55 @@
+{
+  "feature": "profiler-overhead",
+  "baseline": {
+    "interval": {
+      "count": 1440,
+      "average": 4.166736111111115,
+      "max": 4.400000000008731,
+      "p95": 4.30000000000291,
+      "p99": 4.30000000000291,
+      "fps": 239.99600006666532,
+      "low1": 231.12480739578135
+    },
+    "cpu": {
+      "count": 1440,
+      "average": 1.4254861114339696,
+      "max": 3.199999988079071,
+      "p95": 2,
+      "p99": 2.5,
+      "fps": 701.515077543652,
+      "low1": 351.28805581380044
+    },
+    "draws": 133,
+    "triangles": 203256,
+    "heap": 145130823.49027777
+  },
+  "test": {
+    "interval": {
+      "count": 1426,
+      "average": 4.207713884992986,
+      "max": 8.5,
+      "p95": 4.30000000000291,
+      "p99": 4.400000000008731,
+      "fps": 237.65874470850983,
+      "low1": 124.58471760797946
+    },
+    "cpu": {
+      "count": 1426,
+      "average": 1.5253856942412898,
+      "max": 7.399999976158142,
+      "p95": 2.100000023841858,
+      "p99": 5.699999988079071,
+      "fps": 655.5719014379437,
+      "low1": 164.1137857078197
+    },
+    "draws": 133,
+    "triangles": 203256,
+    "heap": 143730438.90953717
+  },
+  "fpsDifference": -2.3372553581554882,
+  "drawDifference": 0,
+  "triangleDifference": 0,
+  "cpuDifference": 0.09989958280732014,
+  "memoryDifference": -1400384.5807406008,
+  "note": "Observed sequential A/B correlation, not isolated per-object GPU cost. 2 s warmup each phase, paused simulation, fixed resolution/camera. Heap is browser-wide and GC-sensitive."
+}

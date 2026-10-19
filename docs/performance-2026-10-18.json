@@ -1,0 +1,297 @@
+{
+  "date": "2026-10-18",
+  "seed": "alpine-2408",
+  "productionViewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "developmentViewport": {
+    "width": 781,
+    "height": 672
+  },
+  "settings": {
+    "renderDistance": 5,
+    "chunkSize": 128,
+    "terrainSegments": 64,
+    "vegetationDensity": 1
+  },
+  "method": "Wall-clock animation frame intervals from existing FrameMetrics DOM diagnostics. Reset on each Enter world; snapshots taken immediately after 4-second held input. Some final HUD snapshots lag by up to 250ms. Performance checks exclude loading and native Pointer Lock mouse-look.",
+  "results": [
+    {
+      "scenario": "WebGPU idle",
+      "metrics": {
+        "fps": 234.0892465252378,
+        "p95": 4.300000000001091,
+        "max": 16.700000000000728,
+        "hitches": 0,
+        "samples": 992
+      },
+      "player": {
+        "state": "Standing",
+        "grounded": true,
+        "crouching": false,
+        "x": -9.005066871643066,
+        "y": 22.776628494262695,
+        "z": -25.00579071044922,
+        "stamina": 100,
+        "colliders": 72,
+        "flying": false
+      }
+    },
+    {
+      "scenario": "WebGPU walking right 4s",
+      "metrics": {
+        "fps": 234.45414636499584,
+        "p95": 4.399999999999636,
+        "max": 16.700000000000728,
+        "hitches": 0,
+        "samples": 972
+      },
+      "player": {
+        "state": "Walking",
+        "grounded": true,
+        "crouching": false,
+        "x": 1.5930339097976685,
+        "y": 24.84390640258789,
+        "z": -29.969398498535156,
+        "stamina": 100,
+        "colliders": 104,
+        "flying": false
+      }
+    },
+    {
+      "scenario": "WebGPU sprint 4s",
+      "metrics": {
+        "fps": 232.6950705386372,
+        "p95": 4.30000000000291,
+        "max": 12.600000000002183,
+        "hitches": 0,
+        "samples": 988
+      },
+      "player": {
+        "state": "Sprinting",
+        "grounded": true,
+        "crouching": false,
+        "x": 11.234642028808594,
+        "y": 25.42689323425293,
+        "z": -43.48671340942383,
+        "stamina": 27.70000000000063,
+        "colliders": 104,
+        "flying": false
+      }
+    },
+    {
+      "scenario": "WebGPU diagonal sprint 4s",
+      "metrics": {
+        "fps": 236.12893850960245,
+        "p95": 4.30000000000291,
+        "max": 12.19999999999709,
+        "hitches": 0,
+        "samples": 975
+      },
+      "player": {
+        "state": "Sprinting",
+        "grounded": true,
+        "crouching": false,
+        "x": 23.818710327148438,
+        "y": 24.70716094970703,
+        "z": -63.85528564453125,
+        "stamina": 7.266666666666651,
+        "colliders": 104,
+        "flying": false
+      }
+    },
+    {
+      "scenario": "WebGPU fast streaming 1/3 4s",
+      "metrics": {
+        "fps": 228.23817409460742,
+        "p95": 4.30000000000291,
+        "max": 24.80000000000291,
+        "hitches": 0,
+        "samples": 951
+      },
+      "coordinates": "23 / 24 / -610",
+      "chunks": "89 / 89",
+      "drawCalls": "",
+      "triangles": ""
+    },
+    {
+      "scenario": "WebGPU fast streaming 2/3 4s",
+      "metrics": {
+        "fps": 216.28561552515902,
+        "p95": 4.5,
+        "max": 24.89999999999418,
+        "hitches": 0,
+        "samples": 876
+      },
+      "coordinates": "23 / 24 / -1205",
+      "chunks": "98 / 98",
+      "drawCalls": "",
+      "triangles": ""
+    },
+    {
+      "scenario": "WebGPU fast streaming 3/3 4s",
+      "metrics": {
+        "fps": 183.05850019630952,
+        "p95": 8.5,
+        "max": 33.400000000001455,
+        "hitches": 0,
+        "samples": 746
+      },
+      "coordinates": "23 / 24 / -1753",
+      "chunks": "98 / 98",
+      "drawCalls": "",
+      "triangles": ""
+    },
+    {
+      "scenario": "WebGPU tree hits + fall + save 4s",
+      "metrics": {
+        "fps": 237.60353035803615,
+        "p95": 4.30000000000291,
+        "max": 8.400000000008731,
+        "hitches": 0,
+        "samples": 1093
+      },
+      "save": {
+        "seed": "alpine-2408",
+        "resources": {
+          "wood": 30,
+          "stone": 0
+        },
+        "selectedSlot": 1,
+        "touched": 1,
+        "removedCount": 1,
+        "recentRemoved": [
+          "r1:alpine-2408:128:0,-1:tree:128"
+        ],
+        "target": null,
+        "save": "Progress saved"
+      }
+    },
+    {
+      "scenario": "WebGPU rock hits + fragments + save 4s",
+      "metrics": {
+        "fps": 231.66023166023194,
+        "p95": 4.30000000000291,
+        "max": 20.90000000000873,
+        "hitches": 0,
+        "samples": 1056
+      },
+      "save": {
+        "seed": "alpine-2408",
+        "resources": {
+          "wood": 30,
+          "stone": 24
+        },
+        "selectedSlot": 2,
+        "touched": 2,
+        "removedCount": 2,
+        "recentRemoved": [
+          "r1:alpine-2408:128:0,-1:tree:128",
+          "r1:alpine-2408:128:0,-1:rock:21"
+        ],
+        "target": null,
+        "save": "Progress saved"
+      }
+    },
+    {
+      "scenario": "WebGL2 walking 4s",
+      "metrics": {
+        "fps": 232.49048461780887,
+        "p95": 4.300000000000182,
+        "max": 20.900000000001455,
+        "hitches": 0,
+        "samples": 959
+      },
+      "player": {
+        "state": "Walking",
+        "grounded": true,
+        "crouching": false,
+        "x": 1.6537657976150513,
+        "y": 24.85850715637207,
+        "z": -30.029069900512695,
+        "stamina": 100,
+        "colliders": 102,
+        "flying": false
+      }
+    },
+    {
+      "scenario": "WebGL2 fast streaming 1/3 4s",
+      "metrics": {
+        "fps": 229.60635376203078,
+        "p95": 4.300000000001091,
+        "max": 21,
+        "hitches": 0,
+        "samples": 928
+      },
+      "coordinates": "2 / 26 / -558",
+      "chunks": "89 / 89"
+    },
+    {
+      "scenario": "WebGL2 fast streaming 2/3 4s",
+      "metrics": {
+        "fps": 221.81843924770507,
+        "p95": 4.299999999999272,
+        "max": 37.5,
+        "hitches": 0,
+        "samples": 940
+      },
+      "coordinates": "2 / 26 / -1161",
+      "chunks": "90 / 98"
+    },
+    {
+      "scenario": "WebGL2 fast streaming 3/3 4s",
+      "metrics": {
+        "fps": 206.83431303202528,
+        "p95": 8.399999999997817,
+        "max": 29.200000000000728,
+        "hitches": 0,
+        "samples": 848
+      },
+      "coordinates": "2 / 26 / -1717",
+      "chunks": "98 / 98"
+    },
+    {
+      "scenario": "Dev5173 WebGPU walking 4s",
+      "metrics": {
+        "fps": 238.09523809523415,
+        "p95": 4.299999999930151,
+        "max": 16.599999999976717,
+        "hitches": 0,
+        "samples": 1006
+      },
+      "player": {
+        "state": "Walking",
+        "grounded": true,
+        "crouching": false,
+        "x": 1.663438081741333,
+        "y": 24.8601016998291,
+        "z": -30.04020118713379,
+        "stamina": 100,
+        "colliders": 104,
+        "flying": false
+      }
+    },
+    {
+      "scenario": "Dev5173 WebGPU sprint 4s",
+      "metrics": {
+        "fps": 239.99616389747882,
+        "p95": 4.299999999930151,
+        "max": 4.400000000023283,
+        "hitches": 0,
+        "samples": 1001
+      },
+      "player": {
+        "state": "Sprinting",
+        "grounded": true,
+        "crouching": false,
+        "x": 11.188323974609375,
+        "y": 25.43083381652832,
+        "z": -43.414306640625,
+        "stamina": 28.300000000000633,
+        "colliders": 104,
+        "flying": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "apiVersion":1,
+  "id":"vertical-example",
+  "version":"1.0.0",
+  "name":"Vertical access example",
+  "description":"Disabled example of a namespaced climbable building using the existing ladder model and snapping API.",
+  "content":{"buildings":{"add":[{
+    "id":"vertical-example:quick-ladder","name":"Quick Wooden Ladder","model":"ladder","category":"Vertical Access","icon":"ladder",
+    "description":"A lighter climbable ladder. E attaches; W/S climb; Space releases.","health":160,
+    "costs":[{"itemId":"wood","quantity":16}],"refund":[{"itemId":"wood","quantity":16}],
+    "terrain":false,"foundation":false,"footprint":[[-0.55,-0.4],[0.55,-0.4],[0.55,0.65],[-0.55,0.65]],"sockets":[],
+    "connectors":[
+      {"id":"wall","target":"ladder-mount","position":[0,0,0],"yaw":0,"opposite":false,"rotationStep":6.283185307179586},
+      {"id":"hatch-top","target":"ladder-top","position":[0,3,0],"yaw":0,"opposite":false,"rotationStep":6.283185307179586}
+    ],
+    "climb":{"height":3,"width":0.9,"offset":[0,0,0],"speed":2.5,"stamina":6,"reach":1.6,"topExit":[0,3,-1.2],"bottomExit":[0,0,-0.8]},
+    "collisions":[{"half":[0.045,1.425,0.045],"center":[-0.5,1.425,0.55]},{"half":[0.045,1.425,0.045],"center":[0.5,1.425,0.55]},{"half":[0.45,1.4,0.035],"center":[0,1.4,0.58]}]
+  }]}}
+}

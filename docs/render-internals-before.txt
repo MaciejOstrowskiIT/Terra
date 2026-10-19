@@ -1,0 +1,66 @@
+Backend
+WebGPU
+Sampled GPU render passes
+0.26 ms
+Sampled GPU render-pass sum, asynchronous (4 Hz); not CPU submission time
+CPU render submission
+2.1 ms
+Not GPU execution time
+Draw calls
+199
+Render calls
+2
+Common renderer Info: not a hardware render-pass count
+Compute calls
+0
+Dispatch workgroup counts: N/A
+Physical canvas
+1280 × 624
+Pixel ratio
+0.5
+Shadow map
+false
+
+Hardware render-pass count, buffer allocation count and exact VRAM: N/A; Three r180 common Info does not expose them. No postprocessing pipeline exists. Timestamp reads run at most 4 Hz, one pending promise; timers are off outside detailed capture.
+
+Renderer internals · synchronous CPU
+
+Nested timings overlap. Shader graph build is separate from pipeline creation and buffer uploads. Slow records retain object/material identity where available; these are not GPU execution times.
+
+Cached node builders: 190 · pipelines: 38 · vertex / fragment programs: 23 / 34
+
+Operation	Calls	Mean ms	Max ms	Σ ms
+render.nodes.build	152	11.82	18.8 ms	1,796.7
+render.pass.begin	1,854	0.04	0.5 ms	72.9
+render.attributes.upload	1,853	0.02	0.2 ms	32.7
+render.pass.finish	1,854	0.02	0.3 ms	29.1
+render.attributes.create	951	0.01	0.2 ms	10.7
+render.bindings.create	356	0.02	0.2 ms	7.6
+render.program.create	25	0.08	0.6 ms	1.9
+render.pipeline.create	19	0.07	0.3 ms	1.3
+render.bindings.recreate	160	0	0.1 ms	0.7
+Frame	Slow operation	CPU ms	Object	Material	Category
+526	nodes.build	15 ms	rock instances #805	MeshStandardNodeMaterial #25	Vegetation
+526	nodes.build	18.8 ms	grass instances #573	MeshStandardNodeMaterial #22	Vegetation
+38	nodes.build	16.7 ms	bush instances #927	MeshStandardNodeMaterial #26	Vegetation
+38	nodes.build	13.8 ms	rock instances #917	MeshStandardNodeMaterial #25	Vegetation
+38	nodes.build	14.8 ms	grass instances #925	MeshStandardNodeMaterial #22	Vegetation
+38	nodes.build	13.1 ms	grass instances #923	MeshStandardNodeMaterial #22	Vegetation
+38	nodes.build	13.4 ms	mushrooms instances #931	MeshStandardNodeMaterial #28	Vegetation
+38	nodes.build	10.6 ms	trunk instances #915	MeshStandardNodeMaterial #22	Vegetation
+38	nodes.build	10.7 ms	berries instances #929	MeshStandardNodeMaterial #27	Vegetation
+38	nodes.build	13.6 ms	edible-plant instances #933	MeshStandardNodeMaterial #29	Vegetation
+38	nodes.build	10.4 ms	grass instances #919	MeshStandardNodeMaterial #22	Vegetation
+38	nodes.build	10.4 ms	grass instances #921	MeshStandardNodeMaterial #22	Vegetation
+38	nodes.build	11 ms	trunk instances #913	MeshStandardNodeMaterial #22	Vegetation
+38	nodes.build	12.4 ms	trunk instances #909	MeshStandardNodeMaterial #22	Vegetation
+38	nodes.build	11.2 ms	trunk instances #905	MeshStandardNodeMaterial #22	Vegetation
+38	nodes.build	10.9 ms	trunk instances #901	MeshStandardNodeMaterial #22	Vegetation
+38	nodes.build	13.3 ms	tree instances #911	MeshStandardNodeMaterial #22	Vegetation
+38	nodes.build	12.5 ms	tree instances #907	MeshStandardNodeMaterial #22	Vegetation
+38	nodes.build	10.4 ms	tree instances #903	MeshStandardNodeMaterial #22	Vegetation
+38	nodes.build	11.3 ms	tree instances #899	MeshStandardNodeMaterial #22	Vegetation
+37	nodes.build	13.5 ms	bush instances #889	MeshStandardNodeMaterial #26	Vegetation
+37	nodes.build	14.1 ms	rock instances #881	MeshStandardNodeMaterial #25	Vegetation
+37	nodes.build	15.4 ms	grass instances #887	MeshStandardNodeMaterial #22	Vegetation
+37	nodes.build	14.8 ms	grass instances #885	MeshStandardNodeMaterial #22	Vegetation
