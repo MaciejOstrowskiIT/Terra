@@ -15,6 +15,9 @@ export class InputManager {
   suspended = false;
   externalOverlay = false;
   useKey="KeyF";
+  lookMode: 'normal' | 'swap-90' | 'swap-270' | 'swap' = 'normal';
+  invertX = false;
+  invertY = false;
   onToggleInventory: () => void = () => { };
   onToggleBuilding: () => void = () => { };
   onSecondary: () => void = () => { };
@@ -23,7 +26,16 @@ export class InputManager {
   onActiveChange: (active: boolean) => void = () => { };
   onAttackEnd: () => void = () => { };
   constructor(private canvas: HTMLCanvasElement) {
-    try{const key=localStorage.getItem("terra-use-key");if(key&&["KeyF","KeyG","KeyQ"].includes(key))this.useKey=key;}catch{}
+    try {
+      const key = localStorage.getItem("terra-use-key");
+      if (key && ["KeyF","KeyG","KeyQ"].includes(key)) this.useKey = key;
+      const mode = new URLSearchParams(location.search).get('lookMode') || localStorage.getItem('terra-look-mode');
+      if (mode && ['normal', 'swap-90', 'swap-270', 'swap'].includes(mode)) this.lookMode = mode as any;
+      const invX = new URLSearchParams(location.search).get('invertX') ?? localStorage.getItem('terra-invert-x');
+      if (invX !== null) this.invertX = invX === 'true' || invX === '1';
+      const invY = new URLSearchParams(location.search).get('invertY') ?? localStorage.getItem('terra-invert-y');
+      if (invY !== null) this.invertY = invY === 'true' || invY === '1';
+    } catch {}
     canvas.tabIndex = 0;
     const opts = { signal: this.abort.signal };
     document.addEventListener('keydown', e => {
@@ -82,8 +94,23 @@ export class InputManager {
         this.rightDistance += Math.abs(e.movementX) + Math.abs(e.movementY);
       if (this.editing(e.target) || (!this.locked && !(this.drag && (e.buttons & 2) !== 0 && e.target === canvas)))
         return;
-      this.dx += e.movementX;
-      this.dy += e.movementY;
+
+      let mx = e.movementX;
+      let my = e.movementY;
+
+      if (this.lookMode === 'swap') {
+        const tmp = mx; mx = my; my = tmp;
+      } else if (this.lookMode === 'swap-90') {
+        const tmp = mx; mx = my; my = -tmp;
+      } else if (this.lookMode === 'swap-270') {
+        const tmp = mx; mx = -my; my = tmp;
+      }
+
+      if (this.invertX) mx = -mx;
+      if (this.invertY) my = -my;
+
+      this.dx += mx;
+      this.dy += my;
     }, opts);
     document.addEventListener('pointerlockchange', () => {
       if (this.locked && !this.requestedLock) {

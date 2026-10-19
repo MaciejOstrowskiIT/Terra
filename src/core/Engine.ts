@@ -271,7 +271,22 @@ export class Engine {
     ]});
     const performanceTools=this.panel.gui.addFolder('Performance profiler');performanceTools.add({hud:()=>this.profiling.toggleHUD()},'hud').name('Toggle HUD (F9)');performanceTools.add({tools:()=>this.profiling.togglePanel()},'tools').name('Open DevTools (F10)');performanceTools.close();
     const inputSettings=this.panel.gui.addFolder('Controls');
-    inputSettings.add(this.input,'useKey',{F:'KeyF',G:'KeyG',Q:'KeyQ'}).name('Use food / drink').onChange((key:string)=>{try{localStorage.setItem('terra-use-key',key);}catch{}});inputSettings.close();
+    inputSettings.add(this.input,'useKey',{F:'KeyF',G:'KeyG',Q:'KeyQ'}).name('Use food / drink').onChange((key:string)=>{try{localStorage.setItem('terra-use-key',key);}catch{}});
+    inputSettings.add(this.input, 'lookMode', {
+      'Normal (PC)': 'normal',
+      'Rotate 90° (Android Pad)': 'swap-90',
+      'Rotate 270° (Android Pad)': 'swap-270',
+      'Swap X / Y': 'swap'
+    }).name('Touchpad / Look axes').onChange((val: string) => {
+      try { localStorage.setItem('terra-look-mode', val); } catch {}
+    });
+    inputSettings.add(this.input, 'invertX').name('Invert X').onChange((val: boolean) => {
+      try { localStorage.setItem('terra-invert-x', String(val)); } catch {}
+    });
+    inputSettings.add(this.input, 'invertY').name('Invert Y').onChange((val: boolean) => {
+      try { localStorage.setItem('terra-invert-y', String(val)); } catch {}
+    });
+    inputSettings.close();
     const combatSettings=this.panel.gui.addFolder('Combat');
     combatSettings.add(this.mutations.combatSettings,'cameraShake').name('Camera shake').listen().onChange(()=>this.mutations.survival.onChange());
     combatSettings.add(this.mutations.combatSettings,'floatingNumbers').name('Damage numbers').listen().onChange(()=>this.mutations.survival.onChange());combatSettings.close();
