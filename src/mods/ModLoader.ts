@@ -112,8 +112,12 @@ function canonical(value:unknown):string {
 }
 export async function fingerprint(value:unknown):Promise<string>{
   const bytes=new TextEncoder().encode(canonical(value));
-  const hash=await crypto.subtle.digest('SHA-256',bytes);
-  return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+  if(typeof crypto!=='undefined'&&crypto.subtle?.digest){
+    const hash=await crypto.subtle.digest('SHA-256',bytes);
+    return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+  }
+  let h=0;for(let i=0;i<bytes.length;i++)h=Math.imul(31,h)+bytes[i]|0;
+  return Math.abs(h).toString(16).padStart(16,'0');
 }
 
 export interface BundledPlugin {load:()=>Promise<{default:TerraMod}>;source:()=>Promise<string>}
