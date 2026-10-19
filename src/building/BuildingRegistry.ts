@@ -358,8 +358,8 @@ for (const [ id, name, opening ] of [
       id: 'hatch',
       type: 'hatch-opening' as const,
       position: [ 0, 0, 0 ] as Vec3,
-      yaw: 0
-    }, {id: 'ladder', type: 'ladder-top' as const, position: [ 0, 0, 0 ] as Vec3, yaw: 0} ] : [ {
+      yaw: Math.PI
+    }, {id: 'ladder', type: 'ladder-top' as const, position: [ 0, 0, -0.25 ] as Vec3, yaw: 0} ] : [ {
       id: 'stair-run',
       type: 'stairs-opening' as const,
       position: [ 0, 0, 0 ] as Vec3,
@@ -394,7 +394,7 @@ define('ladder', 'Wooden Ladder', 12, {
     speed: 5,
     stamina: 5,
     reach: 1.6,
-    topExit: [ 0, 3, 1.2 ],
+    topExit: [ 1, 3, 0.2 ],
     bottomExit: [ 0, 0, -.8 ]
   },
   connectors: [ {
@@ -404,7 +404,7 @@ define('ladder', 'Wooden Ladder', 12, {
     yaw: 0,
     opposite: false,
     rotationStep: PI * 2
-  }, {id: 'hatch-top', target: 'ladder-top', position: [ 0, 3, 0 ], yaw: 0, opposite: false, rotationStep: PI * 2} ],
+  }, {id: 'hatch-top', target: 'ladder-top', position: [ 0, 3, -0.5 ], yaw: 0, opposite: false, rotationStep: PI * 2} ],
   footprint: [ [ -.55, -.4 ], [ .55, -.4 ], [ .55, .65 ], [ -.55, .65 ] ],
   collisions: [ box([ .045, 1.425, .045 ], [ -.5, 1.425, .55 ]), box([ .045, 1.425, .045 ], [ .5, 1.425, .55 ]), box([ .5, 1.4, .035 ], [ 0, 1.4, .58 ]) ]
 });
