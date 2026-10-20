@@ -9,8 +9,8 @@ import type {
   WaterVolumeSystem,
   WaterSample,
 } from "../water/WaterVolumeSystem";
-import { FishingService } from "./FishingService";
-import { rodRegistry } from "./FishingRegistry";
+import { FishingService } from "./FishingService.ts";
+import { rodRegistry } from "./FishingRegistry.ts";
 import { profiler } from "../profiling/PerformanceProfiler";
 import type { Vec3 } from "../building/BuildingRegistry";
 export function castFishing(
@@ -177,7 +177,7 @@ export class FishingWorld {
       return;
     }
     if (this.rodUid !== item.uid) {
-      this.service.cancel("Hold LMB to cast · one bait + line per cast");
+      this.service.cancel("Hold LMB to cast · bait may be lost on bites; line on snaps");
       this.rodUid = item.uid;
       this.held = false;
       this.hide();
