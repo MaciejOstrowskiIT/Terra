@@ -14,23 +14,23 @@ Cave rocks use node materials with a separate local-light set instead of the sur
 
 ## Gameplay and persistence
 
-| Feature | Behavior |
-| --- | --- |
-| Entrances | Dry hillside/mountain cuts, sinkholes and crevices; one or occasionally two per suitable network |
-| Cave biomes | Limestone, frozen and deep mineral; depth blends rock colors, climate and geology affect distribution |
-| Minerals | Copper, tin, iron and crystal; stable IDs, finite yield, progressive mining and normal tool wear |
-| Mines | Connected timber-supported drifts, sleepers/rails, lanterns, collapsed dead ends and three finite-loot crates |
-| Water | Level SDF-clipped pools in suitable terminal limestone basins, kept shallow and walkable |
-| Atmosphere | Pooled dust/drips, glowing mushrooms/crystals and filtered spatial ambience with short echoes |
-| Survival | Shelter excludes rain/wind, frozen caves are cold, and existing campfire heat is retained |
-| Torch warmth | Held torch adds 1.5°C local heat; placed torch adds up to 2°C within 2.5 m |
+| Feature      | Behavior                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------- |
+| Entrances    | Dry hillside/mountain cuts, sinkholes and crevices; one or occasionally two per suitable network              |
+| Cave biomes  | Limestone, frozen and deep mineral; depth blends rock colors, climate and geology affect distribution         |
+| Minerals     | Copper, tin, iron and crystal; stable IDs, finite yield, progressive mining and normal tool wear              |
+| Mines        | Connected timber-supported drifts, sleepers/rails, lanterns, collapsed dead ends and three finite-loot crates |
+| Water        | Level SDF-clipped pools in suitable terminal limestone basins, kept shallow and walkable                      |
+| Atmosphere   | Pooled dust/drips, glowing mushrooms/crystals and filtered spatial ambience with short echoes                 |
+| Survival     | Shelter excludes rain/wind, frozen caves are cold, and existing campfire heat is retained                     |
+| Torch warmth | Held torch adds 1.5°C local heat; placed torch adds up to 2°C within 2.5 m                                    |
 
-| Ore | Durability | Total yield | Minimum mining tier |
-| --- | ---: | ---: | --- |
-| Copper Ore | 180 | 12 | 1: stone pickaxe |
-| Tin Ore | 150 | 10 | 1: stone pickaxe |
-| Iron Ore | 260 | 14 | 2: reinforced pickaxe |
-| Crystal | 220 | 6 | 2: reinforced pickaxe |
+| Ore        | Durability | Total yield | Minimum mining tier   |
+| ---------- | ---------: | ----------: | --------------------- |
+| Copper Ore |        180 |          12 | 1: stone pickaxe      |
+| Tin Ore    |        150 |          10 | 1: stone pickaxe      |
+| Iron Ore   |        260 |          14 | 2: reinforced pickaxe |
+| Crystal    |        220 |           6 | 2: reinforced pickaxe |
 
 Mining uses `ResourceTargeting`, `GatheringSystem`, existing hit effects and atomic inventory mutations. No separate inventory or smelting system was added. Crates are ordinary persistent storage buildings with the shared UID allocator and transfer UI. Stable cave-crate tokens prevent re-seeding loot after refresh or unload, including after a crate is destroyed. Torch placement uses the existing building validation, colliders and persistent records.
 
@@ -51,21 +51,21 @@ Generation constants and network topology live in `CaveTypes.ts` and `CaveNetwor
 
 ## Significant changed files
 
-| Files | Responsibility |
-| --- | --- |
-| `src/underground/CaveTypes.ts`, `CaveNetworkGenerator.ts`, `CaveField.ts`, `CaveMeshGenerator.ts`, `CaveGeneration.ts`, `CaveSurface.ts` | Deterministic graph, sparse SDF extraction, real surface cuts |
-| `src/workers/cave.worker.ts`, `src/underground/UndergroundChunkManager.ts`, `CaveRegion.ts`, `UndergroundWorldManager.ts` | Async generation, streaming, matching colliders, integration and debug controls |
-| `src/underground/CaveBiomeManager.ts`, `UndergroundResourceGenerator.ts`, `DungeonGenerator.ts` | Biomes, minerals, formations and abandoned mines |
-| `src/underground/UndergroundLightingManager.ts`, `CaveAtmosphere.ts`, `UndergroundState.ts` | Local lighting, effects/audio and versioned metadata |
-| `src/core/Engine.ts`, `src/world/World.ts`, `Sky.ts`, `TerrainChunk.ts`, `ChunkManager.ts`, `types.ts` | Lifecycle, sunlight/weather/water separation and terrain hooks |
-| `src/physics/TerrainPhysicsManager.ts`, `src/player/PlayerSpawnManager.ts`, `src/wildlife/AnimalNavigation.ts` | Ore collider lookup, safe underground recovery and entrance avoidance |
-| `src/resources/ResourceTargeting.ts`, `HarvestingRules.ts`, `HarvestEffects.ts`, `ResourceIdentity.ts`, `GatheringSystem.ts` | Generalized harvest batches, ore yields, tiers and hit feedback |
-| `src/items/ItemRegistry.ts`, `src/crafting/RecipeRegistry.ts`, `src/combat/WeaponRegistry.ts`, `src/equipment/HeldItemRenderer.ts`, `src/ui/ItemIcons.ts`, `src/debug/GatheringHUD.ts` | Torch, pickaxe, mineral items, recipes, held models and HUD |
-| `src/building/BuildingRegistry.ts`, `BuildingGeometry.ts`, `BuildingController.ts`, `BuildingService.ts`, `BuildingRenderer.ts` | Placed torches, floor probes, crate persistence and shared fire lighting |
-| `src/survival/Environment.ts`, `src/weather/WeatherRenderer.ts`, `WeatherManager.ts` | Heat, underground shelter, weather exclusion and cave HUD |
-| `src/persistence/WorldMutationStore.ts`, `src/inventory/InventoryPersistence.ts` | Version 9 migration and cave mutations |
-| `tests/underground.test.ts`, `tests/cave-systems.test.ts` | 40 new unit/integration tests |
-| `index.html`, `src/style.css`, `README.md`, `docs/stage-11.md`, `docs/stage-11-cave.jpg` | UI labels, documentation and preview |
+| Files                                                                                                                                                                                  | Responsibility                                                                  |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `src/underground/CaveTypes.ts`, `CaveNetworkGenerator.ts`, `CaveField.ts`, `CaveMeshGenerator.ts`, `CaveGeneration.ts`, `CaveSurface.ts`                                               | Deterministic graph, sparse SDF extraction, real surface cuts                   |
+| `src/workers/cave.worker.ts`, `src/underground/UndergroundChunkManager.ts`, `CaveRegion.ts`, `UndergroundWorldManager.ts`                                                              | Async generation, streaming, matching colliders, integration and debug controls |
+| `src/underground/CaveBiomeManager.ts`, `UndergroundResourceGenerator.ts`, `DungeonGenerator.ts`                                                                                        | Biomes, minerals, formations and abandoned mines                                |
+| `src/underground/UndergroundLightingManager.ts`, `CaveAtmosphere.ts`, `UndergroundState.ts`                                                                                            | Local lighting, effects/audio and versioned metadata                            |
+| `src/core/Engine.ts`, `src/world/World.ts`, `Sky.ts`, `TerrainChunk.ts`, `ChunkManager.ts`, `types.ts`                                                                                 | Lifecycle, sunlight/weather/water separation and terrain hooks                  |
+| `src/physics/TerrainPhysicsManager.ts`, `src/player/PlayerSpawnManager.ts`, `src/wildlife/AnimalNavigation.ts`                                                                         | Ore collider lookup, safe underground recovery and entrance avoidance           |
+| `src/resources/ResourceTargeting.ts`, `HarvestingRules.ts`, `HarvestEffects.ts`, `ResourceIdentity.ts`, `GatheringSystem.ts`                                                           | Generalized harvest batches, ore yields, tiers and hit feedback                 |
+| `src/items/ItemRegistry.ts`, `src/crafting/RecipeRegistry.ts`, `src/combat/WeaponRegistry.ts`, `src/equipment/HeldItemRenderer.ts`, `src/ui/ItemIcons.ts`, `src/debug/GatheringHUD.ts` | Torch, pickaxe, mineral items, recipes, held models and HUD                     |
+| `src/building/BuildingRegistry.ts`, `BuildingGeometry.ts`, `BuildingController.ts`, `BuildingService.ts`, `BuildingRenderer.ts`                                                        | Placed torches, floor probes, crate persistence and shared fire lighting        |
+| `src/survival/Environment.ts`, `src/weather/WeatherRenderer.ts`, `WeatherManager.ts`                                                                                                   | Heat, underground shelter, weather exclusion and cave HUD                       |
+| `src/persistence/WorldMutationStore.ts`, `src/inventory/InventoryPersistence.ts`                                                                                                       | Version 9 migration and cave mutations                                          |
+| `tests/underground.test.ts`, `tests/cave-systems.test.ts`                                                                                                                              | 40 new unit/integration tests                                                   |
+| `index.html`, `src/style.css`, `README.md`, `docs/stage-11.md`, `docs/stage-11-cave.jpg`                                                                                               | UI labels, documentation and preview                                            |
 
 ## Validation results
 

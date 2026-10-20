@@ -1,9 +1,9 @@
-import {effectiveItem} from '../crafting/EquipmentStats';
-import { type ItemDefinition } from '../items/ItemRegistry';
-import type { ItemInstance } from '../items/ItemInstance';
-import type { WorldMutationStore } from '../persistence/WorldMutationStore';
+import { effectiveItem } from "../crafting/EquipmentStats";
+import { type ItemDefinition } from "../items/ItemRegistry";
+import type { ItemInstance } from "../items/ItemInstance";
+import type { WorldMutationStore } from "../persistence/WorldMutationStore";
 export class EquipmentService {
-  constructor(private store: WorldMutationStore) { }
+  constructor(private store: WorldMutationStore) {}
   get instance(): ItemInstance | null {
     return this.store.inventory.get(30 + this.store.selectedSlot);
   }
@@ -11,7 +11,8 @@ export class EquipmentService {
     return effectiveItem(this.instance);
   }
   get toolUid(): string | undefined {
-    return this.instance?.durability !== undefined ? this.instance.uid : undefined;
+    return this.instance?.durability !== undefined
+      ? this.instance.uid
+      : undefined;
   }
 }
-

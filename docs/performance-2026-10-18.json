@@ -161,9 +161,7 @@
         "selectedSlot": 1,
         "touched": 1,
         "removedCount": 1,
-        "recentRemoved": [
-          "r1:alpine-2408:128:0,-1:tree:128"
-        ],
+        "recentRemoved": ["r1:alpine-2408:128:0,-1:tree:128"],
         "target": null,
         "save": "Progress saved"
       }

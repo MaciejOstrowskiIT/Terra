@@ -14,171 +14,253 @@ export class InputManager {
   private resumeOnEscapeUp = false;
   suspended = false;
   externalOverlay = false;
-  useKey="KeyF";
-  lookMode: 'normal' | 'swap-90' | 'swap-270' | 'swap' = 'normal';
+  useKey = "KeyF";
+  lookMode: "normal" | "swap-90" | "swap-270" | "swap" = "normal";
   invertX = false;
   invertY = false;
-  onToggleInventory: () => void = () => { };
-  onToggleBuilding: () => void = () => { };
-  onSecondary: () => void = () => { };
+  onToggleInventory: () => void = () => {};
+  onToggleBuilding: () => void = () => {};
+  onSecondary: () => void = () => {};
   onCloseInventory: () => boolean = () => false;
-  onToggleFly: () => void = () => { };
-  onActiveChange: (active: boolean) => void = () => { };
-  onAttackEnd: () => void = () => { };
+  onToggleFly: () => void = () => {};
+  onActiveChange: (active: boolean) => void = () => {};
+  onAttackEnd: () => void = () => {};
   constructor(private canvas: HTMLCanvasElement) {
     try {
       const key = localStorage.getItem("terra-use-key");
-      if (key && ["KeyF","KeyG","KeyQ"].includes(key)) this.useKey = key;
-      const mode = new URLSearchParams(location.search).get('lookMode') || localStorage.getItem('terra-look-mode');
-      if (mode && ['normal', 'swap-90', 'swap-270', 'swap'].includes(mode)) this.lookMode = mode as any;
-      const invX = new URLSearchParams(location.search).get('invertX') ?? localStorage.getItem('terra-invert-x');
-      if (invX !== null) this.invertX = invX === 'true' || invX === '1';
-      const invY = new URLSearchParams(location.search).get('invertY') ?? localStorage.getItem('terra-invert-y');
-      if (invY !== null) this.invertY = invY === 'true' || invY === '1';
+      if (key && ["KeyF", "KeyG", "KeyQ"].includes(key)) this.useKey = key;
+      const mode =
+        new URLSearchParams(location.search).get("lookMode") ||
+        localStorage.getItem("terra-look-mode");
+      if (mode && ["normal", "swap-90", "swap-270", "swap"].includes(mode))
+        this.lookMode = mode as any;
+      const invX =
+        new URLSearchParams(location.search).get("invertX") ??
+        localStorage.getItem("terra-invert-x");
+      if (invX !== null) this.invertX = invX === "true" || invX === "1";
+      const invY =
+        new URLSearchParams(location.search).get("invertY") ??
+        localStorage.getItem("terra-invert-y");
+      if (invY !== null) this.invertY = invY === "true" || invY === "1";
     } catch {}
     canvas.tabIndex = 0;
     const opts = { signal: this.abort.signal };
-    document.addEventListener('keydown', e => {
-      if(this.externalOverlay)return;
-      if (e.code === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        if (e.repeat || this.escapeHeld) return;
-        this.escapeHeld = true;
-        if (!this.onCloseInventory()) this.release();
-        return;
-      }
-      if (e.code === 'Tab') {
-        e.preventDefault();
-        if (!e.repeat)
-          this.onToggleInventory();
-        return;
-      }
-      if (this.suspended)
-        return;
-      if (this.editing(e.target))
-        return;
-      if (e.code === 'KeyB') {
-        e.preventDefault();
-        if (!e.repeat)
-          this.onToggleBuilding();
-        return;
-      }
-      if (e.code === 'F3') {
-        e.preventDefault();
-        if (!e.repeat) {
-          this.clear();
-          this.onToggleFly();
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        if (this.externalOverlay) return;
+        if (e.code === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.repeat || this.escapeHeld) return;
+          this.escapeHeld = true;
+          if (!this.onCloseInventory()) this.release();
+          return;
         }
-        return;
-      }
-      if (!this.active)
-        return;
-      if (e.code===this.useKey || ['Space', 'KeyC', 'ShiftLeft', 'ShiftRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'AltLeft', 'KeyF', 'KeyR', 'KeyV', 'PageUp', 'PageDown'].includes(e.code) || /^(Digit|Numpad)[1-6]$/.test(e.code))
-        e.preventDefault();
-      if (!this.held.has(e.code) && !e.repeat)
-        this.pressed.add(e.code);
-      this.held.add(e.code);
-    }, opts);
-    document.addEventListener('keyup', e => {
-      this.held.delete(e.code);
-      if (e.code === 'Escape') {
-        this.escapeHeld = false;
-        const resume = this.resumeOnEscapeUp;
-        this.resumeOnEscapeUp = false;
-        if (resume && this.active) this.lock(true);
-      }
-    }, opts);
-    document.addEventListener('mousemove', e => {
-      if (this.rightHeld)
-        this.rightDistance += Math.abs(e.movementX) + Math.abs(e.movementY);
-      if (this.editing(e.target) || (!this.locked && !(this.drag && (e.buttons & 2) !== 0 && e.target === canvas)))
-        return;
+        if (e.code === "Tab") {
+          e.preventDefault();
+          if (!e.repeat) this.onToggleInventory();
+          return;
+        }
+        if (this.suspended) return;
+        if (this.editing(e.target)) return;
+        if (e.code === "KeyB") {
+          e.preventDefault();
+          if (!e.repeat) this.onToggleBuilding();
+          return;
+        }
+        if (e.code === "F3") {
+          e.preventDefault();
+          if (!e.repeat) {
+            this.clear();
+            this.onToggleFly();
+          }
+          return;
+        }
+        if (!this.active) return;
+        if (
+          e.code === this.useKey ||
+          [
+            "Space",
+            "KeyC",
+            "ShiftLeft",
+            "ShiftRight",
+            "KeyW",
+            "KeyA",
+            "KeyS",
+            "KeyD",
+            "KeyE",
+            "AltLeft",
+            "KeyF",
+            "KeyR",
+            "KeyV",
+            "PageUp",
+            "PageDown",
+          ].includes(e.code) ||
+          /^(Digit|Numpad)[1-6]$/.test(e.code)
+        )
+          e.preventDefault();
+        if (!this.held.has(e.code) && !e.repeat) this.pressed.add(e.code);
+        this.held.add(e.code);
+      },
+      opts,
+    );
+    document.addEventListener(
+      "keyup",
+      (e) => {
+        this.held.delete(e.code);
+        if (e.code === "Escape") {
+          this.escapeHeld = false;
+          const resume = this.resumeOnEscapeUp;
+          this.resumeOnEscapeUp = false;
+          if (resume && this.active) this.lock(true);
+        }
+      },
+      opts,
+    );
+    document.addEventListener(
+      "mousemove",
+      (e) => {
+        if (this.rightHeld)
+          this.rightDistance += Math.abs(e.movementX) + Math.abs(e.movementY);
+        if (
+          this.editing(e.target) ||
+          (!this.locked &&
+            !(this.drag && (e.buttons & 2) !== 0 && e.target === canvas))
+        )
+          return;
 
-      let mx = e.movementX;
-      let my = e.movementY;
+        let mx = e.movementX;
+        let my = e.movementY;
 
-      if (this.lookMode === 'swap') {
-        const tmp = mx; mx = my; my = tmp;
-      } else if (this.lookMode === 'swap-90') {
-        const tmp = mx; mx = my; my = -tmp;
-      } else if (this.lookMode === 'swap-270') {
-        const tmp = mx; mx = -my; my = tmp;
-      }
+        if (this.lookMode === "swap") {
+          const tmp = mx;
+          mx = my;
+          my = tmp;
+        } else if (this.lookMode === "swap-90") {
+          const tmp = mx;
+          mx = my;
+          my = -tmp;
+        } else if (this.lookMode === "swap-270") {
+          const tmp = mx;
+          mx = -my;
+          my = tmp;
+        }
 
-      if (this.invertX) mx = -mx;
-      if (this.invertY) my = -my;
+        if (this.invertX) mx = -mx;
+        if (this.invertY) my = -my;
 
-      this.dx += mx;
-      this.dy += my;
-    }, opts);
-    document.addEventListener('pointerlockchange', () => {
-      if (this.locked && !this.requestedLock) {
-        document.exitPointerLock();
-        return;
-      }
-      this.requestedLock = this.locked;
-      // A late unlock event from opening an overlay must not pause a game
-      // that has already resumed through the mouse-drag fallback.
-      if (this.locked) this.drag = false;
-      this.clear();
-      this.onActiveChange(this.active);
-      this.updateHint();
-    }, opts);
-    document.addEventListener('pointerlockerror', () => this.fallback(), opts);
-    window.addEventListener('blur', () => {
-      this.escapeHeld = false;
-      this.clear();
-      if (this.drag)
-        this.release();
-    }, opts);
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden)
-        this.release();
-    }, opts);
-    canvas.addEventListener('click', () => this.lock(), opts);
-    canvas.addEventListener('mousedown', e => {
-      if (e.button === 0 && this.active) {
-        e.preventDefault();
-        if (!this.held.has('Mouse0'))
-          this.pressed.add('Mouse0');
-        this.held.add('Mouse0');
-      }
-      if (e.button === 2 && this.active) {
-        this.held.add('Mouse2');this.rightHeld = true;
-        this.rightDistance = 0;
-      }
-    }, opts);
-    document.addEventListener('mouseup', e => {
-      if (e.button === 0 && this.held.delete('Mouse0'))
-        this.onAttackEnd();
-      if (e.button === 2 && this.rightHeld) {
-        this.held.delete('Mouse2');this.rightHeld = false;
-        if (this.rightDistance < 7)
-          this.onSecondary();
-      }
-    }, opts);
-    canvas.addEventListener('contextmenu', e => {
-      if (this.active)
-        e.preventDefault();
-    }, opts);
-    canvas.addEventListener('wheel', e => {
-      if (!this.active)
-        return;
-      e.preventDefault();
-      this.wheel += e.deltaY;
-    }, { ...opts, passive: false });
-    document.addEventListener('focusin', e => {
-      if (this.editing(e.target))
+        this.dx += mx;
+        this.dy += my;
+      },
+      opts,
+    );
+    document.addEventListener(
+      "pointerlockchange",
+      () => {
+        if (this.locked && !this.requestedLock) {
+          document.exitPointerLock();
+          return;
+        }
+        this.requestedLock = this.locked;
+        // A late unlock event from opening an overlay must not pause a game
+        // that has already resumed through the mouse-drag fallback.
+        if (this.locked) this.drag = false;
         this.clear();
-    }, opts);
+        this.onActiveChange(this.active);
+        this.updateHint();
+      },
+      opts,
+    );
+    document.addEventListener("pointerlockerror", () => this.fallback(), opts);
+    window.addEventListener(
+      "blur",
+      () => {
+        this.escapeHeld = false;
+        this.clear();
+        if (this.drag) this.release();
+      },
+      opts,
+    );
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (document.hidden) this.release();
+      },
+      opts,
+    );
+    canvas.addEventListener("click", () => this.lock(), opts);
+    canvas.addEventListener(
+      "mousedown",
+      (e) => {
+        if (e.button === 0 && this.active) {
+          e.preventDefault();
+          if (!this.held.has("Mouse0")) this.pressed.add("Mouse0");
+          this.held.add("Mouse0");
+        }
+        if (e.button === 2 && this.active) {
+          this.held.add("Mouse2");
+          this.rightHeld = true;
+          this.rightDistance = 0;
+        }
+      },
+      opts,
+    );
+    document.addEventListener(
+      "mouseup",
+      (e) => {
+        if (e.button === 0 && this.held.delete("Mouse0")) this.onAttackEnd();
+        if (e.button === 2 && this.rightHeld) {
+          this.held.delete("Mouse2");
+          this.rightHeld = false;
+          if (this.rightDistance < 7) this.onSecondary();
+        }
+      },
+      opts,
+    );
+    canvas.addEventListener(
+      "contextmenu",
+      (e) => {
+        if (this.active) e.preventDefault();
+      },
+      opts,
+    );
+    canvas.addEventListener(
+      "wheel",
+      (e) => {
+        if (!this.active) return;
+        e.preventDefault();
+        this.wheel += e.deltaY;
+      },
+      { ...opts, passive: false },
+    );
+    document.addEventListener(
+      "focusin",
+      (e) => {
+        if (this.editing(e.target)) this.clear();
+      },
+      opts,
+    );
   }
   private editing(target: EventTarget | null): boolean {
-    return target instanceof HTMLElement && Boolean(target.closest('input,textarea,select,[contenteditable="true"],#developer-panel,#gathering-hud,#inventory-screen,#building-hud,#building-confirmation,#container-screen,#world-exploration-map'));
+    return (
+      target instanceof HTMLElement &&
+      Boolean(
+        target.closest(
+          'input,textarea,select,[contenteditable="true"],#developer-panel,#gathering-hud,#inventory-screen,#building-hud,#building-confirmation,#container-screen,#world-exploration-map',
+        ),
+      )
+    );
   }
-  get locked(): boolean { return document.pointerLockElement === this.canvas; }
-  get active(): boolean { return !this.suspended && (this.locked || this.drag); }
-  down(code: string): boolean { return this.held.has(code); }
+  get locked(): boolean {
+    return document.pointerLockElement === this.canvas;
+  }
+  get active(): boolean {
+    return !this.suspended && (this.locked || this.drag);
+  }
+  down(code: string): boolean {
+    return this.held.has(code);
+  }
   consume(code: string): boolean {
     const value = this.pressed.has(code);
     this.pressed.delete(code);
@@ -199,13 +281,14 @@ export class InputManager {
     return value;
   }
   private updateHint(): void {
-    const hint = document.getElementById('look-hint');
+    const hint = document.getElementById("look-hint");
     if (hint)
-      hint.textContent = this.drag ? 'RMB DRAG: LOOK · ESC: RELEASE' : 'ESC TO RELEASE';
+      hint.textContent = this.drag
+        ? "RMB DRAG: LOOK · ESC: RELEASE"
+        : "ESC TO RELEASE";
   }
   private fallback(): void {
-    if (!this.requestedLock || this.locked)
-      return;
+    if (!this.requestedLock || this.locked) return;
     this.requestedLock = false;
     this.drag = true;
     this.clear();
@@ -213,21 +296,28 @@ export class InputManager {
     this.updateHint();
   }
   lock(retryCapture = false): void {
-    if ((!retryCapture && this.active) || this.locked || this.requestedLock || this.suspended)
+    if (
+      (!retryCapture && this.active) ||
+      this.locked ||
+      this.requestedLock ||
+      this.suspended
+    )
       return;
     this.requestedLock = true;
     this.canvas.focus({ preventScroll: true });
     try {
       const result = this.canvas.requestPointerLock();
-      if (result)
-        void result.catch(() => this.fallback());
-    }
-    catch {
+      if (result) void result.catch(() => this.fallback());
+    } catch {
       this.fallback();
     }
   }
-  focusGame(): void { this.canvas.focus({ preventScroll: true }); }
-  externalEscapeHeld():void {this.escapeHeld=true;}
+  focusGame(): void {
+    this.canvas.focus({ preventScroll: true });
+  }
+  externalEscapeHeld(): void {
+    this.escapeHeld = true;
+  }
   resumeAfterOverlay(): void {
     this.suspended = false;
     this.drag = true;
@@ -241,23 +331,21 @@ export class InputManager {
     if (!this.escapeHeld) this.lock(true);
   }
   clear(): void {
-    const attacking = this.held.has('Mouse0');
+    const attacking = this.held.has("Mouse0");
     this.held.clear();
     this.pressed.clear();
     this.dx = 0;
     this.dy = 0;
     this.wheel = 0;
     this.rightHeld = false;
-    if (attacking)
-      this.onAttackEnd();
+    if (attacking) this.onAttackEnd();
   }
   release(): void {
     this.resumeOnEscapeUp = false;
     this.requestedLock = false;
     this.drag = false;
     this.clear();
-    if (this.locked)
-      document.exitPointerLock();
+    if (this.locked) document.exitPointerLock();
     this.onActiveChange(false);
   }
   dispose(): void {

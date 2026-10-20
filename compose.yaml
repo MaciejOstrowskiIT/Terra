@@ -33,7 +33,14 @@ services:
     profiles: [tunnel]
     image: ${CLOUDFLARED_IMAGE:-cloudflare/cloudflared:latest}
     user: "65532:65532"
-    command: [tunnel, --no-autoupdate, run, --token-file, /run/secrets/cloudflare_tunnel_token]
+    command:
+      [
+        tunnel,
+        --no-autoupdate,
+        run,
+        --token-file,
+        /run/secrets/cloudflare_tunnel_token,
+      ]
     secrets:
       - cloudflare_tunnel_token
     depends_on:

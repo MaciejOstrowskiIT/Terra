@@ -4,11 +4,11 @@
 
 Use the existing **B** building menu, **R** to cycle valid authored orientations, **LMB** to place, and **ESC/B** to cancel. Categories now include **Floors**, **Vertical Access**, **Doors & Hatches**, **Structures**, and **All**. Costs are deducted only after support, placement and collision validation succeed.
 
-| Piece | Cost | Attachment / function |
-| --- | --- | --- |
-| Floor Hatch Frame | 20 Wood | Standard 3 × 3 m floor anchors; 1.4 × 1.6 m physical opening |
-| Hatch Door | 10 Wood | Only a compatible hatch opening; E opens/closes |
-| Wooden Ladder | 12 Wood | Either face of a wall/doorway, or the ladder socket of a hatch frame |
+| Piece               | Cost    | Attachment / function                                                   |
+| ------------------- | ------- | ----------------------------------------------------------------------- |
+| Floor Hatch Frame   | 20 Wood | Standard 3 × 3 m floor anchors; 1.4 × 1.6 m physical opening            |
+| Hatch Door          | 10 Wood | Only a compatible hatch opening; E opens/closes                         |
+| Wooden Ladder       | 12 Wood | Either face of a wall/doorway, or the ladder socket of a hatch frame    |
 | Stair Opening Floor | 20 Wood | Standard floor anchors; 1.8 m wide opening reaching the upper exit edge |
 
 To build a ladder passage: place a foundation and supported walls/pillars, snap a **Floor Hatch Frame** into an upper floor position, then aim at its centre to attach **Hatch Door** and **Ladder**. The ladder extends 3 m below the frame. **E** attaches from the front of the ladder, **W** climbs up, **S** climbs down, and **Space** releases with an optional small jump away. Mouse look remains free. The HUD reports climbing and explains a blocked hatch or unavailable landing. Opening a pack/station interface holds the player on the ladder; attacks/building are disabled while climbing.

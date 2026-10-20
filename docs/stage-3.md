@@ -38,19 +38,19 @@ Saves are browser/origin-local; different ports/profiles have different stores. 
 
 ## Created files
 
-| File | Responsibility |
-| --- | --- |
-| `src/resources/ResourceIdentity.ts` | Resource kinds and stable placement IDs |
-| `src/items/ItemDefinitions.ts` | Item/tool data, damage, cooldowns, developer loadout |
+| File                                    | Responsibility                                                       |
+| --------------------------------------- | -------------------------------------------------------------------- |
+| `src/resources/ResourceIdentity.ts`     | Resource kinds and stable placement IDs                              |
+| `src/items/ItemDefinitions.ts`          | Item/tool data, damage, cooldowns, developer loadout                 |
 | `src/persistence/WorldMutationStore.ts` | Sparse mutation cache, schema validation, async repository/IndexedDB |
-| `src/resources/HarvestingRules.ts` | Pure hit/reward rules and global cooldown |
-| `src/resources/ResourceTargeting.ts` | Instance raycasting and Rapier occlusion |
-| `src/resources/GatheringSystem.ts` | Input-to-hit integration, rewards, removal and effects |
-| `src/resources/HarvestEffects.ts` | Bounded hit, falling tree and fragment pools |
-| `src/debug/GatheringHUD.ts` | Six slots, quantities, durability, save status and reward labels |
-| `tests/gathering.test.ts` | Rule, persistence, mesh, collider and lifecycle tests |
-| `docs/stage-3.md` | This implementation record |
-| `docs/terra-stage-3.jpg` | Verified browser screenshot |
+| `src/resources/HarvestingRules.ts`      | Pure hit/reward rules and global cooldown                            |
+| `src/resources/ResourceTargeting.ts`    | Instance raycasting and Rapier occlusion                             |
+| `src/resources/GatheringSystem.ts`      | Input-to-hit integration, rewards, removal and effects               |
+| `src/resources/HarvestEffects.ts`       | Bounded hit, falling tree and fragment pools                         |
+| `src/debug/GatheringHUD.ts`             | Six slots, quantities, durability, save status and reward labels     |
+| `tests/gathering.test.ts`               | Rule, persistence, mesh, collider and lifecycle tests                |
+| `docs/stage-3.md`                       | This implementation record                                           |
+| `docs/terra-stage-3.jpg`                | Verified browser screenshot                                          |
 
 ## Modified files
 

@@ -2,17 +2,17 @@
 
 Strong movement stutter was not reproduced on `alpine-2408` with the current defaults. The largest measured frame intervals occurred during fast terrain streaming. No measured window contained a frame longer than 50 ms. This is a local browser measurement, not a guarantee for other devices or resolutions.
 
-| Scenario | Average FPS | P95 frame interval | Longest frame |
-| --- | ---: | ---: | ---: |
-| Production WebGPU, idle | 234 | 4.3 ms | 16.7 ms |
-| Production WebGPU, walking | 234 | 4.4 ms | 16.7 ms |
-| Production WebGPU, sprinting | 233–236 | 4.3 ms | 12.6 ms |
-| Production WebGPU, fast streaming | 183–228 | 4.3–8.5 ms | 33.4 ms |
-| Production WebGPU, tree hits/fall/save | 238 | 4.3 ms | 8.4 ms |
-| Production WebGPU, rock hits/fragments/save | 232 | 4.3 ms | 20.9 ms |
-| Production WebGL 2, walking | 232 | 4.3 ms | 20.9 ms |
-| Production WebGL 2, fast streaming | 207–230 | 4.3–8.4 ms | 37.5 ms |
-| Development WebGPU, walking/sprinting | 238–240 | 4.3 ms | 16.6 ms |
+| Scenario                                    | Average FPS | P95 frame interval | Longest frame |
+| ------------------------------------------- | ----------: | -----------------: | ------------: |
+| Production WebGPU, idle                     |         234 |             4.3 ms |       16.7 ms |
+| Production WebGPU, walking                  |         234 |             4.4 ms |       16.7 ms |
+| Production WebGPU, sprinting                |     233–236 |             4.3 ms |       12.6 ms |
+| Production WebGPU, fast streaming           |     183–228 |         4.3–8.5 ms |       33.4 ms |
+| Production WebGPU, tree hits/fall/save      |         238 |             4.3 ms |        8.4 ms |
+| Production WebGPU, rock hits/fragments/save |         232 |             4.3 ms |       20.9 ms |
+| Production WebGL 2, walking                 |         232 |             4.3 ms |       20.9 ms |
+| Production WebGL 2, fast streaming          |     207–230 |         4.3–8.4 ms |       37.5 ms |
+| Development WebGPU, walking/sprinting       |     238–240 |             4.3 ms |       16.6 ms |
 
 ## Conditions and method
 

@@ -4,10 +4,10 @@ Mody rozszerzają te same rejestry, z których korzysta działająca gra: ekwipu
 
 Są dwa sposoby:
 
-| Rodzaj | Lokalizacja | Zastosowanie |
-| --- | --- | --- |
-| Paczka JSON | `public/mods/nazwa/mod.json` | Nowe przedmioty, receptury, broń i jedzenie; zmiana istniejących definicji |
-| Plugin TypeScript | `src/mods/plugins/nazwa.ts` | Te same operacje oraz hooki zachowań i własny zapis JSON |
+| Rodzaj            | Lokalizacja                  | Zastosowanie                                                               |
+| ----------------- | ---------------------------- | -------------------------------------------------------------------------- |
+| Paczka JSON       | `public/mods/nazwa/mod.json` | Nowe przedmioty, receptury, broń i jedzenie; zmiana istniejących definicji |
+| Plugin TypeScript | `src/mods/plugins/nazwa.ts`  | Te same operacje oraz hooki zachowań i własny zapis JSON                   |
 
 Przykłady są dostarczone, lecz **domyślnie wyłączone**. Gra bez modów działa ze starszymi zapisami. Loader uruchamia się przed utworzeniem silnika i przed odczytem ekwipunku ze świata. Błędna paczka zatrzymuje start z komunikatem, zanim zmieni działające rejestry lub zapis.
 
@@ -57,29 +57,29 @@ Minimalny mod zmieniający koszt pochodni, obrażenia siekiery i wilków:
         "torch": {
           "craftTime": 1,
           "ingredients": [
-            {"itemId": "wood", "quantity": 2},
-            {"itemId": "fiber", "quantity": 1}
+            { "itemId": "wood", "quantity": 2 },
+            { "itemId": "fiber", "quantity": 1 }
           ]
         }
       }
     },
-    "items": {"patch": {"stone-axe": {"damage": {"tree": 55}}}},
-    "weapons": {"patch": {"stone-axe": {"damage": 24}}},
-    "animals": {"patch": {"wolf": {"damage": 8, "maxChase": 15}}}
+    "items": { "patch": { "stone-axe": { "damage": { "tree": 55 } } } },
+    "weapons": { "patch": { "stone-axe": { "damage": 24 } } },
+    "animals": { "patch": { "wolf": { "damage": 8, "maxChase": 15 } } }
   }
 }
 ```
 
 `items.damage.tree` określa ścinanie drzew; `weapons.damage` określa obrażenia w walce. To odrębne, już istniejące systemy. Pola obiektów łączą się rekurencyjnie, więc zmiana obrażeń drzewa zachowuje obrażenia skał i krzaków. **Tablice są zastępowane w całości**: nowa lista `ingredients` zastępuje poprzednią.
 
-| Rejestr | `add` | `patch` | Co rzeczywiście zmienia |
-| --- | --- | --- | --- |
-| `items` | Tak | Tak | Nazwa/opis/ikona, stosy, masa, trwałość, obrażenia zbierania, istniejący model wyposażenia i pancerz |
-| `recipes` | Tak | Tak | Składniki, wynik, czas i kategoria zwykłego craftingu |
-| `weapons` | Tak | Tak | Obrażenia, typ, zasięg, stamina, fazy ataku, łuk, blok i odrzut |
-| `consumables` | Tak | Tak | Głód, pragnienie, zdrowie, stamina, temperatura i istniejące efekty statusu |
-| `animals` | Nie | Tak | Parametry istniejących gatunków, reakcje, pościg, biomy i łup |
-| `weather` | Nie | Tak | Parametry istniejących stanów pogody w regionalnej symulacji |
+| Rejestr       | `add` | `patch` | Co rzeczywiście zmienia                                                                              |
+| ------------- | ----- | ------- | ---------------------------------------------------------------------------------------------------- |
+| `items`       | Tak   | Tak     | Nazwa/opis/ikona, stosy, masa, trwałość, obrażenia zbierania, istniejący model wyposażenia i pancerz |
+| `recipes`     | Tak   | Tak     | Składniki, wynik, czas i kategoria zwykłego craftingu                                                |
+| `weapons`     | Tak   | Tak     | Obrażenia, typ, zasięg, stamina, fazy ataku, łuk, blok i odrzut                                      |
+| `consumables` | Tak   | Tak     | Głód, pragnienie, zdrowie, stamina, temperatura i istniejące efekty statusu                          |
+| `animals`     | Nie   | Tak     | Parametry istniejących gatunków, reakcje, pościg, biomy i łup                                        |
+| `weather`     | Nie   | Tak     | Parametry istniejących stanów pogody w regionalnej symulacji                                         |
 
 Nowe ID muszą należeć do przestrzeni moda: `moje-przedmioty:maczuga`. ID moda używa małych liter, cyfr i myślników, zaczynając od litery. Istniejące definicje mają dotychczasowe ID, np. `stone-axe`. `patch` może zmieniać także zawartość moda zależnego. Nie można zmieniać ID ani usuwać definicji przez `null`.
 
@@ -94,29 +94,29 @@ npm run mod:new -- moje-zasady --plugin
 Powstaje `src/mods/plugins/moje-zasady.ts`. Dodaj `"moje-zasady"` do `plugins` w indeksie. Nazwa w tej tablicy jest nazwą pliku bez `.ts`. Plugin ma własne ID w eksporcie; generator ustawia je zgodnie z nazwą pliku.
 
 ```ts
-import type {TerraMod} from '../api';
+import type { TerraMod } from "../api";
 
 export default {
   apiVersion: 1,
-  id: 'moje-zasady',
-  version: '1.0.0',
-  name: 'Moje zasady',
+  id: "moje-zasady",
+  version: "1.0.0",
+  name: "Moje zasady",
   setup(api) {
-    api.items.patch('stone-pickaxe', {durability: 140});
-    api.recipes.patch('fiber-rope', {craftTime: 1});
+    api.items.patch("stone-pickaxe", { durability: 140 });
+    api.recipes.patch("fiber-rope", { craftTime: 1 });
 
     api.hooks.damage((amount, event) =>
-      event.targetId === 'player' ? amount * 0.8 : amount
+      event.targetId === "player" ? amount * 0.8 : amount,
     );
 
-    api.hooks.environment(environment => ({
+    api.hooks.environment((environment) => ({
       ...environment,
       heat: environment.heat + (environment.sheltered ? 2 : 0),
     }));
 
-    api.hooks.worldLoaded(({seed}) => {
+    api.hooks.worldLoaded(({ seed }) => {
       const previous = api.state.get(); // null przy pierwszym użyciu
-      api.state.set({lastSeed: seed, initialized: previous !== null});
+      api.state.set({ lastSeed: seed, initialized: previous !== null });
     });
   },
 } satisfies TerraMod;
@@ -166,15 +166,15 @@ API 1 udostępnia `api.performance`. Nazwy rejestruj podczas synchronicznego `se
 
 ```ts
 // W setup(api):
-api.performance.registerZone('environment');
-api.performance.registerCounter('environment-calls');
-api.performance.registerCategory('decorations');
+api.performance.registerZone("environment");
+api.performance.registerCounter("environment-calls");
+api.performance.registerCategory("decorations");
 let calls = 0;
 
-api.hooks.environment(environment =>
-  api.performance.measure('environment', () => {
-    api.performance.counter('environment-calls', ++calls);
-    return {...environment, heat: environment.heat + 1};
+api.hooks.environment((environment) =>
+  api.performance.measure("environment", () => {
+    api.performance.counter("environment-calls", ++calls);
+    return { ...environment, heat: environment.heat + 1 };
   }),
 );
 

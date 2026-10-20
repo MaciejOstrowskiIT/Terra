@@ -11,16 +11,16 @@
 - 11 callbacków klatki powyżej 33,33 ms; 8 powyżej 50 ms.
 - W tych 11 callbackach łącznie zmierzono 707,0 ms, z czego `render.submit` zajmował 675,8 ms (**95,6%**). Zagnieżdżonych stref nie sumowano do callbacku.
 
-| Strefa | Maksimum | Interpretacja |
-| --- | ---: | --- |
-| Cały callback klatki | 103,7 ms | Synchroniczny czas na głównym wątku |
-| `render.submit` | **102,6 ms** | Wnętrze `renderer.render(scene, camera)` |
-| `game.update` | 9,1 ms | Cała mierzona aktualizacja gameplayu |
-| `terrain.physics.activation` | 8,5 ms | Wtórny kandydat do wygładzenia |
-| `wildlife.simulation` | 3,4 ms | Nie wyjaśnia największych zmierzonych blokad |
-| `ai.pathfinding` | 2,2 ms | 42 wyszukiwania |
-| `chunks.attach` | 2,0 ms | Cała paczka dołączania na klatkę |
-| `chunks.mesh.create` | 0,8 ms | 29 utworzonych chunków, średnio 0,19 ms |
+| Strefa                       |     Maksimum | Interpretacja                                |
+| ---------------------------- | -----------: | -------------------------------------------- |
+| Cały callback klatki         |     103,7 ms | Synchroniczny czas na głównym wątku          |
+| `render.submit`              | **102,6 ms** | Wnętrze `renderer.render(scene, camera)`     |
+| `game.update`                |       9,1 ms | Cała mierzona aktualizacja gameplayu         |
+| `terrain.physics.activation` |       8,5 ms | Wtórny kandydat do wygładzenia               |
+| `wildlife.simulation`        |       3,4 ms | Nie wyjaśnia największych zmierzonych blokad |
+| `ai.pathfinding`             |       2,2 ms | 42 wyszukiwania                              |
+| `chunks.attach`              |       2,0 ms | Cała paczka dołączania na klatkę             |
+| `chunks.mesh.create`         |       0,8 ms | 29 utworzonych chunków, średnio 0,19 ms      |
 
 ## Konkretne epizody
 

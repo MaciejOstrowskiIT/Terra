@@ -4,15 +4,15 @@
 
 ## Wynik porównania
 
-| Metryka | Przed poprawką, 20,19 s | Po poprawce, 30,48 s |
-| --- | ---: | ---: |
-| Największy odstęp klatek | 608,3 ms | **95,9 ms** |
-| p99 odstępów | 145,8 ms | **25,0 ms** |
-| p95 odstępów | 20,9 ms | 20,8 ms |
-| Odstępy >100 ms | 21 | **0** |
-| Odstępy >=250 ms | 5 | **0** |
-| Największy callback CPU | 608,8 ms | **93,8 ms** |
-| Największy `render.submit` | 606,6 ms | **40,3 ms** |
+| Metryka                    | Przed poprawką, 20,19 s | Po poprawce, 30,48 s |
+| -------------------------- | ----------------------: | -------------------: |
+| Największy odstęp klatek   |                608,3 ms |          **95,9 ms** |
+| p99 odstępów               |                145,8 ms |          **25,0 ms** |
+| p95 odstępów               |                 20,9 ms |              20,8 ms |
+| Odstępy >100 ms            |                      21 |                **0** |
+| Odstępy >=250 ms           |                       5 |                **0** |
+| Największy callback CPU    |                608,8 ms |          **93,8 ms** |
+| Największy `render.submit` |                606,6 ms |          **40,3 ms** |
 
 W zarejestrowanym fragmencie nie wracają poprzednie 250–600 ms blokady. Rozłożenie przygotowania działa, ale nie jest dowodem braku wszystkich problemów na innych trasach lub przed pierwszą zachowaną klatką. p95 pozostaje podobne, ponieważ pojedyncze przygotowanie paczki nadal kosztuje CPU.
 
@@ -22,10 +22,10 @@ W zarejestrowanym fragmencie nie wracają poprzednie 250–600 ms blokady. Rozł
 
 Na początku oczekuje 106 zadań; na końcu kolejka jest pusta, preparation jest włączone i ma **0 błędów**. Bieżące `rendererDiagnostics.enabled: false` oraz `gpu: null` opisują stan podczas eksportu po zatrzymaniu, a nie brak szczegółowych pomiarów w nagraniu. Wszystkie zachowane klatki są `detailed`; zawierają realne strefy i 120 unikalnych próbek GPU.
 
-| Grupa klatek | Liczba | Średni odstęp | p95 | Średni callback CPU |
-| --- | ---: | ---: | ---: | ---: |
-| Z przygotowaniem paczki | 288 | 21,79 ms | 25,1 ms | 19,40 ms |
-| Bez przygotowania paczki | 3414 | 7,10 ms | 12,5 ms | 4,84 ms |
+| Grupa klatek             | Liczba | Średni odstęp |     p95 | Średni callback CPU |
+| ------------------------ | -----: | ------------: | ------: | ------------------: |
+| Z przygotowaniem paczki  |    288 |      21,79 ms | 25,1 ms |            19,40 ms |
+| Bez przygotowania paczki |   3414 |       7,10 ms | 12,5 ms |             4,84 ms |
 
 To obserwacja dwóch grup, nie A/B tego samego widoku. Wskazuje koszt stopniowego przygotowania, nie izolowany przyrost wywołany wyłącznie kolejką. Do 240 FPS potrzebny jest odstęp około 4,17 ms; obecny koszt CPU całej klatki często przekracza ten budżet. Usunięcie długich przycięć nie oznacza automatycznie stałych 240 FPS.
 

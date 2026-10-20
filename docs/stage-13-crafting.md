@@ -8,13 +8,13 @@ Stations have **8 input slots, 1 fuel slot and 8 output slots**. Use normal drag
 
 Select a recipe, quantity 1–10, load its ingredients and choose **Queue craft**. Each station accepts up to eight jobs. Each selected quantity is one batch: its whole output is delivered atomically at the end, not one item at a time. Capacity is reserved before accepting a job; a full output inventory rejects enqueue without spending ingredients or fuel. Collect existing output or cancel a reservation to make room.
 
-| Station | Placement item recipe | Purpose |
-| --- | --- | --- |
-| Workbench | 20 Wood + 5 Fiber, by hand | Advanced wooden equipment; stone/leather upgrades and repairs; Forge/Repair Station crafting |
-| Furnace | 30 Stone + 15 Wood, by hand | Copper, tin and iron ore processing; charcoal fuel |
-| Charcoal Kiln | 15 Stone + 20 Wood, by hand | Wood → charcoal; separate wood input and wood fuel |
-| Forge | 6 Copper Ingots + 2 Tin Ingots + 20 Stone + 15 Wood, at Workbench | Bronze alloy, metal tools/weapons/armor, metal upgrades and repairs |
-| Repair Station | 15 Wood + 10 Stone + 2 Fiber Rope, at Workbench | Stone, leather, bronze and iron equipment repairs |
+| Station        | Placement item recipe                                             | Purpose                                                                                      |
+| -------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Workbench      | 20 Wood + 5 Fiber, by hand                                        | Advanced wooden equipment; stone/leather upgrades and repairs; Forge/Repair Station crafting |
+| Furnace        | 30 Stone + 15 Wood, by hand                                       | Copper, tin and iron ore processing; charcoal fuel                                           |
+| Charcoal Kiln  | 15 Stone + 20 Wood, by hand                                       | Wood → charcoal; separate wood input and wood fuel                                           |
+| Forge          | 6 Copper Ingots + 2 Tin Ingots + 20 Stone + 15 Wood, at Workbench | Bronze alloy, metal tools/weapons/armor, metal upgrades and repairs                          |
+| Repair Station | 15 Wood + 10 Stone + 2 Fiber Rope, at Workbench                   | Stone, leather, bronze and iron equipment repairs                                            |
 
 Progression is world-specific and follows actual discoveries and placed stations:
 
@@ -47,14 +47,14 @@ Game DevTools counters are `stations.stations`, `stations.jobs`, `stations.cpuMs
 
 The existing mod API version 1 is extended additively. JSON packs register data through `content.<registry>.add` and change existing definitions through `.patch`. Code mods use the equivalent `api.<registry>.register(definition)` and `.patch(id, changes)` APIs. The TypeScript interfaces are exported from `src/mods/api.ts`. Ordinary JSON packs do not execute code.
 
-| Registry | Key fields |
-| --- | --- |
-| `stations` | `id`, `name`, `itemId`, `tier`, `recipes` (IDs or `['*']`), `fuels` (fuel IDs), `fuelRate`, `inputSlots`, `outputSlots`, `speed`, `maxLevel`, `interactionRange`, `model`, `colliders`, `upgradeCosts` |
-| `fuels` | `id`, `itemId`, `energy`, `duration` (seconds), `stations`, optional `temperature` |
-| `recipes` | Existing recipe fields, plus `station`, optional `stationTier`, `technology`, `prerequisites` |
-| `technologies` | `id`, `name`, `tier`, `prerequisites` (technology IDs), `discover` (item IDs), optional `station`, `stationLevel` |
-| `upgrades` | `id`, `items`, `station`, `stationTier`, `maxLevel`, `costs`, per-level `damage`, `harvest`, `durability`, `armor` |
-| `repairs` | `id`, `items`, `stations`, `costs`, `partial` |
+| Registry       | Key fields                                                                                                                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `stations`     | `id`, `name`, `itemId`, `tier`, `recipes` (IDs or `['*']`), `fuels` (fuel IDs), `fuelRate`, `inputSlots`, `outputSlots`, `speed`, `maxLevel`, `interactionRange`, `model`, `colliders`, `upgradeCosts` |
+| `fuels`        | `id`, `itemId`, `energy`, `duration` (seconds), `stations`, optional `temperature`                                                                                                                     |
+| `recipes`      | Existing recipe fields, plus `station`, optional `stationTier`, `technology`, `prerequisites`                                                                                                          |
+| `technologies` | `id`, `name`, `tier`, `prerequisites` (technology IDs), `discover` (item IDs), optional `station`, `stationLevel`                                                                                      |
+| `upgrades`     | `id`, `items`, `station`, `stationTier`, `maxLevel`, `costs`, per-level `damage`, `harvest`, `durability`, `armor`                                                                                     |
+| `repairs`      | `id`, `items`, `stations`, `costs`, `partial`                                                                                                                                                          |
 
 New IDs belong to the manifest's namespace, e.g. `workshop-example:compact-furnace`. A new station needs a matching item with `placeable: {kind:'station', stage:13}` and a recipe to obtain that item. Model references reuse the procedural variants `workbench`, `furnace`, `forge`, `kiln`, `repair`; custom geometry plugins are not provided. Collider entries use `{half:[x,y,z], center:[x,y,z]}`. Input + one fuel + output slots must fit within 36. A station's accepted fuel IDs and each fuel's accepted station IDs must agree. Energy burns at `(energy / duration) × station.fuelRate` per second, giving the declared duration at base rate.
 
@@ -67,6 +67,5 @@ World saves retain their existing mod-profile fingerprint protection. Removing/c
 `npm test`: **298 tests pass**, including 26 new station tests. `npm run build`: strict TypeScript and production build succeed. Coverage exercises real Rapier colliders/interactions, placement/model geometry, gates/material costs, processing/alloys, fuel exhaustion/resume, full output rejection, transfer protection, queue cancellation, reload/UID isolation, simulation subdivision, old-schema migration, upgrades/durability/repairs, mod registration and pooled-resource cleanup.
 
 Browser WebGPU verification used the isolated seed `stage13-workshop-preview`: placed a real foundation and Workbench, opened it with E, crafted rope by hand, loaded ingredients, completed a reinforced pickaxe at the Workbench, collected it by Shift-click and upgraded it from level 1 (160 durability) to level 2 (200). The Upgrade tab showed the next scaled cost and 240 maximum durability. The fixed station UI was checked at the default 1280 × 720 viewport; the panel scrolls vertically. Browser automation uses the RMB-look fallback; native pointer lock and extended movement/FPS testing remain manual checks. Automated tests are not a sustained GPU/frame-time benchmark. Existing Vite warnings about large Three.js/Rapier bundles remain. Stations process batches atomically and reserve output capacity up front rather than accepting jobs that wait for output space. Models use shared stylized parts and simple synthesized impact sounds, not bespoke animated characters or recorded forge audio. No electricity, conveyors, NPC workers, farming, trade or multiplayer is introduced.
-
 
 ![Workbench equipment upgrade after a completed craft](stage-13-workbench.png)

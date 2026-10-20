@@ -1,5 +1,5 @@
-import type { BuildingType, Vec3 } from './BuildingRegistry';
-import type { InventoryState } from '../inventory/InventoryService';
+import type { BuildingType, Vec3 } from "./BuildingRegistry";
+import type { InventoryState } from "../inventory/InventoryService";
 export interface SnapConnection {
   parentId: string;
   parentSocket: string;
@@ -29,4 +29,5 @@ export interface PlacementResult {
   error?: string;
 }
 export const emptyBuildings = (): BuildingState => ({ nextId: 1, pieces: [] });
-export const cloneBuilding = (p: PlacedBuilding): PlacedBuilding => structuredClone(p);
+export const cloneBuilding = (p: PlacedBuilding): PlacedBuilding =>
+  structuredClone(p);

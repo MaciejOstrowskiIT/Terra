@@ -75,18 +75,18 @@ Rivers use an eight-neighbor downhill drainage graph on a **192 m lattice**, wit
 
 Inland water is clipped against the carved terrain on a **32 × 32** grid per chunk at every terrain LOD. Water color/ripples use shared Three.js node materials; lake levels stay flat and river levels follow the downhill profile. Ocean water retains the existing moving horizon plane. Water bodies add no collision barriers: characters can walk on shallow beds, become wet, fill flasks nearby and are prevented from spawning underwater. Swimming and buoyancy remain unimplemented.
 
-| Region / biome | Geographic context and vegetation |
-| --- | --- |
-| Temperate forest | Moist temperate lowlands; oak, birch, pine, bushes and forest food |
-| Dense pine forest | Cooler moist regions; dense conifers and young/mature variants |
-| Grassland | Open rolling terrain; grass clusters, shrubs, flowers and berries |
-| Autumn forest | Cooler temperate transition; warm-colored deciduous canopies |
-| Desert | Warm, dry macroclimate; sparse dead trees and rocks |
-| Rocky highlands | Elevated or steep terrain; rock/gravel blends and sparse vegetation |
-| Snowy mountains | High, cold ridges; snow surfaces and sparse snow-tinted conifers |
-| Tundra | Cold open regions; low shrubs, sparse grass and dead trees |
-| Swamp | Moist low river/lake banks; reeds, shrubs and marsh coloring |
-| Coastal beach | Gentle sandy shorelines, shallows and steeper rocky coast transitions |
+| Region / biome    | Geographic context and vegetation                                     |
+| ----------------- | --------------------------------------------------------------------- |
+| Temperate forest  | Moist temperate lowlands; oak, birch, pine, bushes and forest food    |
+| Dense pine forest | Cooler moist regions; dense conifers and young/mature variants        |
+| Grassland         | Open rolling terrain; grass clusters, shrubs, flowers and berries     |
+| Autumn forest     | Cooler temperate transition; warm-colored deciduous canopies          |
+| Desert            | Warm, dry macroclimate; sparse dead trees and rocks                   |
+| Rocky highlands   | Elevated or steep terrain; rock/gravel blends and sparse vegetation   |
+| Snowy mountains   | High, cold ridges; snow surfaces and sparse snow-tinted conifers      |
+| Tundra            | Cold open regions; low shrubs, sparse grass and dead trees            |
+| Swamp             | Moist low river/lake banks; reeds, shrubs and marsh coloring          |
+| Coastal beach     | Gentle sandy shorelines, shallows and steeper rocky coast transitions |
 
 Biome weights depend on temperature, moisture, elevation, slope and nearby water; climate includes broad latitude bands and domain-warped geography. Colors blend grass, forest soil/dirt, sand, exposed rock, snow, mud and gravel. Shared TSL world-space grain adds close-range variation without WebGL-only shaders or downloaded textures. The existing WebGL 2 fallback remains supported by node materials.
 
@@ -123,31 +123,31 @@ One-time VM, runner and Cloudflare setup: **[deployment guide](docs/deployment.m
 
 ## Controls
 
-| Input | Action |
-| --- | --- |
-| WASD / mouse | Walk / look; RMB drag if Pointer Lock is refused |
-| Space / Shift / C | Jump / sprint / crouch (hold C) |
-| LMB / hold LMB | Melee attack / repeat; harvest resources or carcasses within equipped weapon reach |
-| Hold / release LMB with bow | Draw / fire; releasing before 0.15 s cancels without spending an arrow |
-| Hold RMB with compatible melee weapon | Block frontal melee hits |
-| Left Alt + WASD | Dodge in that direction; without WASD, dodge forward |
-| 1–6, including numpad | Select hotbar slot and equip its item |
-| Tab | Open/close inventory, including from the overview |
-| B | Enter/exit building mode; an equipped box, campfire, sleeping bag or torch preselects its placement |
-| LMB / R / wheel in building mode | Place once / rotate (also available as a button) / cycle pieces |
-| PageUp / PageDown, or Shift + wheel | Raise / lower a free foundation by 10 cm (up to +60 cm); snapped foundations keep their neighbour’s height |
-| RMB / Escape in building mode | Cancel placement and leave building mode |
-| V in building mode | Toggle demolition; LMB reviews the target and dependent collapse |
-| Escape | Dismiss the current confirmation, close inventory/storage, exit building, or release gameplay input |
-| E | Open/close a door, open storage/death loot, manage a campfire, harvest a carcass, gather food, bind a sleeping bag, or use the beacon |
-| F3 (development only) | Developer flight; return to the saved player position |
-| F9 / F10 | Compact performance HUD / full Performance DevTools |
-| RMB / F in gameplay | Use selected food/water; F also fills an empty flask near water (change Use key in Settings → Controls) |
-| Use item in inventory | Consume the chosen stack, including a stack held on the cursor |
-| LMB in inventory | Pick up / place / merge / swap a stack |
-| RMB in inventory | Pick up half a stack / place one from the held stack |
-| Shift + click | Quick-transfer pack ↔ hotbar, or player ↔ open storage |
-| Drag a slot onto another | Move / merge / swap without picking up a cursor stack |
+| Input                                 | Action                                                                                                                                |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| WASD / mouse                          | Walk / look; RMB drag if Pointer Lock is refused                                                                                      |
+| Space / Shift / C                     | Jump / sprint / crouch (hold C)                                                                                                       |
+| LMB / hold LMB                        | Melee attack / repeat; harvest resources or carcasses within equipped weapon reach                                                    |
+| Hold / release LMB with bow           | Draw / fire; releasing before 0.15 s cancels without spending an arrow                                                                |
+| Hold RMB with compatible melee weapon | Block frontal melee hits                                                                                                              |
+| Left Alt + WASD                       | Dodge in that direction; without WASD, dodge forward                                                                                  |
+| 1–6, including numpad                 | Select hotbar slot and equip its item                                                                                                 |
+| Tab                                   | Open/close inventory, including from the overview                                                                                     |
+| B                                     | Enter/exit building mode; an equipped box, campfire, sleeping bag or torch preselects its placement                                   |
+| LMB / R / wheel in building mode      | Place once / rotate (also available as a button) / cycle pieces                                                                       |
+| PageUp / PageDown, or Shift + wheel   | Raise / lower a free foundation by 10 cm (up to +60 cm); snapped foundations keep their neighbour’s height                            |
+| RMB / Escape in building mode         | Cancel placement and leave building mode                                                                                              |
+| V in building mode                    | Toggle demolition; LMB reviews the target and dependent collapse                                                                      |
+| Escape                                | Dismiss the current confirmation, close inventory/storage, exit building, or release gameplay input                                   |
+| E                                     | Open/close a door, open storage/death loot, manage a campfire, harvest a carcass, gather food, bind a sleeping bag, or use the beacon |
+| F3 (development only)                 | Developer flight; return to the saved player position                                                                                 |
+| F9 / F10                              | Compact performance HUD / full Performance DevTools                                                                                   |
+| RMB / F in gameplay                   | Use selected food/water; F also fills an empty flask near water (change Use key in Settings → Controls)                               |
+| Use item in inventory                 | Consume the chosen stack, including a stack held on the cursor                                                                        |
+| LMB in inventory                      | Pick up / place / merge / swap a stack                                                                                                |
+| RMB in inventory                      | Pick up half a stack / place one from the held stack                                                                                  |
+| Shift + click                         | Quick-transfer pack ↔ hotbar, or player ↔ open storage                                                                                |
+| Drag a slot onto another              | Move / merge / swap without picking up a cursor stack                                                                                 |
 
 The inventory also supports explicit transfer amounts, equipment shortcuts, item details, hover tooltips and a confirmed **Drop…** action. The confirmed Drop action removes items permanently; death loot is recovered from a persistent world container. Opening the pack immediately clears movement input and disables harvesting/interactions. Closing resumes play immediately. Escape waits until key release before reattempting Pointer Lock, keeping RMB fallback active if the browser refuses capture; it does not open the overview. Escape dismisses a drop confirmation before closing the pack.
 
@@ -175,12 +175,12 @@ Tuning data lives in `src/survival/SurvivalService.ts` (`survivalConfig`, `FOOD`
 
 ## Wildlife, AI and hunting
 
-| Species | Health | Walk / run (m/s) | Base detection | Behavior |
-| --- | ---: | ---: | ---: | --- |
-| Deer | 60 | 1.8 / 7 | 18 m | Grazes and wanders; alerts and flees from players and wolves |
-| Boar | 100 | 1.5 / 6 | 12 m | Defends itself when hit or approached within 4.5 m; badly wounded boars flee |
-| Wolf | 80 | 2 / 7.5 | 25 m | Patrols, alerts, chases and attacks players or passive animals; returns home after giving up |
-| Rabbit | 20 | 1.5 / 5 | 12 m | Wanders and flees; small physical body and hopping animation |
+| Species | Health | Walk / run (m/s) | Base detection | Behavior                                                                                     |
+| ------- | -----: | ---------------: | -------------: | -------------------------------------------------------------------------------------------- |
+| Deer    |     60 |          1.8 / 7 |           18 m | Grazes and wanders; alerts and flees from players and wolves                                 |
+| Boar    |    100 |          1.5 / 6 |           12 m | Defends itself when hit or approached within 4.5 m; badly wounded boars flee                 |
+| Wolf    |     80 |          2 / 7.5 |           25 m | Patrols, alerts, chases and attacks players or passive animals; returns home after giving up |
+| Rabbit  |     20 |          1.5 / 5 |           12 m | Wanders and flees; small physical body and hopping animation                                 |
 
 Species statistics, allowed states, population density, loot and timers live in **`src/wildlife/AnimalRegistry.ts`**. Each animal runs a reusable finite state machine; meshes and animations do not make gameplay decisions. Perception considers range, facing, solid line of sight, crouching, movement noise and recent damage. Sprinting is more noticeable than walking, and crouching reduces detection. Being hit immediately sets a threat, even outside the normal view cone. Wolves also hunt deer and rabbits; there is no global ecosystem simulation.
 
@@ -196,12 +196,12 @@ Aim at an animal and hold **LMB** within the equipped weapon's reach. Animation-
 
 A dead animal leaves a harvestable carcass, identified by its persistent spawn record and generation (`a1:…:carcass:generation`). Harvest commands verify this identity as well as the unharvested flag. Press **E** or **LMB** to collect the full species-specific loot:
 
-| Carcass | Loot |
-| --- | --- |
-| Deer | 4 raw meat + 2 deer hide |
-| Boar | 3 raw meat + 2 leather |
-| Wolf | 2 raw meat + 1 wolf pelt |
-| Rabbit | 1 small raw meat + 1 rabbit fur |
+| Carcass | Loot                            |
+| ------- | ------------------------------- |
+| Deer    | 4 raw meat + 2 deer hide        |
+| Boar    | 3 raw meat + 2 leather          |
+| Wolf    | 2 raw meat + 1 wolf pelt        |
+| Rabbit  | 1 small raw meat + 1 rabbit fur |
 
 A full pack refuses the complete harvest without changing the carcass. Inventory grants and the harvested flag commit together, so reloading cannot grant the same carcass twice. Unharvested carcasses expire after **3 game hours** (5 active real minutes at the default clock). Hunted animals can respawn after **2 game days** (80 active real minutes), only when the spawn position is safe. Refresh and chunk reload do not bypass either timer. Old saves migrate without resetting previous progress; normal movement checkpoints with survival saves, while damage/death/harvest request an immediate coherent save. Offline time remains paused.
 
@@ -215,15 +215,15 @@ Development builds add **Settings → Wildlife & navigation**: spawn a selected 
 
 **LMB** starts a melee swing; holding repeats after recovery. All melee and arrow hit detection runs in the **60 Hz physics loop**, independent of render FPS. Weapons have windup, active and recovery phases; switching items cancels the action while retaining its cooldown. Inventory, container/campfire UI, building mode, pause, flight, death and world changes cancel player attacks and bow draws without firing. Fired arrows continue while the inventory is open; the world pause freezes them.
 
-| Weapon | Base damage / type | Reach | Stamina | Full attack / durability |
-| --- | --- | --- | --- | --- |
-| Hands | 6 blunt | 2.25 m | 3 | 0.65 s / unlimited |
-| Wooden Club | 22 blunt | 2.6 m | 7 | 0.66 s / 60 hits |
-| Stone Axe | 18 slashing | 2.7 m | 8 | 0.60 s / 80 hits |
-| Stone Pickaxe | 14 piercing | 2.7 m | 8 | 0.64 s / 100 hits |
-| Stone Spear | 24 piercing | 3.6 m | 9 | 0.73 s / 100 hits |
-| Iron Sword | 32 slashing | 2.9 m | 10 | 0.60 s / 200 hits |
-| Wooden Bow | 28 piercing before arrow/draw modifiers | 150 m aiming query | 10 per shot + 4/s drawing | 0.45 s recovery / 100 shots |
+| Weapon        | Base damage / type                      | Reach              | Stamina                   | Full attack / durability    |
+| ------------- | --------------------------------------- | ------------------ | ------------------------- | --------------------------- |
+| Hands         | 6 blunt                                 | 2.25 m             | 3                         | 0.65 s / unlimited          |
+| Wooden Club   | 22 blunt                                | 2.6 m              | 7                         | 0.66 s / 60 hits            |
+| Stone Axe     | 18 slashing                             | 2.7 m              | 8                         | 0.60 s / 80 hits            |
+| Stone Pickaxe | 14 piercing                             | 2.7 m              | 8                         | 0.64 s / 100 hits           |
+| Stone Spear   | 24 piercing                             | 3.6 m              | 9                         | 0.73 s / 100 hits           |
+| Iron Sword    | 32 slashing                             | 2.9 m              | 10                        | 0.60 s / 200 hits           |
+| Wooden Bow    | 28 piercing before arrow/draw modifiers | 150 m aiming query | 10 per shot + 4/s drawing | 0.45 s recovery / 100 shots |
 
 Melee samples a forward arc and sweeps the weapon tip during the active phase. Solid geometry blocks contact; a second eye-to-contact check prevents side sweeps reaching around walls. Simplified oriented head, torso and limb volumes adapt to each species. Relative-motion sweeps account for animals moving between physics ticks. Damage events carry attacker/target IDs, weapon, damage type, location, impact/source positions, simulation tick and a unique attack ID; the shared damage service rejects duplicate target hits. Headshots multiply damage by **2**, torso hits by **1**, limbs by **0.7**, then defenses apply. Resource hits keep their existing progressive yield and atomic capacity/tool-wear rules, with reach capped by both harvesting and the weapon.
 
@@ -233,15 +233,15 @@ With a bow equipped, hold **LMB** to draw over 1.2 s, then release. Projectile s
 
 In **Tab → Armor**, drag a piece into its matching slot or select it and press **Equip**. Equip again from a worn slot to remove it to the pack. Each piece has its own UID, durability and type-dependent reduction; the armor summary shows slashing reduction by body location. Blunt/slashing/piercing reduction is 12/25/18% for the hood, 20/30/22% for the chestpiece and 15/25/18% for pants. Only the armor covering a hit location reduces that hit and wears; successful damage removes at least one durability, with additional wear for larger hits. Broken pieces are removed. Equipment, durability and health persist together, and worn armor moves into the death bag on death.
 
-| Recipe | Obtainable ingredients | Output / time |
-| --- | --- | --- |
-| Stone Spear | 8 wood, 5 stone, 1 fiber rope | 1 / 4 s |
-| Wooden Bow | 12 wood, 3 fiber rope | 1 / 6 s |
-| Wooden Arrows | 2 wood, 1 fiber | 5 / 2 s |
-| Stone Arrows | 2 wood, 2 stone, 1 fiber | 5 / 3 s |
-| Leather Hood | 2 leather, 1 rabbit fur, 5 fiber | 1 / 4 s |
-| Leather Chestpiece | 5 leather, 2 deer hide, 2 fiber rope | 1 / 6 s |
-| Leather Pants | 3 leather, 1 deer hide, 1 fiber rope | 1 / 5 s |
+| Recipe             | Obtainable ingredients               | Output / time |
+| ------------------ | ------------------------------------ | ------------- |
+| Stone Spear        | 8 wood, 5 stone, 1 fiber rope        | 1 / 4 s       |
+| Wooden Bow         | 12 wood, 3 fiber rope                | 1 / 6 s       |
+| Wooden Arrows      | 2 wood, 1 fiber                      | 5 / 2 s       |
+| Stone Arrows       | 2 wood, 2 stone, 1 fiber             | 5 / 3 s       |
+| Leather Hood       | 2 leather, 1 rabbit fur, 5 fiber     | 1 / 4 s       |
+| Leather Chestpiece | 5 leather, 2 deer hide, 2 fiber rope | 1 / 6 s       |
+| Leather Pants      | 3 leather, 1 deer hide, 1 fiber rope | 1 / 5 s       |
 
 Iron Sword is available only through development **Settings → Combat workshop → Grant combat equipment**; it has no inaccessible iron recipe. The workshop also exposes attack sweep visualization and block/dodge tuning. Weapon timing, range, stamina and damage live in `src/combat/WeaponRegistry.ts`; durability and armor definitions live in `src/items/ItemRegistry.ts`. `CombatTypes.ts` contains location multipliers and defense defaults; `ProjectileSystem.config` controls capacity, lifetime and gravity.
 
@@ -258,11 +258,11 @@ Feedback uses a hit-confirm crosshair, directional hurt indicator, target health
 Fresh worlds begin with empty slots and bare hands. An empty selected hotbar slot always equips hands; selected resources/placeables cannot attack. **Settings → Resources & save → Grant developer tools** provides the three tools for testing; **Grant test supplies** provides crafting ingredients. These affect only the current seed. Migrated Stage 3 saves retain their existing tools and material balances.
 
 | Equipped item | Tree damage | Rock damage | Bush damage | Cooldown | Durability |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Hands | 12 | 10 | 20 | 0.65 s | Unlimited |
-| Stone Axe | 40 | 8 | 30 | 0.60 s | 80 hits |
-| Stone Pickaxe | 10 | 50 | 10 | 0.64 s | 100 hits |
-| Wooden Club | 16 | 4 | 15 | 0.66 s | 60 hits |
+| ------------- | ----------: | ----------: | ----------: | -------: | ---------: |
+| Hands         |          12 |          10 |          20 |   0.65 s |  Unlimited |
+| Stone Axe     |          40 |           8 |          30 |   0.60 s |    80 hits |
+| Stone Pickaxe |          10 |          50 |          10 |   0.64 s |   100 hits |
+| Wooden Club   |          16 |           4 |          15 |   0.66 s |    60 hits |
 
 Trees have 120 health and yield 30 wood; rocks have 150 durability and yield 24 stone; fiber bushes have 40 health and yield 10 fiber. Progressive rewards sum to the exact total across mixed tools. Successful hits deduct one tool durability. Broken tools are removed, making hands immediately available in the emptied slot. Misses and capacity-rejected hits do not wear tools or damage resources. A full pack rejects the entire hit rather than losing rewards.
 
@@ -274,14 +274,14 @@ Untouched trees, rocks and bushes remain instanced. Center raycasts resolve the 
 
 The pack has 30 main slots in a 6 × 5 grid, six hotbar slots and three dedicated armor slots. A separate cursor slot preserves carried stacks. Wood/fiber stack to 200, stone to 100, rope to 50 and camp items to five. Durability tools are non-stackable instances. Every instance has a saved UID, quantity, optional durability and future metadata. Item definitions and instances are separate. Weight is descriptive only.
 
-| Recipe | Ingredients | Time per item |
-| --- | --- | ---: |
-| Stone Axe | 5 Wood + 5 Stone | 3 s |
-| Stone Pickaxe | 5 Wood + 8 Stone | 4 s |
-| Wooden Club | 8 Wood | 2 s |
-| Campfire | 10 Stone + 5 Wood | 5 s |
-| Wooden Storage Box | 20 Wood | 5 s |
-| Fiber Rope | 5 Fiber | 2 s |
+| Recipe             | Ingredients       | Time per item |
+| ------------------ | ----------------- | ------------: |
+| Stone Axe          | 5 Wood + 5 Stone  |           3 s |
+| Stone Pickaxe      | 5 Wood + 8 Stone  |           4 s |
+| Wooden Club        | 8 Wood            |           2 s |
+| Campfire           | 10 Stone + 5 Wood |           5 s |
+| Wooden Storage Box | 20 Wood           |           5 s |
+| Fiber Rope         | 5 Fiber           |           2 s |
 
 Basic recipes work by hand; advanced recipes require the appropriate placed station and unlocked technology (see Stage 13 below). Search/filter recipes, choose 1–10 items per job, and queue up to eight jobs. Jobs execute serially using saved active-play time; offline and overview time do not advance the queue. Crafted campfires and storage boxes can be placed with B, then interacted with using E.
 
@@ -291,15 +291,15 @@ Ingredients remain in their slots but are **reserved** while crafting. Their ava
 
 Press **B**, aim at level dry ground, and place a foundation. Walls and doorways also snap directly to the sides and tops of existing walls/doorways. Aim at an edge to attach another foundation, wall or doorway; R selects a different authored connector/orientation. Aim at the top of a wall or pillar for an upper floor, or at a wall top for a roof. Stairs attach to a deck edge and expose an upper landing socket. Doors attach only to doorway openings. Green previews are valid; red previews explain their rejected terrain, support, range, collision or cost condition. The anchor must be within 6 m. Building mode disables gathering and E interactions.
 
-| Piece | Cost | Dimensions / purpose |
-| --- | --- | --- |
-| Square foundation | 30 Wood | 3 × 3 m deck, terrain anchored |
-| Triangle foundation | 20 Wood | Equilateral, 3 m edges |
-| Wooden wall / doorway | 15 Wood | 3 × 3 m, doorway has a clear 1.6 m opening |
-| Wooden door | 10 Wood | Hinged, E interaction, saved state |
-| Floor / hipped roof | 20 Wood | 3 × 3 m, supported upper construction |
-| Stairs | 25 Wood | 3 m rise, twelve visible treads |
-| Pillar | 8 Wood | 3 m corner support |
+| Piece                  | Cost             | Dimensions / purpose                                   |
+| ---------------------- | ---------------- | ------------------------------------------------------ |
+| Square foundation      | 30 Wood          | 3 × 3 m deck, terrain anchored                         |
+| Triangle foundation    | 20 Wood          | Equilateral, 3 m edges                                 |
+| Wooden wall / doorway  | 15 Wood          | 3 × 3 m, doorway has a clear 1.6 m opening             |
+| Wooden door            | 10 Wood          | Hinged, E interaction, saved state                     |
+| Floor / hipped roof    | 20 Wood          | 3 × 3 m, supported upper construction                  |
+| Stairs                 | 25 Wood          | 3 m rise, twelve visible treads                        |
+| Pillar                 | 8 Wood           | 3 m corner support                                     |
 | Storage box / campfire | One crafted item | Place on level ground or fully within a supported deck |
 
 Every piece uses cached procedural planks, beams and structural details. Solids use simplified static Rapier shapes. Stairs use a **thin sloping collision surface** over their treads and two stringers, leaving space underneath. Doorway frames preserve their opening. Doors animate their collider with the hinge and check the swept arc before toggling.
@@ -342,7 +342,6 @@ The historical Stage 5 suite contains 137 unit/integration tests covering genera
 
 Building modules live in `src/building/`; container UI is `src/ui/ContainerUI.ts`, and shared atomic instance transfers are in `src/inventory/InventoryTransfers.ts`. Core survival modules: `src/items/ItemRegistry.ts`, `src/inventory/InventoryService.ts`, `src/crafting/CraftingService.ts`, `src/equipment/EquipmentService.ts`, `src/equipment/HeldItemRenderer.ts`, `src/ui/InventoryUI.ts` and the extended `src/persistence/WorldMutationStore.ts`. The existing `ItemDefinitions.ts` remains a compatibility entry point for harvesting.
 
-
 ## Stage 10: regional weather
 
 Weather is an advected, seeded field on 1,536 m macroregions. Neighboring regions and 12-minute temporal keyframes blend continuously; local climate controls precipitation probability and temperature controls rain/snow. Durations vary with the crossing of moving fronts. Only 64 climate cells are cached. Sampling does not depend on loading order, FPS, or `Math.random()`. Weather time advances during active survival play (including inventory/building), pauses in the overview/menu and while closed, and is saved with inventory/buildings in the existing IndexedDB transaction. The simulation key includes seed, terrain generator version and weather version; original terrain identities remain intact. No particle positions or debug previews are saved.
@@ -353,12 +352,12 @@ Survival uses the existing wetness, temperature, status effects, campfire heat a
 
 **Controls:** Settings → **Weather & audio** offers quality, precipitation strength, rendering, reduced flashes, shared game volume and mute. Defaults: Medium, intensity 1, volume 70%. The small survival HUD reports condition, air temperature and wind in m/s. In development builds, **Weather workshop** previews all nine conditions, wind speed/direction, cloud cover, precipitation and snow coverage; `-1` means automatic. It also provides a 1–30× preview clock, cell map, region coordinates, manual lightning and **Clear previews**. These controls never change authoritative weather time/settings or serialize overrides; survival actions performed during a preview still affect ordinary gameplay progress. Turning off rendering keeps weather simulation and survival effects active.
 
-| Quality | Maximum particles | Cloud planes | Surface effects |
-| --- | ---: | ---: | --- |
-| Low | 220 | 12 | Reduced wetness/snow and wind |
-| Medium | 650 | 24 | Wetness, snow, moderate wind |
-| High | 1,300 | 40 | Full surfaces, puddles, foliage wind |
-| Ultra | 2,000 | 56 | Highest density; same bounded rendering approach |
+| Quality | Maximum particles | Cloud planes | Surface effects                                  |
+| ------- | ----------------: | -----------: | ------------------------------------------------ |
+| Low     |               220 |           12 | Reduced wetness/snow and wind                    |
+| Medium  |               650 |           24 | Wetness, snow, moderate wind                     |
+| High    |             1,300 |           40 | Full surfaces, puddles, foliage wind             |
+| Ultra   |             2,000 |           56 | Highest density; same bounded rendering approach |
 
 Slow frames gradually reduce precipitation workload to 45% of the selected budget. Existing automatic render scaling remains available. Surface reconstruction is amortized over several frames and commits completed fields together with their origin. Clouds, particles, lightning and material graphs reuse resources; shader variants are warmed before play. This is compatible with the existing Three.js WebGPURenderer and its WebGL 2 backend; no extra reflection or volumetric pass is introduced. The WebGPU path was checked in the browser. WebGL 2 and sustained first-person movement performance still need device testing; a steady 60 FPS is not claimed from unit tests.
 

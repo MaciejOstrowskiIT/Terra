@@ -5,11 +5,15 @@
   "name": "River angler",
   "description": "A disabled example changing existing river, rod, bait, fish and water definitions. Use a new dedicated seed.",
   "content": {
-    "rivers": {"patch": {"terra:rivers": {"minWidth": 4,"maxWidth": 26,"flowScale": 0.8}}},
-    "rods": {"patch": {"terra:rod": {"strength": 1.15}}},
-    "baits": {"patch": {"terra:grub": {"biteMultiplier": 1.6}}},
-    "fish": {"patch": {"terra:trout": {"rarity": 1.2}}},
-    "waterMaterials": {"patch": {"terra:water": {"shallow": "#73b7a1"}}},
-    "waterBiomes": {"patch": {"terra:river": {"clarity": 14}}}
+    "rivers": {
+      "patch": {
+        "terra:rivers": { "minWidth": 4, "maxWidth": 26, "flowScale": 0.8 }
+      }
+    },
+    "rods": { "patch": { "terra:rod": { "strength": 1.15 } } },
+    "baits": { "patch": { "terra:grub": { "biteMultiplier": 1.6 } } },
+    "fish": { "patch": { "terra:trout": { "rarity": 1.2 } } },
+    "waterMaterials": { "patch": { "terra:water": { "shallow": "#73b7a1" } } },
+    "waterBiomes": { "patch": { "terra:river": { "clarity": 14 } } }
   }
 }

@@ -15,14 +15,14 @@ Tests are not executed by this workflow. `npm run build` performs TypeScript com
 
 ## Files
 
-| File | Purpose |
-| --- | --- |
-| `Dockerfile` | Multi-stage Node 24 build, static unprivileged NGINX runtime |
-| `compose.yaml` | App, healthcheck, resource/log limits, optional `tunnel` profile |
-| `deploy/nginx.conf` | Compression, correct asset MIME types, HTML revalidation, hashed asset caching |
-| `.github/workflows/deploy.yaml` | Publish on `master`, then deploy on the VM |
-| `deploy/deploy.sh` | Pull before replacing containers, wait for health, restore previous image on failed deployment |
-| `deploy/production.env.example` | Host-side deployment settings, outside the Actions checkout |
+| File                            | Purpose                                                                                        |
+| ------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `Dockerfile`                    | Multi-stage Node 24 build, static unprivileged NGINX runtime                                   |
+| `compose.yaml`                  | App, healthcheck, resource/log limits, optional `tunnel` profile                               |
+| `deploy/nginx.conf`             | Compression, correct asset MIME types, HTML revalidation, hashed asset caching                 |
+| `.github/workflows/deploy.yaml` | Publish on `master`, then deploy on the VM                                                     |
+| `deploy/deploy.sh`              | Pull before replacing containers, wait for health, restore previous image on failed deployment |
+| `deploy/production.env.example` | Host-side deployment settings, outside the Actions checkout                                    |
 
 ## 1. Prepare the Proxmox guest once
 
@@ -65,11 +65,11 @@ Compose mounts the file as a secret; cloudflared reads it with `--token-file`, a
 
 In the tunnel's **published application route / public hostname**, set:
 
-| Field | Value |
-| --- | --- |
+| Field           | Value                                          |
+| --------------- | ---------------------------------------------- |
 | Public hostname | Your chosen hostname, e.g. `terra.example.com` |
-| Service type | HTTP |
-| Service URL | **`app:8080`** |
+| Service type    | HTTP                                           |
+| Service URL     | **`app:8080`**                                 |
 
 `app` is the Docker Compose DNS name. Do not use `localhost` for this container-to-container route. HTTPS terminates at Cloudflare; the HTTP origin is inside the Docker network. Pin `CLOUDFLARED_IMAGE` to an approved version/digest in the host env if you want to control tunnel updates separately; the default uses the current published image on each pull.
 

@@ -5,13 +5,93 @@
   "name": "Compact workshop example",
   "description": "Disabled example of a placeable, fueled station using the Stage 13 registries.",
   "content": {
-    "items": {"add": [{"id":"workshop-example:compact-furnace","name":"Compact Furnace","description":"A small data-driven copper furnace.","icon":"furnace","category":"placeable","maxStack":1,"weight":8,"placeable":{"kind":"station","stage":13}}]},
-    "stations": {"add": [{"id":"workshop-example:compact-furnace","name":"Compact Furnace","itemId":"workshop-example:compact-furnace","tier":1,"recipes":["workshop-example:refine-copper"],"fuels":["workshop-example:charcoal"],"fuelRate":1,"inputSlots":4,"outputSlots":4,"speed":1,"maxLevel":4,"interactionRange":3,"model":"furnace","colliders":[{"half":[0.8,1,0.8],"center":[0,1,0]}],"upgradeCosts":[{"itemId":"stone","quantity":10}]}]},
-    "fuels": {"add": [{"id":"workshop-example:charcoal","itemId":"charcoal","energy":60,"duration":60,"stations":["workshop-example:compact-furnace"],"temperature":1100}]},
-    "technologies": {"add": [{"id":"workshop-example:refining","name":"Compact Refining","tier":1,"prerequisites":["terra:workshop"],"discover":["copper-ore"]}]},
-    "recipes": {"add": [
-      {"id":"workshop-example:build-furnace","name":"Compact Furnace","category":"camp","ingredients":[{"itemId":"stone","quantity":20},{"itemId":"wood","quantity":10}],"output":{"itemId":"workshop-example:compact-furnace","quantity":1},"craftTime":6,"station":"none"},
-      {"id":"workshop-example:refine-copper","name":"Compact copper refining","category":"materials","ingredients":[{"itemId":"copper-ore","quantity":1}],"output":{"itemId":"copper-ingot","quantity":1},"craftTime":10,"station":"workshop-example:compact-furnace","stationTier":1,"technology":"workshop-example:refining"}
-    ]}
+    "items": {
+      "add": [
+        {
+          "id": "workshop-example:compact-furnace",
+          "name": "Compact Furnace",
+          "description": "A small data-driven copper furnace.",
+          "icon": "furnace",
+          "category": "placeable",
+          "maxStack": 1,
+          "weight": 8,
+          "placeable": { "kind": "station", "stage": 13 }
+        }
+      ]
+    },
+    "stations": {
+      "add": [
+        {
+          "id": "workshop-example:compact-furnace",
+          "name": "Compact Furnace",
+          "itemId": "workshop-example:compact-furnace",
+          "tier": 1,
+          "recipes": ["workshop-example:refine-copper"],
+          "fuels": ["workshop-example:charcoal"],
+          "fuelRate": 1,
+          "inputSlots": 4,
+          "outputSlots": 4,
+          "speed": 1,
+          "maxLevel": 4,
+          "interactionRange": 3,
+          "model": "furnace",
+          "colliders": [{ "half": [0.8, 1, 0.8], "center": [0, 1, 0] }],
+          "upgradeCosts": [{ "itemId": "stone", "quantity": 10 }]
+        }
+      ]
+    },
+    "fuels": {
+      "add": [
+        {
+          "id": "workshop-example:charcoal",
+          "itemId": "charcoal",
+          "energy": 60,
+          "duration": 60,
+          "stations": ["workshop-example:compact-furnace"],
+          "temperature": 1100
+        }
+      ]
+    },
+    "technologies": {
+      "add": [
+        {
+          "id": "workshop-example:refining",
+          "name": "Compact Refining",
+          "tier": 1,
+          "prerequisites": ["terra:workshop"],
+          "discover": ["copper-ore"]
+        }
+      ]
+    },
+    "recipes": {
+      "add": [
+        {
+          "id": "workshop-example:build-furnace",
+          "name": "Compact Furnace",
+          "category": "camp",
+          "ingredients": [
+            { "itemId": "stone", "quantity": 20 },
+            { "itemId": "wood", "quantity": 10 }
+          ],
+          "output": {
+            "itemId": "workshop-example:compact-furnace",
+            "quantity": 1
+          },
+          "craftTime": 6,
+          "station": "none"
+        },
+        {
+          "id": "workshop-example:refine-copper",
+          "name": "Compact copper refining",
+          "category": "materials",
+          "ingredients": [{ "itemId": "copper-ore", "quantity": 1 }],
+          "output": { "itemId": "copper-ingot", "quantity": 1 },
+          "craftTime": 10,
+          "station": "workshop-example:compact-furnace",
+          "stationTier": 1,
+          "technology": "workshop-example:refining"
+        }
+      ]
+    }
   }
 }

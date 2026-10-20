@@ -11,32 +11,86 @@
           "id": "explorers-pack:trail-ration",
           "name": "Trail Ration",
           "description": "Dried greens and berries. Restores 25 hunger and 5 thirst.",
-          "icon": "berries", "category": "consumable", "maxStack": 50, "weight": 0.08
+          "icon": "berries",
+          "category": "consumable",
+          "maxStack": 50,
+          "weight": 0.08
         },
         {
           "id": "explorers-pack:heavy-club",
           "name": "Heavy Wooden Club",
           "description": "A durable club made with extra timber. Uses the existing club model.",
-          "icon": "club", "category": "tool", "maxStack": 1, "weight": 2,
-          "durability": 100, "cooldown": 0.75,
-          "damage": {"tree": 18, "rock": 4, "bush": 15},
-          "equipment": {"model": "club", "wearPerHit": 1, "melee": 28}
+          "icon": "club",
+          "category": "tool",
+          "maxStack": 1,
+          "weight": 2,
+          "durability": 100,
+          "cooldown": 0.75,
+          "damage": { "tree": 18, "rock": 4, "bush": 15 },
+          "equipment": { "model": "club", "wearPerHit": 1, "melee": 28 }
         }
       ],
-      "patch": {"fiber-rope": {"description": "Twisted plant fiber. This example pack makes rope faster to craft."}}
+      "patch": {
+        "fiber-rope": {
+          "description": "Twisted plant fiber. This example pack makes rope faster to craft."
+        }
+      }
     },
     "recipes": {
       "add": [
-        {"id": "explorers-pack:trail-ration", "name": "Trail Ration", "category": "materials", "ingredients": [{"itemId": "berries", "quantity": 3}, {"itemId": "edible-greens", "quantity": 2}], "output": {"itemId": "explorers-pack:trail-ration", "quantity": 2}, "craftTime": 3, "station": "none"},
-        {"id": "explorers-pack:heavy-club", "name": "Heavy Wooden Club", "category": "tools", "ingredients": [{"itemId": "wood", "quantity": 12}, {"itemId": "fiber-rope", "quantity": 1}], "output": {"itemId": "explorers-pack:heavy-club", "quantity": 1}, "craftTime": 4, "station": "none"}
+        {
+          "id": "explorers-pack:trail-ration",
+          "name": "Trail Ration",
+          "category": "materials",
+          "ingredients": [
+            { "itemId": "berries", "quantity": 3 },
+            { "itemId": "edible-greens", "quantity": 2 }
+          ],
+          "output": { "itemId": "explorers-pack:trail-ration", "quantity": 2 },
+          "craftTime": 3,
+          "station": "none"
+        },
+        {
+          "id": "explorers-pack:heavy-club",
+          "name": "Heavy Wooden Club",
+          "category": "tools",
+          "ingredients": [
+            { "itemId": "wood", "quantity": 12 },
+            { "itemId": "fiber-rope", "quantity": 1 }
+          ],
+          "output": { "itemId": "explorers-pack:heavy-club", "quantity": 1 },
+          "craftTime": 4,
+          "station": "none"
+        }
       ],
-      "patch": {"fiber-rope": {"craftTime": 1}}
+      "patch": { "fiber-rope": { "craftTime": 1 } }
     },
     "weapons": {
-      "add": [{"id": "explorers-pack:heavy-club", "kind": "melee", "damage": 28, "damageType": "blunt", "range": 2.6, "stamina": 9, "windup": 0.22, "active": 0.14, "recovery": 0.39, "arc": 85, "knockback": 3.2, "block": true, "structure": 0.15, "animation": "swing"}]
+      "add": [
+        {
+          "id": "explorers-pack:heavy-club",
+          "kind": "melee",
+          "damage": 28,
+          "damageType": "blunt",
+          "range": 2.6,
+          "stamina": 9,
+          "windup": 0.22,
+          "active": 0.14,
+          "recovery": 0.39,
+          "arc": 85,
+          "knockback": 3.2,
+          "block": true,
+          "structure": 0.15,
+          "animation": "swing"
+        }
+      ]
     },
-    "consumables": {"add": [{"id": "explorers-pack:trail-ration", "hunger": 25, "thirst": 5}]},
-    "animals": {"patch": {"wolf": {"damage": 10}}},
-    "weather": {"patch": {"Light Rain": {"wind": 4}}}
+    "consumables": {
+      "add": [
+        { "id": "explorers-pack:trail-ration", "hunger": 25, "thirst": 5 }
+      ]
+    },
+    "animals": { "patch": { "wolf": { "damage": 10 } } },
+    "weather": { "patch": { "Light Rain": { "wind": 4 } } }
   }
 }

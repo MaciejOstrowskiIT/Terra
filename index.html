@@ -4,63 +4,285 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f4f4eb" />
-    <meta name="description" content="An endless landscape, born from a seed. Explore deterministic procedural worlds with Terra." />
+    <meta
+      name="description"
+      content="An endless landscape, born from a seed. Explore deterministic procedural worlds with Terra."
+    />
     <title>Terra — A world from a seed</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232d473b'/%3E%3Cpath d='M10 46 29 15 39 32 46 23 58 46Z' fill='%23e5edcf'/%3E%3C/svg%3E" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232d473b'/%3E%3Cpath d='M10 46 29 15 39 32 46 23 58 46Z' fill='%23e5edcf'/%3E%3C/svg%3E"
+    />
   </head>
   <body>
-    <canvas id="world" aria-label="Procedural 3D landscape. Click to enter first-person exploration."></canvas>
+    <canvas
+      id="world"
+      aria-label="Procedural 3D landscape. Click to enter first-person exploration."
+    ></canvas>
     <header class="topbar">
-      <a class="brand" href="./" aria-label="Terra home"><svg viewBox="0 0 36 32" fill="none"><path d="m2 27 13-23 9 15 5-9 11 17H2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m10 14 5 3 4-3" stroke="currentColor" stroke-width="2"/></svg><span>terra<span class="brand-period">.</span></span><span class="brand-divider"></span><span class="brand-caption">WORLD EXPLORER</span></a>
-      <div class="top-actions"><span class="version">EXPERIMENT 011</span><button id="settings" class="icon-button" aria-label="Open world settings" aria-controls="developer-panel" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M9 4v6m6 4v6"/></svg><span>Settings</span></button></div>
+      <a class="brand" href="./" aria-label="Terra home"
+        ><svg viewBox="0 0 36 32" fill="none">
+          <path
+            d="m2 27 13-23 9 15 5-9 11 17H2Z"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linejoin="round"
+          />
+          <path
+            d="m10 14 5 3 4-3"
+            stroke="currentColor"
+            stroke-width="2"
+          /></svg
+        ><span>terra<span class="brand-period">.</span></span
+        ><span class="brand-divider"></span
+        ><span class="brand-caption">WORLD EXPLORER</span></a
+      >
+      <div class="top-actions">
+        <span class="version">EXPERIMENT 011</span
+        ><button
+          id="settings"
+          class="icon-button"
+          aria-label="Open world settings"
+          aria-controls="developer-panel"
+          aria-expanded="false"
+        >
+          <svg viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M9 4v6m6 4v6" /></svg
+          ><span>Settings</span>
+        </button>
+      </div>
     </header>
 
     <aside class="world-card" aria-label="World overview">
-      <div class="eyebrow"><span class="tiny-cross">✳</span> PROCEDURAL LANDSCAPES</div>
-      <h1>A world.<br>Without an end.</h1>
-      <p class="intro">Beyond the horizon, there’s always<br>somewhere you haven’t been.</p>
+      <div class="eyebrow">
+        <span class="tiny-cross">✳</span> PROCEDURAL LANDSCAPES
+      </div>
+      <h1>A world.<br />Without an end.</h1>
+      <p class="intro">
+        Beyond the horizon, there’s always<br />somewhere you haven’t been.
+      </p>
       <div class="card-rule"></div>
-      <div class="field-heading"><label for="seed-input">WORLD SEED</label><span>01 / GENERATION</span></div>
-      <div class="seed-field"><svg viewBox="0 0 20 20"><path d="M7 3 5 17M14 3l-2 14M3 7h14M2 13h14"/></svg><input id="seed-input" type="text" value="alpine-2408" maxlength="120" spellcheck="false" aria-label="World seed" /><button id="regenerate" aria-label="Regenerate world with this seed" title="Regenerate world"><svg viewBox="0 0 20 20"><path d="M16 8a6 6 0 1 0 0 5M16 3v5h-5"/></svg></button></div>
+      <div class="field-heading">
+        <label for="seed-input">WORLD SEED</label><span>01 / GENERATION</span>
+      </div>
+      <div class="seed-field">
+        <svg viewBox="0 0 20 20">
+          <path d="M7 3 5 17M14 3l-2 14M3 7h14M2 13h14" /></svg
+        ><input
+          id="seed-input"
+          type="text"
+          value="alpine-2408"
+          maxlength="120"
+          spellcheck="false"
+          aria-label="World seed"
+        /><button
+          id="regenerate"
+          aria-label="Regenerate world with this seed"
+          title="Regenerate world"
+        >
+          <svg viewBox="0 0 20 20">
+            <path d="M16 8a6 6 0 1 0 0 5M16 3v5h-5" />
+          </svg>
+        </button>
+      </div>
       <div class="seed-note">One seed. An entirely unique world.</div>
-      <button id="explore" class="explore-button"><span id="explore-label">Enter world</span><svg viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
-      <div class="flight-note"><span class="keycap">↵</span> Click to explore · Esc to release</div>
+      <button id="explore" class="explore-button">
+        <span id="explore-label">Enter world</span
+        ><svg viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>
+      </button>
+      <div class="flight-note">
+        <span class="keycap">↵</span> Click to explore · Esc to release
+      </div>
       <div class="card-rule second-rule"></div>
-      <div class="biome-heading"><span class="biome-icon">◈</span><div><span class="small-label">BENEATH YOUR FEET</span><strong id="biome">Discovering…</strong></div><span class="live-dot"></span></div>
+      <div class="biome-heading">
+        <span class="biome-icon">◈</span>
+        <div>
+          <span class="small-label">BENEATH YOUR FEET</span
+          ><strong id="biome">Discovering…</strong>
+        </div>
+        <span class="live-dot"></span>
+      </div>
     </aside>
 
-    <div class="scene-label"><span class="scene-line"></span><span>GENERATED, NEVER REPEATED.</span></div>
-    <div class="world-location"><span class="small-label">CURRENT WORLD</span><span id="world-seed">alpine-2408</span><button id="copy-seed">Copy world link ↗</button></div>
-    <div class="compass" aria-label="View direction"><span class="north">N</span><span class="west">W</span><span class="east">E</span><span class="south">S</span><svg id="compass-marker" viewBox="0 0 60 60"><path d="m30 9 7 23-7-4-7 4Z" fill="currentColor"/><path d="m30 49 7-17-7 4-7-4Z" fill="currentColor" opacity=".25"/></svg></div>
-    <button id="home" title="Respawn safely without regenerating the world" aria-label="Respawn safely"><svg viewBox="0 0 24 24"><path d="m3 11 9-8 9 8M6 9v11h12V9M10 20v-6h4v6"/></svg></button>
+    <div class="scene-label">
+      <span class="scene-line"></span><span>GENERATED, NEVER REPEATED.</span>
+    </div>
+    <div class="world-location">
+      <span class="small-label">CURRENT WORLD</span
+      ><span id="world-seed">alpine-2408</span
+      ><button id="copy-seed">Copy world link ↗</button>
+    </div>
+    <div class="compass" aria-label="View direction">
+      <span class="north">N</span><span class="west">W</span
+      ><span class="east">E</span><span class="south">S</span
+      ><svg id="compass-marker" viewBox="0 0 60 60">
+        <path d="m30 9 7 23-7-4-7 4Z" fill="currentColor" />
+        <path d="m30 49 7-17-7 4-7-4Z" fill="currentColor" opacity=".25" />
+      </svg>
+    </div>
+    <button
+      id="home"
+      title="Respawn safely without regenerating the world"
+      aria-label="Respawn safely"
+    >
+      <svg viewBox="0 0 24 24">
+        <path d="m3 11 9-8 9 8M6 9v11h12V9M10 20v-6h4v6" />
+      </svg>
+    </button>
 
     <footer class="bottom-bar">
-      <div class="streaming"><span class="status-dot"></span><div><strong id="stream-status">Generating terrain</strong><span id="status-detail">DETERMINISTIC WORLD STREAMING</span></div></div>
-      <div class="telemetry"><div><span class="small-label">POSITION X / Y / Z</span><strong id="coordinates">0 / 0 / 0</strong></div><div><span class="small-label">CHUNK</span><strong id="chunk-coordinates">0, 0</strong></div><div><span class="small-label">LOADED</span><strong id="loaded">0 / 0</strong></div><div><span class="small-label">FPS</span><strong id="fps">—</strong></div><span id="backend" class="backend-badge">GPU</span></div>
+      <div class="streaming">
+        <span class="status-dot"></span>
+        <div>
+          <strong id="stream-status">Generating terrain</strong
+          ><span id="status-detail">DETERMINISTIC WORLD STREAMING</span>
+        </div>
+      </div>
+      <div class="telemetry">
+        <div>
+          <span class="small-label">POSITION X / Y / Z</span
+          ><strong id="coordinates">0 / 0 / 0</strong>
+        </div>
+        <div>
+          <span class="small-label">CHUNK</span
+          ><strong id="chunk-coordinates">0, 0</strong>
+        </div>
+        <div>
+          <span class="small-label">LOADED</span
+          ><strong id="loaded">0 / 0</strong>
+        </div>
+        <div>
+          <span class="small-label">FPS</span><strong id="fps">—</strong>
+        </div>
+        <span id="backend" class="backend-badge">GPU</span>
+      </div>
     </footer>
-    <div class="controls-strip"><kbd>WASD</kbd><span class="control-text">Move</span><kbd>SPACE</kbd><span class="control-text">Jump</span><kbd>C</kbd><span class="control-text">Crouch</span><kbd>SHIFT</kbd><span class="control-text">Sprint</span><kbd>ALT</kbd><span class="control-text">Dodge</span><kbd>RMB</kbd><span class="control-text">Block</span><kbd>E</kbd><span class="control-text">Interact</span><kbd>F3</kbd><span class="control-text">Fly</span></div>
-    <div class="flight-hud"><span class="crosshair">+</span><div><span id="mode-label">FIRST PERSON</span><span id="speed" hidden>48 m/s</span><span id="look-hint">ESC TO RELEASE</span></div></div>
+    <div class="controls-strip">
+      <kbd>WASD</kbd><span class="control-text">Move</span><kbd>SPACE</kbd
+      ><span class="control-text">Jump</span><kbd>C</kbd
+      ><span class="control-text">Crouch</span><kbd>SHIFT</kbd
+      ><span class="control-text">Sprint</span><kbd>ALT</kbd
+      ><span class="control-text">Dodge</span><kbd>RMB</kbd
+      ><span class="control-text">Block</span><kbd>E</kbd
+      ><span class="control-text">Interact</span><kbd>F3</kbd
+      ><span class="control-text">Fly</span>
+    </div>
+    <div class="flight-hud">
+      <span class="crosshair">+</span>
+      <div>
+        <span id="mode-label">FIRST PERSON</span
+        ><span id="speed" hidden>48 m/s</span
+        ><span id="look-hint">ESC TO RELEASE</span>
+      </div>
+    </div>
     <section class="survival-hud" aria-label="Player survival status">
-      <div class="survival-state"><span class="live-dot"></span><span id="movement-state">STANDING</span><span class="mode-shortcut">F3 · DEBUG FLIGHT</span></div>
-      <div class="vital"><div class="vital-label"><span>HEALTH</span><strong id="health-value">100 / 100</strong></div><div class="vital-track" role="progressbar" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="health-bar"></div></div></div>
-      <div class="vital"><div class="vital-label"><span>STAMINA</span><strong id="stamina-value">100 / 100</strong></div><div class="vital-track" role="progressbar" aria-label="Stamina" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="stamina-bar"></div></div></div>
-      <div class="survival-controls"><kbd>SPACE</kbd> Jump <kbd>C</kbd> Crouch <kbd>SHIFT</kbd> Sprint</div>
+      <div class="survival-state">
+        <span class="live-dot"></span><span id="movement-state">STANDING</span
+        ><span class="mode-shortcut">F3 · DEBUG FLIGHT</span>
+      </div>
+      <div class="vital">
+        <div class="vital-label">
+          <span>HEALTH</span><strong id="health-value">100 / 100</strong>
+        </div>
+        <div
+          class="vital-track"
+          role="progressbar"
+          aria-label="Health"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="100"
+        >
+          <div id="health-bar"></div>
+        </div>
+      </div>
+      <div class="vital">
+        <div class="vital-label">
+          <span>STAMINA</span><strong id="stamina-value">100 / 100</strong>
+        </div>
+        <div
+          class="vital-track"
+          role="progressbar"
+          aria-label="Stamina"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="100"
+        >
+          <div id="stamina-bar"></div>
+        </div>
+      </div>
+      <div class="survival-controls">
+        <kbd>SPACE</kbd> Jump <kbd>C</kbd> Crouch <kbd>SHIFT</kbd> Sprint
+      </div>
     </section>
-    <div id="interaction-prompt" hidden><kbd>E</kbd><span id="interaction-label"></span></div>
+    <div id="interaction-prompt" hidden>
+      <kbd>E</kbd><span id="interaction-label"></span>
+    </div>
     <div id="ladder-status" hidden role="status" aria-live="polite"></div>
     <div id="survival-message" role="status" aria-live="polite"></div>
     <section id="gathering-hud" aria-label="Gathering tools and materials">
-      <div class="resource-ledger"><span class="material-counter"><svg viewBox="0 0 24 24"><path d="m3 17 12-12 6 5-12 12Z M6 14l6 5m0-12 6 5"/></svg>Wood <strong id="wood-count">0</strong></span><span class="material-counter"><svg viewBox="0 0 24 24"><path d="m3 16 4-10 10-2 5 10-6 7-11-1Z M7 6l5 9 10-1m-10 1 4 6"/></svg>Stone <strong id="stone-count">0</strong></span><span class="material-counter">✳ Fiber <strong id="fiber-count">0</strong></span><span id="save-status">Progress saved</span></div>
+      <div class="resource-ledger">
+        <span class="material-counter"
+          ><svg viewBox="0 0 24 24">
+            <path d="m3 17 12-12 6 5-12 12Z M6 14l6 5m0-12 6 5" /></svg
+          >Wood <strong id="wood-count">0</strong></span
+        ><span class="material-counter"
+          ><svg viewBox="0 0 24 24">
+            <path
+              d="m3 16 4-10 10-2 5 10-6 7-11-1Z M7 6l5 9 10-1m-10 1 4 6"
+            /></svg
+          >Stone <strong id="stone-count">0</strong></span
+        ><span class="material-counter"
+          >✳ Fiber <strong id="fiber-count">0</strong></span
+        ><span id="save-status">Progress saved</span>
+      </div>
       <div id="hotbar" role="toolbar" aria-label="Hotbar slots 1 to 6"></div>
-      <div class="tool-caption"><strong id="selected-tool">Hands</strong><span id="selected-tool-help">LMB · harvest</span><button id="open-inventory" aria-label="Open inventory">Pack <kbd>TAB</kbd></button></div>
+      <div class="tool-caption">
+        <strong id="selected-tool">Hands</strong
+        ><span id="selected-tool-help">LMB · harvest</span
+        ><button id="open-inventory" aria-label="Open inventory">
+          Pack <kbd>TAB</kbd>
+        </button>
+      </div>
     </section>
-    <div id="harvest-target" hidden><div class="harvest-heading"><strong id="harvest-name">Tree</strong><span id="harvest-health">120 / 120</span></div><div class="resource-durability"><span id="harvest-bar"></span></div><span id="harvest-action">LMB · hold to harvest</span></div>
+    <div id="harvest-target" hidden>
+      <div class="harvest-heading">
+        <strong id="harvest-name">Tree</strong
+        ><span id="harvest-health">120 / 120</span>
+      </div>
+      <div class="resource-durability"><span id="harvest-bar"></span></div>
+      <span id="harvest-action">LMB · hold to harvest</span>
+    </div>
     <div id="resource-floats" aria-hidden="true"></div>
 
-    <aside id="developer-panel" aria-hidden="true"><div class="developer-heading"><span>THE WORLD LAB</span><button id="close-settings" aria-label="Close settings">×</button></div><p>A few variables. Infinite possibilities.</p><pre id="player-debug" aria-label="Player physics diagnostics"></pre><pre id="gather-debug" aria-label="Gathering and persistence diagnostics"></pre><div id="gui-container"></div><div class="render-stats"><span>DRAW CALLS <strong id="draw-calls">0</strong></span><span>TRIANGLES <strong id="triangles">0</strong></span></div><small id="frame-stats" aria-label="Frame timing statistics"></small><small>WASD move · Space jump · Shift sprint · C crouch · E interact · F3 debug flight · B build · V demolition · 1–6 slots · TAB inventory · hold LMB harvest. Local saves are separate for each seed.</small></aside>
-    <div id="loading"><div class="loading-mark">t.</div><h2>Finding your horizon</h2><p>Preparing the renderer & planting the first seed.</p><span class="loading-line"></span></div>
+    <aside id="developer-panel" aria-hidden="true">
+      <div class="developer-heading">
+        <span>THE WORLD LAB</span
+        ><button id="close-settings" aria-label="Close settings">×</button>
+      </div>
+      <p>A few variables. Infinite possibilities.</p>
+      <pre id="player-debug" aria-label="Player physics diagnostics"></pre>
+      <pre
+        id="gather-debug"
+        aria-label="Gathering and persistence diagnostics"
+      ></pre>
+      <div id="gui-container"></div>
+      <div class="render-stats">
+        <span>DRAW CALLS <strong id="draw-calls">0</strong></span
+        ><span>TRIANGLES <strong id="triangles">0</strong></span>
+      </div>
+      <small id="frame-stats" aria-label="Frame timing statistics"></small
+      ><small
+        >WASD move · Space jump · Shift sprint · C crouch · E interact · F3
+        debug flight · B build · V demolition · 1–6 slots · TAB inventory · hold
+        LMB harvest. Local saves are separate for each seed.</small
+      >
+    </aside>
+    <div id="loading">
+      <div class="loading-mark">t.</div>
+      <h2>Finding your horizon</h2>
+      <p>Preparing the renderer & planting the first seed.</p>
+      <span class="loading-line"></span>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
-
-

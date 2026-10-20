@@ -13,37 +13,37 @@ The existing procedural generator, seed algorithm, WebGPU renderer, chunk geomet
 
 ## Created files
 
-| File | Responsibility |
-| --- | --- |
-| `src/core/InputManager.ts` | Shared keyboard, mouse, Pointer Lock and fallback |
-| `src/physics/PhysicsWorld.ts` | WASM initialization, fixed clock, layers, ground queries |
-| `src/physics/TerrainPhysicsManager.ts` | Terrain/vegetation collider lifecycle |
-| `src/physics/PhysicsDebugView.ts` | Optional physics line visualization |
-| `src/player/PlayerController.ts` | Capsule movement, gravity, jump, slopes, steps, crouch |
-| `src/player/FirstPersonCameraController.ts` | Smoothed look, eye height and interpolation |
-| `src/player/PlayerSpawnManager.ts` | Deterministic candidates, ready/clear spawn checks |
-| `src/player/PlayerStats.ts` | Configurable health/stamina module |
-| `src/interaction/InteractionSystem.ts` | Interaction registry, occlusion, survey beacon |
-| `src/debug/SurvivalHUD.ts` | Bars, prompts, messages and player diagnostics |
-| `tests/physics.test.ts` | Actual Rapier integration and survival/spawn tests |
-| `vite.config.ts` | Separate cacheable Three.js and Rapier bundles |
-| `docs/stage-2.md` | This delivery record |
-| `docs/terra-stage-2.jpg` | Browser verification screenshot |
+| File                                        | Responsibility                                           |
+| ------------------------------------------- | -------------------------------------------------------- |
+| `src/core/InputManager.ts`                  | Shared keyboard, mouse, Pointer Lock and fallback        |
+| `src/physics/PhysicsWorld.ts`               | WASM initialization, fixed clock, layers, ground queries |
+| `src/physics/TerrainPhysicsManager.ts`      | Terrain/vegetation collider lifecycle                    |
+| `src/physics/PhysicsDebugView.ts`           | Optional physics line visualization                      |
+| `src/player/PlayerController.ts`            | Capsule movement, gravity, jump, slopes, steps, crouch   |
+| `src/player/FirstPersonCameraController.ts` | Smoothed look, eye height and interpolation              |
+| `src/player/PlayerSpawnManager.ts`          | Deterministic candidates, ready/clear spawn checks       |
+| `src/player/PlayerStats.ts`                 | Configurable health/stamina module                       |
+| `src/interaction/InteractionSystem.ts`      | Interaction registry, occlusion, survey beacon           |
+| `src/debug/SurvivalHUD.ts`                  | Bars, prompts, messages and player diagnostics           |
+| `tests/physics.test.ts`                     | Actual Rapier integration and survival/spawn tests       |
+| `vite.config.ts`                            | Separate cacheable Three.js and Rapier bundles           |
+| `docs/stage-2.md`                           | This delivery record                                     |
+| `docs/terra-stage-2.jpg`                    | Browser verification screenshot                          |
 
 ## Modified files
 
-| File | Change |
-| --- | --- |
-| `src/style.css` | Larger text, responsive readable panels, survival overlay |
-| `index.html` | Survival bars, mode label, interaction prompt, diagnostics |
-| `src/core/Engine.ts` | Integrates physics, player, spawn, interaction and F3 lifecycle |
-| `src/core/CameraController.ts` | Preserves flight using shared input/look |
-| `src/world/ChunkManager.ts` | Lifecycle hooks and pinned player neighborhood |
-| `src/main.ts` | Partial-initialization cleanup and updated failure guidance |
-| `tests/streaming.test.ts` | Pinned-player chunk retention and removal callbacks |
-| `package.json`, `package-lock.json` | Rapier compatibility dependency |
-| `tsconfig.json` | Includes Vite config in strict checks |
-| `README.md` | Setup, updated controls, architecture, verification, limitations |
+| File                                | Change                                                           |
+| ----------------------------------- | ---------------------------------------------------------------- |
+| `src/style.css`                     | Larger text, responsive readable panels, survival overlay        |
+| `index.html`                        | Survival bars, mode label, interaction prompt, diagnostics       |
+| `src/core/Engine.ts`                | Integrates physics, player, spawn, interaction and F3 lifecycle  |
+| `src/core/CameraController.ts`      | Preserves flight using shared input/look                         |
+| `src/world/ChunkManager.ts`         | Lifecycle hooks and pinned player neighborhood                   |
+| `src/main.ts`                       | Partial-initialization cleanup and updated failure guidance      |
+| `tests/streaming.test.ts`           | Pinned-player chunk retention and removal callbacks              |
+| `package.json`, `package-lock.json` | Rapier compatibility dependency                                  |
+| `tsconfig.json`                     | Includes Vite config in strict checks                            |
+| `README.md`                         | Setup, updated controls, architecture, verification, limitations |
 
 ## Validation and limits
 

@@ -14,14 +14,14 @@ V5 adds node-matched depth endpoints, seeded pool/riffle sequences, slope/discha
 
 ## Controls and survival
 
-| Action | Control |
-| --- | --- |
-| Enter deep water | Automatic swimming; shallow water remains walking/wading |
-| Move | WASD; mouse look remains free |
-| Rise | Hold Space |
-| Dive | Hold **C** or Left Ctrl; C avoids browser Ctrl+W close-tab shortcuts |
-| Faster swim | Hold Shift; consumes stamina |
-| Ladder | Existing E / W / S / Space controls take precedence |
+| Action           | Control                                                              |
+| ---------------- | -------------------------------------------------------------------- |
+| Enter deep water | Automatic swimming; shallow water remains walking/wading             |
+| Move             | WASD; mouse look remains free                                        |
+| Rise             | Hold Space                                                           |
+| Dive             | Hold **C** or Left Ctrl; C avoids browser Ctrl+W close-tab shortcuts |
+| Faster swim      | Hold Shift; consumes stamina                                         |
+| Ladder           | Existing E / W / S / Space controls take precedence                  |
 
 `Swimming` is a mode of `PlayerController`, using its existing capsule and Rapier KCC. Currents accelerate smoothly and remain bounded. Buoyancy brings an idle swimmer's head above the surface. Physical banks/walls/buildings still collide; missing collision chunks hold movement. Entry/exit thresholds have hysteresis. Overlays hold a swimmer in place. Oxygen continues to follow survival time while inventory is open, so open it in a safe breathing position.
 

@@ -1,7 +1,14 @@
-import * as THREE from 'three/webgpu';
+import * as THREE from "three/webgpu";
 
-export async function createRenderer(canvas: HTMLCanvasElement): Promise<THREE.WebGPURenderer> {
-  const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: new URLSearchParams(location.search).get('renderer') === 'webgl' });
+export async function createRenderer(
+  canvas: HTMLCanvasElement,
+): Promise<THREE.WebGPURenderer> {
+  const renderer = new THREE.WebGPURenderer({
+    canvas,
+    antialias: true,
+    forceWebGL:
+      new URLSearchParams(location.search).get("renderer") === "webgl",
+  });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;

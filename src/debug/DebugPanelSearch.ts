@@ -34,28 +34,28 @@ export interface SearchResult {
 
 export function escapeHtml(str: string): string {
   return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 export function escapeRegExp(str: string): string {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 export function highlightMatch(text: string, terms: string[]): string {
-  if (!text || !terms.length) return escapeHtml(text || '');
-  const pattern = new RegExp(`(${terms.map(escapeRegExp).join('|')})`, 'gi');
+  if (!text || !terms.length) return escapeHtml(text || "");
+  const pattern = new RegExp(`(${terms.map(escapeRegExp).join("|")})`, "gi");
   const parts = text.split(pattern);
   return parts
-    .map(part => {
-      const isHit = terms.some(t => t.toLowerCase() === part.toLowerCase());
+    .map((part) => {
+      const isHit = terms.some((t) => t.toLowerCase() === part.toLowerCase());
       const safe = escapeHtml(part);
       return isHit ? `<mark class="gui-search-match">${safe}</mark>` : safe;
     })
-    .join('');
+    .join("");
 }
 
 export class DebugPanelFilter {
@@ -67,7 +67,7 @@ export class DebugPanelFilter {
   }
 
   filter(root: SearchableFolder, rawQuery: string): SearchResult {
-    const query = (rawQuery ?? '').trim();
+    const query = (rawQuery ?? "").trim();
     const allControllers = root.controllersRecursive();
     const allFolders = root.foldersRecursive();
 
@@ -99,8 +99,8 @@ export class DebugPanelFilter {
     // 1. Identify which folders match by title directly
     const titleMatchedFolders = new Set<SearchableFolder>();
     for (const folder of allFolders) {
-      const folderTitle = (folder._title || '').toLowerCase();
-      if (terms.every(t => folderTitle.includes(t))) {
+      const folderTitle = (folder._title || "").toLowerCase();
+      if (terms.every((t) => folderTitle.includes(t))) {
         titleMatchedFolders.add(folder);
       }
     }
@@ -126,8 +126,9 @@ export class DebugPanelFilter {
         continue;
       }
 
-      const searchableText = `${controller._name || ''} ${String(controller.property || '')} ${ancestorTitles.join(' ')}`.toLowerCase();
-      if (terms.every(t => searchableText.includes(t))) {
+      const searchableText =
+        `${controller._name || ""} ${String(controller.property || "")} ${ancestorTitles.join(" ")}`.toLowerCase();
+      if (terms.every((t) => searchableText.includes(t))) {
         matchedControllers.add(controller);
       }
     }
@@ -135,12 +136,16 @@ export class DebugPanelFilter {
     // 3. Update folder visibility and open state
     const matchedFolders = new Set<SearchableFolder>();
     for (const folder of allFolders) {
-      const hasMatchingDescendants = folder.controllersRecursive().some(c => matchedControllers.has(c));
+      const hasMatchingDescendants = folder
+        .controllersRecursive()
+        .some((c) => matchedControllers.has(c));
       if (hasMatchingDescendants) {
         matchedFolders.add(folder);
         folder.show(true);
         folder.open(true);
-        if (terms.some(t => (folder._title || '').toLowerCase().includes(t))) {
+        if (
+          terms.some((t) => (folder._title || "").toLowerCase().includes(t))
+        ) {
           folder.$title.innerHTML = highlightMatch(folder._title, terms);
         } else {
           folder.$title.textContent = folder._title;
@@ -155,7 +160,9 @@ export class DebugPanelFilter {
       const isMatch = matchedControllers.has(controller);
       controller.show(isMatch);
       if (isMatch) {
-        if (terms.some(t => (controller._name || '').toLowerCase().includes(t))) {
+        if (
+          terms.some((t) => (controller._name || "").toLowerCase().includes(t))
+        ) {
           controller.$name.innerHTML = highlightMatch(controller._name, terms);
         } else {
           controller.$name.textContent = controller._name;

@@ -4,15 +4,15 @@ Profiler jest diagnostyką istniejącej gry. Ten etap nie zmienia generatora, re
 
 ## Obsługa
 
-| Sterowanie | Działanie |
-| --- | --- |
-| **F9** | Kompaktowy HUD: bieżący/średni FPS, 1% low, odstępy klatek, CPU, próbka GPU, draw calle, trójkąty, obiekty, chunki i heap |
-| **F10** | Pełne Performance DevTools; zwalnia Pointer Lock i blokuje skróty gry podczas obsługi panelu |
-| **Escape / Close** | Zamyka panel i przywraca właściwy stan wejścia; otwarty wcześniej ekwipunek pozostaje otwarty |
-| **Settings → Performance profiler** | Te same przełączniki, gdy klawisze funkcyjne przechwytuje system |
-| **Recording → Start new recording (background CPU)** | Czyści historię i włącza szczegółowy zapis w tle. Zamknij F10, wejdź do świata i przejdź trasę |
-| **Stop background recording / Pause capture** | Zatrzymuje klatki i strefy CPU; historia pozostaje dostępna, a okno czasu kotwiczy się na ostatniej klatce |
-| **JSON / CSV** | Pobiera lokalny raport; nic nie jest automatycznie wysyłane |
+| Sterowanie                                           | Działanie                                                                                                                 |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **F9**                                               | Kompaktowy HUD: bieżący/średni FPS, 1% low, odstępy klatek, CPU, próbka GPU, draw calle, trójkąty, obiekty, chunki i heap |
+| **F10**                                              | Pełne Performance DevTools; zwalnia Pointer Lock i blokuje skróty gry podczas obsługi panelu                              |
+| **Escape / Close**                                   | Zamyka panel i przywraca właściwy stan wejścia; otwarty wcześniej ekwipunek pozostaje otwarty                             |
+| **Settings → Performance profiler**                  | Te same przełączniki, gdy klawisze funkcyjne przechwytuje system                                                          |
+| **Recording → Start new recording (background CPU)** | Czyści historię i włącza szczegółowy zapis w tle. Zamknij F10, wejdź do świata i przejdź trasę                            |
+| **Stop background recording / Pause capture**        | Zatrzymuje klatki i strefy CPU; historia pozostaje dostępna, a okno czasu kotwiczy się na ostatniej klatce                |
+| **JSON / CSV**                                       | Pobiera lokalny raport; nic nie jest automatycznie wysyłane                                                               |
 
 Zacznij od nagrania 20–60 sekund normalnego ruchu z przekroczeniem granicy chunków i powrotem. Otwórz F10, zatrzymaj zapis i przejrzyj **Timeline → wybrana klatka**, **CPU**, **Chunks** oraz **Scene**. Nie wystarczy średni FPS: pojedyncze 70–90 ms odstępy są odczuwalne także przy średniej bliskiej 240 FPS.
 
@@ -22,22 +22,22 @@ Panel jest ciemny, skalowalny przez róg i przełączany pomiędzy dokowaniem a 
 
 ## Co mierzą liczby
 
-| Metryka | Źródło i granice |
-| --- | --- |
-| Odstęp klatek / FPS | Surowa różnica timestampów pętli renderowania; nie jest przyciętym `dt` symulacji |
-| Średni FPS | `1000 / średni odstęp klatek` |
-| 1% low | `1000 / średni odstęp najwolniejszego 1% klatek` |
-| CPU callback | Bezpośredni pomiar całego callbacku klatki; obejmuje działającą diagnostykę, nie obejmuje wszystkich zadań procesu przeglądarki pomiędzy callbackami |
-| Strefy CPU | `performance.now()` wokół rzeczywistych funkcji; timery zagnieżdżone mają czas inclusive i exclusive |
-| GPU | Asynchroniczna suma timestampów przebiegów renderowania dla próbkowanej klatki; oddzielne ID klatki próbki, maks. 4 odczyty/s i jeden odczyt oczekujący |
-| Rendering submission | Czas JavaScript wewnątrz `renderer.render()`, obejmujący jego synchroniczną pracę; to nie jest czas GPU |
-| Worker compute | Czas wykonania okna generowania mierzony w workerze, niezależny od FPS. Nie jest pomiarem planisty CPU systemu operacyjnego |
-| Task latency | Czas od zakolejkowania żądania do dostarczenia odpowiedzi na główny wątek; obejmuje kolejkę, transfer i opóźnienia dostarczenia |
-| Mesh create / attach | CPU konstrukcji i dołączenia geometrii. Nie jest izolowanym pomiarem transferu GPU |
-| IndexedDB | Osobno inicjująca praca synchroniczna i asynchroniczna latencja Promise; latencja nie jest podpisana jako CPU |
-| Heap | `performance.memory.usedJSHeapSize`, gdy przeglądarka to udostępnia; obejmuje więcej niż same bufory gry i podlega GC |
-| Bufory geometrii | Estymata bajtów dołączonych ArrayBufferów, z deduplikacją i buforami instancji; nie jest całkowitym VRAM |
-| Tekstury | Liczniki zasobów Three oraz estymaty bezpośrednich referencji materiałów. Tekstury ukryte w grafach TSL nie są rekurencyjnie liczone; 0 bajtów tej estymaty nie oznacza 0 używanego VRAM |
+| Metryka              | Źródło i granice                                                                                                                                                                         |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Odstęp klatek / FPS  | Surowa różnica timestampów pętli renderowania; nie jest przyciętym `dt` symulacji                                                                                                        |
+| Średni FPS           | `1000 / średni odstęp klatek`                                                                                                                                                            |
+| 1% low               | `1000 / średni odstęp najwolniejszego 1% klatek`                                                                                                                                         |
+| CPU callback         | Bezpośredni pomiar całego callbacku klatki; obejmuje działającą diagnostykę, nie obejmuje wszystkich zadań procesu przeglądarki pomiędzy callbackami                                     |
+| Strefy CPU           | `performance.now()` wokół rzeczywistych funkcji; timery zagnieżdżone mają czas inclusive i exclusive                                                                                     |
+| GPU                  | Asynchroniczna suma timestampów przebiegów renderowania dla próbkowanej klatki; oddzielne ID klatki próbki, maks. 4 odczyty/s i jeden odczyt oczekujący                                  |
+| Rendering submission | Czas JavaScript wewnątrz `renderer.render()`, obejmujący jego synchroniczną pracę; to nie jest czas GPU                                                                                  |
+| Worker compute       | Czas wykonania okna generowania mierzony w workerze, niezależny od FPS. Nie jest pomiarem planisty CPU systemu operacyjnego                                                              |
+| Task latency         | Czas od zakolejkowania żądania do dostarczenia odpowiedzi na główny wątek; obejmuje kolejkę, transfer i opóźnienia dostarczenia                                                          |
+| Mesh create / attach | CPU konstrukcji i dołączenia geometrii. Nie jest izolowanym pomiarem transferu GPU                                                                                                       |
+| IndexedDB            | Osobno inicjująca praca synchroniczna i asynchroniczna latencja Promise; latencja nie jest podpisana jako CPU                                                                            |
+| Heap                 | `performance.memory.usedJSHeapSize`, gdy przeglądarka to udostępnia; obejmuje więcej niż same bufory gry i podlega GC                                                                    |
+| Bufory geometrii     | Estymata bajtów dołączonych ArrayBufferów, z deduplikacją i buforami instancji; nie jest całkowitym VRAM                                                                                 |
+| Tekstury             | Liczniki zasobów Three oraz estymaty bezpośrednich referencji materiałów. Tekstury ukryte w grafach TSL nie są rekurencyjnie liczone; 0 bajtów tej estymaty nie oznacza 0 używanego VRAM |
 
 **Nie sumuj parent i child zones jako całkowitego CPU.** `game.update` zawiera m.in. fizykę, pogodę i część UI; inne UI jest aktualizowane po wysłaniu renderu. Czas całego callbacku jest mierzony niezależnie. Zdarzenia workerów/IndexedDB mogą też inicjować się poza callbackiem klatki.
 
@@ -81,20 +81,20 @@ Podczas nagrywania ponownie wykorzystuje się sloty klatek, stos timerów i reko
 
 Test: WebGPU, Three r180, 1280×720, DPR 1, seed `profiler-stage12`, terrain v2, render distance 8, detail 3, weather Medium/Clear, wyłączone cienie, 213 chunków. Trasa: D 6 s, W 18 s, S 18 s, A 6 s — przekroczenie granicy komórek i powrót w pobliże startu. Nagranie obejmowało też krótkie odcinki postoju i obsługę narzędzi. Pierwsza próbka miała 7200 zachowanych klatek z ~30,7 s; końcowa pojemność profilera została zwiększona do 16 384.
 
-| Pomiar z nagrania ruchu | Wynik |
-| --- | ---: |
-| Średni odstęp klatek | 4,26 ms |
-| p95 / p99 | 4,30 / 8,30 ms |
-| Maksymalny odstęp | 91,7 ms |
-| Średni CPU callback zachowanych klatek | 2,12 ms |
-| GPU, 122 różne próbki | średnio 0,165 ms; max 0,393 ms |
-| Największy zmierzony `render.submit` CPU | **88,1 ms** |
-| Mesh creation CPU, 124 dołączenia | max 1,4 ms |
-| Aktywacja fizyki terenu przy zmianie komórki | max 9,7 ms |
-| Tworzenie colliderów pojedynczej aktywowanej paczki | max 3,7 ms |
-| Terrain worker, 124 zadania | średnio 5,56 ms; max 20,8 ms computation |
-| Największa łączna latencja zadania | 303 ms, obejmuje kolejkę |
-| A* nawigacji, 17 wyszukiwań | max 4,6 ms |
+| Pomiar z nagrania ruchu                             |                                    Wynik |
+| --------------------------------------------------- | ---------------------------------------: |
+| Średni odstęp klatek                                |                                  4,26 ms |
+| p95 / p99                                           |                           4,30 / 8,30 ms |
+| Maksymalny odstęp                                   |                                  91,7 ms |
+| Średni CPU callback zachowanych klatek              |                                  2,12 ms |
+| GPU, 122 różne próbki                               |           średnio 0,165 ms; max 0,393 ms |
+| Największy zmierzony `render.submit` CPU            |                              **88,1 ms** |
+| Mesh creation CPU, 124 dołączenia                   |                               max 1,4 ms |
+| Aktywacja fizyki terenu przy zmianie komórki        |                               max 9,7 ms |
+| Tworzenie colliderów pojedynczej aktywowanej paczki |                               max 3,7 ms |
+| Terrain worker, 124 zadania                         | średnio 5,56 ms; max 20,8 ms computation |
+| Największa łączna latencja zadania                  |                 303 ms, obejmuje kolejkę |
+| A* nawigacji, 17 wyszukiwań                         |                               max 4,6 ms |
 
 Główne zmierzone długie odcinki są w **CPU wywołania renderera**, z następującymi po nich skokami odstępów klatek. Na tej trasie generowanie w workerach i CPU konstrukcji meshy nie wyjaśniają największych 70–90 ms przycięć. Podejrzenia do rozdzielenia przez browser trace i kolejne izolacje: lazy pipeline/shader compilation, inicjalizacja/upload zasobów, driver submission i GC. Sam pomiar `render.submit` nie rozstrzyga między nimi, a próbkowanie GPU 4 Hz może ominąć pojedynczy skok.
 
@@ -122,19 +122,19 @@ To obserwacje z jednej przeglądarki i konfiguracji, a nie benchmark każdego ur
 
 ## Architektura i zmienione pliki
 
-| Pliki | Odpowiedzialność |
-| --- | --- |
-| `src/profiling/PerformanceProfiler.ts`, `RingBuffer.ts` | Bufory, zagnieżdżone timery, statystyki, zdarzenia, zadania workerów |
-| `Instrumentation.ts`, `EngineProfiler.ts` | Wrappery zakładane tylko w trybie szczegółowym, integracja gry, bezpieczeństwo wejścia i pomiary callbacku |
-| `RendererMetrics.ts` | Common Info r180, backend/canvas i asynchroniczne GPU timestamps; czyszczenie cache'owanego canvas timestamp descriptor po próbce |
-| `SceneInspector.ts`, `ProfileTags.ts`, `ChunkDebugView.ts` | Cache sceny, koszt zasobów, metadata/bounds i overlay chunków |
-| `IsolationController.ts`, `PerformanceComparison.ts` | Odwracalne zmiany renderowania, osobna izolacja AI i eksperymenty A/B |
-| `PerformanceRecorder.ts`, `PerformanceDevToolsUI.ts`, `profiler.css` | Raporty lokalne, HUD i panel bez frameworka UI |
-| `ModPerformanceAPI.ts`, `src/mods/ModTypes.ts`, `ModLoader.ts`, `api.ts` | Opcjonalne metryki modów z namespacem |
-| `src/core/Engine.ts`, `InputManager.ts` | Granice klatki, F9/F10, pauza narzędzi i poprawny powrót z Escape |
-| `src/world/ChunkManager.ts`, `TerrainChunk.ts`, `src/underground/UndergroundChunkManager.ts`, `CaveTypes.ts`, `src/workers/terrain.worker.ts`, `cave.worker.ts` | Telemetria życia zadań, obliczeń, kolejek i anulowania bez zmiany danych generowanego świata |
-| `src/wildlife/AnimalNavigation.ts` | Licznik faktycznych prób odzyskania drogi |
-| `tests/profiler.test.ts`, `README.md`, `docs/modding.md` | Walidacja i instrukcje |
+| Pliki                                                                                                                                                           | Odpowiedzialność                                                                                                                  |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `src/profiling/PerformanceProfiler.ts`, `RingBuffer.ts`                                                                                                         | Bufory, zagnieżdżone timery, statystyki, zdarzenia, zadania workerów                                                              |
+| `Instrumentation.ts`, `EngineProfiler.ts`                                                                                                                       | Wrappery zakładane tylko w trybie szczegółowym, integracja gry, bezpieczeństwo wejścia i pomiary callbacku                        |
+| `RendererMetrics.ts`                                                                                                                                            | Common Info r180, backend/canvas i asynchroniczne GPU timestamps; czyszczenie cache'owanego canvas timestamp descriptor po próbce |
+| `SceneInspector.ts`, `ProfileTags.ts`, `ChunkDebugView.ts`                                                                                                      | Cache sceny, koszt zasobów, metadata/bounds i overlay chunków                                                                     |
+| `IsolationController.ts`, `PerformanceComparison.ts`                                                                                                            | Odwracalne zmiany renderowania, osobna izolacja AI i eksperymenty A/B                                                             |
+| `PerformanceRecorder.ts`, `PerformanceDevToolsUI.ts`, `profiler.css`                                                                                            | Raporty lokalne, HUD i panel bez frameworka UI                                                                                    |
+| `ModPerformanceAPI.ts`, `src/mods/ModTypes.ts`, `ModLoader.ts`, `api.ts`                                                                                        | Opcjonalne metryki modów z namespacem                                                                                             |
+| `src/core/Engine.ts`, `InputManager.ts`                                                                                                                         | Granice klatki, F9/F10, pauza narzędzi i poprawny powrót z Escape                                                                 |
+| `src/world/ChunkManager.ts`, `TerrainChunk.ts`, `src/underground/UndergroundChunkManager.ts`, `CaveTypes.ts`, `src/workers/terrain.worker.ts`, `cave.worker.ts` | Telemetria życia zadań, obliczeń, kolejek i anulowania bez zmiany danych generowanego świata                                      |
+| `src/wildlife/AnimalNavigation.ts`                                                                                                                              | Licznik faktycznych prób odzyskania drogi                                                                                         |
+| `tests/profiler.test.ts`, `README.md`, `docs/modding.md`                                                                                                        | Walidacja i instrukcje                                                                                                            |
 
 ## Walidacja
 

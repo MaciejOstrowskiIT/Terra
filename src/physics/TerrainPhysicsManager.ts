@@ -1,26 +1,44 @@
-import RAPIER from '@dimforge/rapier3d-compat';
-import type { Vector3 } from 'three/webgpu';
-import { groups, Layers, type PhysicsWorld } from './PhysicsWorld';
-import type { ChunkData, WorldConfig } from '../world/types';
-import { isHarvestable, resourceId } from '../resources/ResourceIdentity';
+import RAPIER from "@dimforge/rapier3d-compat";
+import type { Vector3 } from "three/webgpu";
+import { groups, Layers, type PhysicsWorld } from "./PhysicsWorld";
+import type { ChunkData, WorldConfig } from "../world/types";
+import { isHarvestable, resourceId } from "../resources/ResourceIdentity";
 
-interface Entry { data: ChunkData; x: number; z: number; colliders: RAPIER.Collider[] }
+interface Entry {
+  data: ChunkData;
+  x: number;
+  z: number;
+  colliders: RAPIER.Collider[];
+}
 /** Stores exact render buffers. Only a 3×3 neighborhood needs active collision. */
 export class TerrainPhysicsManager {
   private entries = new Map<string, Entry>();
-  private center = '';
+  private center = "";
   private focusX = 0;
   private focusZ = 0;
-  private resourceColliders = new Map<string, { collider: RAPIER.Collider; entry: Entry }>();
+  private resourceColliders = new Map<
+    string,
+    { collider: RAPIER.Collider; entry: Entry }
+  >();
   private colliderResources = new Map<number, string>();
-  constructor(readonly physics: PhysicsWorld, private config: WorldConfig, private isRemoved: (id: string) => boolean = () => false) {}
-  externalResource:(handle:number)=>string|undefined=()=>undefined;
-  removeExternalResource:(id:string)=>void=()=>{};
-  resourceForCollider(handle: number): string | undefined { return this.colliderResources.get(handle)??this.externalResource(handle); }
+  constructor(
+    readonly physics: PhysicsWorld,
+    private config: WorldConfig,
+    private isRemoved: (id: string) => boolean = () => false,
+  ) {}
+  externalResource: (handle: number) => string | undefined = () => undefined;
+  removeExternalResource: (id: string) => void = () => {};
+  resourceForCollider(handle: number): string | undefined {
+    return this.colliderResources.get(handle) ?? this.externalResource(handle);
+  }
   removeResource(id: string): void {
     const item = this.resourceColliders.get(id);
-    if (!item){this.removeExternalResource(id);return;}
-    this.colliderResources.delete(item.collider.handle); this.resourceColliders.delete(id);
+    if (!item) {
+      this.removeExternalResource(id);
+      return;
+    }
+    this.colliderResources.delete(item.collider.handle);
+    this.resourceColliders.delete(id);
     const index = item.entry.colliders.indexOf(item.collider);
     if (index >= 0) item.entry.colliders.splice(index, 1);
     this.physics.world.removeCollider(item.collider, false);
@@ -29,27 +47,41 @@ export class TerrainPhysicsManager {
     this.remove(key);
     const entry: Entry = { data, x, z, colliders: [] };
     this.entries.set(key, entry);
-    if (Math.abs(x - this.focusX) <= 1 && Math.abs(z - this.focusZ) <= 1) this.activate(entry);
+    if (Math.abs(x - this.focusX) <= 1 && Math.abs(z - this.focusZ) <= 1)
+      this.activate(entry);
   }
   remove(key: string): void {
     const entry = this.entries.get(key);
     if (!entry) return;
-    this.deactivate(entry); this.entries.delete(key);
+    this.deactivate(entry);
+    this.entries.delete(key);
   }
-  update(position: Pick<Vector3, 'x' | 'z'>): void {
-    const x = Math.floor(position.x / this.config.chunkSize), z = Math.floor(position.z / this.config.chunkSize);
+  update(position: Pick<Vector3, "x" | "z">): void {
+    const x = Math.floor(position.x / this.config.chunkSize),
+      z = Math.floor(position.z / this.config.chunkSize);
     const key = `${x},${z}`;
     if (key === this.center) return;
-    this.center = key; this.focusX = x; this.focusZ = z;
+    this.center = key;
+    this.focusX = x;
+    this.focusZ = z;
     for (const entry of this.entries.values()) {
-      if (Math.abs(entry.x - x) <= 1 && Math.abs(entry.z - z) <= 1) this.activate(entry);
+      if (Math.abs(entry.x - x) <= 1 && Math.abs(entry.z - z) <= 1)
+        this.activate(entry);
       else this.deactivate(entry);
     }
   }
   hasSupport(x: number, z: number, radius = 0.7): boolean {
     const size = this.config.chunkSize;
-    for (let cz = Math.floor((z - radius) / size); cz <= Math.floor((z + radius) / size); cz++) {
-      for (let cx = Math.floor((x - radius) / size); cx <= Math.floor((x + radius) / size); cx++) {
+    for (
+      let cz = Math.floor((z - radius) / size);
+      cz <= Math.floor((z + radius) / size);
+      cz++
+    ) {
+      for (
+        let cx = Math.floor((x - radius) / size);
+        cx <= Math.floor((x + radius) / size);
+        cx++
+      ) {
         if (!this.entries.get(`${cx},${cz}`)?.colliders.length) return false;
       }
     }
@@ -57,55 +89,155 @@ export class TerrainPhysicsManager {
   }
   private activate(entry: Entry): void {
     if (entry.colliders.length) return;
-    const ox = entry.x * this.config.chunkSize, oz = entry.z * this.config.chunkSize;
+    const ox = entry.x * this.config.chunkSize,
+      oz = entry.z * this.config.chunkSize;
     // Identical vertex/index buffers, including triangle diagonal and heights.
-    entry.colliders.push(this.physics.world.createCollider(RAPIER.ColliderDesc
-      .trimesh(entry.data.positions, entry.data.indices, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES)
-      .setTranslation(ox, 0, oz).setCollisionGroups(groups(Layers.terrain)).setFriction(0.8)));
+    entry.colliders.push(
+      this.physics.world.createCollider(
+        RAPIER.ColliderDesc.trimesh(
+          entry.data.positions,
+          entry.data.indices,
+          RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES,
+        )
+          .setTranslation(ox, 0, oz)
+          .setCollisionGroups(groups(Layers.terrain))
+          .setFriction(0.8),
+      ),
+    );
     for (let index = 0; index < entry.data.details.length; index++) {
       const d = entry.data.details[index];
       if (!isHarvestable(d.kind)) continue;
-      const id = resourceId(this.config.seed, d.kind, entry.x, entry.z, d.spawnIndex ?? index, this.config.chunkSize,this.config.generatorVersion??1);
+      const id = resourceId(
+        this.config.seed,
+        d.kind,
+        entry.x,
+        entry.z,
+        d.spawnIndex ?? index,
+        this.config.chunkSize,
+        this.config.generatorVersion ?? 1,
+      );
       if (this.isRemoved(id)) continue;
       const sy = d.scale * (0.8 + d.tint * 0.4);
       let collider: RAPIER.Collider | undefined;
-      if (d.kind === 'tree'&&d.decoration==='log') {
-        const half=Math.SQRT1_2,s=Math.sin(d.rotation/2),c=Math.cos(d.rotation/2);
-        collider=this.physics.world.createCollider(RAPIER.ColliderDesc.cylinder(2.5*d.scale,.5*Math.max(sy,d.scale)).setRotation({x:s*half,y:s*half,z:c*half,w:c*half}).setTranslation(ox+d.x,d.y+.45*sy,oz+d.z).setCollisionGroups(groups(Layers.obstacle)));
-      }else if (d.kind === 'tree') {
-        collider = this.physics.world.createCollider(RAPIER.ColliderDesc.cylinder(2.5 * sy, 0.65 * d.scale)
-          .setTranslation(ox + d.x, d.y + 2.4 * sy, oz + d.z).setCollisionGroups(groups(Layers.obstacle)));
-      } else if (d.kind === 'rock') {
+      if (d.kind === "tree" && d.decoration === "log") {
+        const half = Math.SQRT1_2,
+          s = Math.sin(d.rotation / 2),
+          c = Math.cos(d.rotation / 2);
+        collider = this.physics.world.createCollider(
+          RAPIER.ColliderDesc.cylinder(
+            2.5 * d.scale,
+            0.5 * Math.max(sy, d.scale),
+          )
+            .setRotation({ x: s * half, y: s * half, z: c * half, w: c * half })
+            .setTranslation(ox + d.x, d.y + 0.45 * sy, oz + d.z)
+            .setCollisionGroups(groups(Layers.obstacle)),
+        );
+      } else if (d.kind === "tree") {
+        collider = this.physics.world.createCollider(
+          RAPIER.ColliderDesc.cylinder(2.5 * sy, 0.65 * d.scale)
+            .setTranslation(ox + d.x, d.y + 2.4 * sy, oz + d.z)
+            .setCollisionGroups(groups(Layers.obstacle)),
+        );
+      } else if (d.kind === "rock") {
         // Convex hull of the same primitive with the rendered scale/rotation.
-        const vertices = this.rockVertices(d.scale, sy, d.rotation, d.tint * 0.5);
+        const vertices = this.rockVertices(
+          d.scale,
+          sy,
+          d.rotation,
+          d.tint * 0.5,
+        );
         const desc = RAPIER.ColliderDesc.convexHull(vertices);
-        if (desc) collider = this.physics.world.createCollider(desc
-          .setTranslation(ox + d.x, d.y, oz + d.z).setCollisionGroups(groups(Layers.obstacle)));
+        if (desc)
+          collider = this.physics.world.createCollider(
+            desc
+              .setTranslation(ox + d.x, d.y, oz + d.z)
+              .setCollisionGroups(groups(Layers.obstacle)),
+          );
       }
       if (collider) {
-        entry.colliders.push(collider); this.resourceColliders.set(id, { collider, entry }); this.colliderResources.set(collider.handle, id);
+        entry.colliders.push(collider);
+        this.resourceColliders.set(id, { collider, entry });
+        this.colliderResources.set(collider.handle, id);
       }
     }
   }
-  private rockVertices(scale: number, sy: number, yaw: number, roll: number): Float32Array {
+  private rockVertices(
+    scale: number,
+    sy: number,
+    yaw: number,
+    roll: number,
+  ): Float32Array {
     // Icosahedron vertices, matching radius 1.8 then scale(1.3, .8, 1).
-    const t = (1 + Math.sqrt(5)) / 2, norm = 1.8 / Math.hypot(1, t);
-    const source = [-1,t,0, 1,t,0, -1,-t,0, 1,-t,0, 0,-1,t, 0,1,t, 0,-1,-t, 0,1,-t, t,0,-1, t,0,1, -t,0,-1, -t,0,1];
-    const result = new Float32Array(source.length), cr = Math.cos(roll), sr = Math.sin(roll), cy = Math.cos(yaw), syaw = Math.sin(yaw);
+    const t = (1 + Math.sqrt(5)) / 2,
+      norm = 1.8 / Math.hypot(1, t);
+    const source = [
+      -1,
+      t,
+      0,
+      1,
+      t,
+      0,
+      -1,
+      -t,
+      0,
+      1,
+      -t,
+      0,
+      0,
+      -1,
+      t,
+      0,
+      1,
+      t,
+      0,
+      -1,
+      -t,
+      0,
+      1,
+      -t,
+      t,
+      0,
+      -1,
+      t,
+      0,
+      1,
+      -t,
+      0,
+      -1,
+      -t,
+      0,
+      1,
+    ];
+    const result = new Float32Array(source.length),
+      cr = Math.cos(roll),
+      sr = Math.sin(roll),
+      cy = Math.cos(yaw),
+      syaw = Math.sin(yaw);
     for (let i = 0; i < source.length; i += 3) {
-      const x = source[i] * norm * 1.3 * scale, y = source[i + 1] * norm * 0.8 * sy, z = source[i + 2] * norm * scale;
-      const rx = x * cr - y * sr, ry = x * sr + y * cr;
+      const x = source[i] * norm * 1.3 * scale,
+        y = source[i + 1] * norm * 0.8 * sy,
+        z = source[i + 2] * norm * scale;
+      const rx = x * cr - y * sr,
+        ry = x * sr + y * cr;
       result.set([rx * cy + z * syaw, ry, -rx * syaw + z * cy], i);
     }
     return result;
   }
   private deactivate(entry: Entry): void {
-    entry.colliders.forEach(collider => {
+    entry.colliders.forEach((collider) => {
       const id = this.colliderResources.get(collider.handle);
       if (id) this.resourceColliders.delete(id);
-      this.colliderResources.delete(collider.handle); this.physics.world.removeCollider(collider, false);
-    }); entry.colliders = [];
+      this.colliderResources.delete(collider.handle);
+      this.physics.world.removeCollider(collider, false);
+    });
+    entry.colliders = [];
   }
-  reset(): void { for (const entry of this.entries.values()) this.deactivate(entry); this.entries.clear(); this.center = ''; }
-  dispose(): void { this.reset(); }
+  reset(): void {
+    for (const entry of this.entries.values()) this.deactivate(entry);
+    this.entries.clear();
+    this.center = "";
+  }
+  dispose(): void {
+    this.reset();
+  }
 }

@@ -1,11 +1,15 @@
-import { buildingRegistry } from './BuildingRegistry';
-import type { PlacedBuilding } from './BuildingTypes';
+import { buildingRegistry } from "./BuildingRegistry";
+import type { PlacedBuilding } from "./BuildingTypes";
 /** Directed, explicit support links. Cycles without a terrain root are unsupported. */
-export function supportedStructures(pieces: ReadonlyMap<string, PlacedBuilding>, excluded: ReadonlySet<string> = new Set()): Set<string> {
-  const supported = new Set<string>(), children = new Map<string, string[]>(), queue: string[] = [];
+export function supportedStructures(
+  pieces: ReadonlyMap<string, PlacedBuilding>,
+  excluded: ReadonlySet<string> = new Set(),
+): Set<string> {
+  const supported = new Set<string>(),
+    children = new Map<string, string[]>(),
+    queue: string[] = [];
   for (const p of pieces.values()) {
-    if (excluded.has(p.id))
-      continue;
+    if (excluded.has(p.id)) continue;
     if (p.grounded && buildingRegistry.get(p.type)?.terrain) {
       supported.add(p.id);
       queue.push(p.id);

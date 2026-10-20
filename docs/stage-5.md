@@ -4,20 +4,20 @@ Implemented and verified 19 October 2026. This extends the existing terrain, fir
 
 ## Player controls
 
-| Input | Action |
-| --- | --- |
-| B | Enter / leave building mode |
-| LMB | Place one piece per press; never harvest in building mode |
-| R | Rotate a free piece or cycle compatible authored connectors |
-| Wheel | Previous / next piece |
-| RMB | Cancel placement; an RMB drag still controls the fallback camera |
-| Escape | Dismiss demolition confirmation, then exit building mode |
-| V while building | Toggle demolition targeting |
-| LMB while demolishing | Review health, refund and dependent collapse in a confirmation |
-| E outside building mode | Toggle door/fire or open storage, within 3 m |
-| Tab / Escape in storage | Close after safely returning the cursor stack |
-| LMB / RMB in storage | Pick/place/merge/swap; half-stack pickup or single-item placement |
-| Shift + click / drag | Transfer across inventories / move between addressed slots |
+| Input                   | Action                                                            |
+| ----------------------- | ----------------------------------------------------------------- |
+| B                       | Enter / leave building mode                                       |
+| LMB                     | Place one piece per press; never harvest in building mode         |
+| R                       | Rotate a free piece or cycle compatible authored connectors       |
+| Wheel                   | Previous / next piece                                             |
+| RMB                     | Cancel placement; an RMB drag still controls the fallback camera  |
+| Escape                  | Dismiss demolition confirmation, then exit building mode          |
+| V while building        | Toggle demolition targeting                                       |
+| LMB while demolishing   | Review health, refund and dependent collapse in a confirmation    |
+| E outside building mode | Toggle door/fire or open storage, within 3 m                      |
+| Tab / Escape in storage | Close after safely returning the cursor stack                     |
+| LMB / RMB in storage    | Pick/place/merge/swap; half-stack pickup or single-item placement |
+| Shift + click / drag    | Transfer across inventories / move between addressed slots        |
 
 The placement anchor is limited to 6 m. Green ghosts passed terrain, range, support, collision and inventory checks. Red ghosts explain their rejection. Costs show the required amount and the available unreserved balance. UI uses the existing dark green survival palette and readable type; the building menu remains below the crosshair and scrolls on short screens. Narrow screens use stacked container inventories.
 

@@ -57,5 +57,4 @@ A local 1280 × 720 check while walking with a held pickaxe recorded 239.5 FPS, 
 
 Native Pointer Lock remains a manual check because browser automation refuses it; the existing RMB fallback was used. Building/placement, physical drops, world containers, NPCs, enemies, advanced combat, hunger/thirst and multiplayer are outside Stage 4.
 
-
 Production WebGL 2 was tested against a real Stage 3 browser save: the prior 30 wood, removed tree, selection and tools migrated intact. Mining produced 24 stone; crafting a new axe survived a refresh while active, completed once, consumed 5 wood and 5 stone, and equipped successfully with a visible model. No warning/error console entries were observed. Responsive checks at 781 × 672 and 390 × 844 found no horizontal overflow; the final inventory capture also verifies the 1440 × 900 desktop layout.

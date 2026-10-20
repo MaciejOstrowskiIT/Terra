@@ -8,14 +8,14 @@
 
 1557 szczegółowych klatek, 20,19 s, WebGPU, terrain v2, bez modów i aktywnej izolacji. Końcowe ustawienia: render distance 5, detail distance 4, weather Medium, skala 0,5, canvas 1280 × 652, wyłączone cienie. Nie ma historii zmian jakości w trakcie nagrania.
 
-| Metryka | Poprzedni raport 1792434910695 | Nowy raport |
-| --- | ---: | ---: |
-| Zachowany czas | 32,50 s | 20,19 s |
-| Maksymalny odstęp klatek | 104,0 ms | **608,3 ms** |
-| Maksymalny callback | 103,7 ms | **608,8 ms** |
-| Maksymalny `render.submit` | 102,6 ms | **606,6 ms** |
-| Udział renderera w callbackach >33,33 ms | 95,6% | **98,0%** |
-| Liczba odstępów >=250 ms | 0 | **5** |
+| Metryka                                  | Poprzedni raport 1792434910695 |  Nowy raport |
+| ---------------------------------------- | -----------------------------: | -----------: |
+| Zachowany czas                           |                        32,50 s |      20,19 s |
+| Maksymalny odstęp klatek                 |                       104,0 ms | **608,3 ms** |
+| Maksymalny callback                      |                       103,7 ms | **608,8 ms** |
+| Maksymalny `render.submit`               |                       102,6 ms | **606,6 ms** |
+| Udział renderera w callbackach >33,33 ms |                          95,6% |    **98,0%** |
+| Liczba odstępów >=250 ms                 |                              0 |        **5** |
 
 Nie jest to kontrolowane porównanie wydajności: inne światy, widoki i pogoda. Porównanie pokazuje wspólną lokalizację blokad.
 
@@ -37,15 +37,15 @@ Inne długie wywołania renderera: **377,3**, **336,8**, **326,4**, **245,8**, *
 
 ## Pozostałe systemy
 
-| System | Maksimum |
-| --- | ---: |
-| Aktualizacja gameplayu | 10,5 ms |
-| Aktywacja fizyki terenu | 9,6 ms |
-| Dołączanie chunków | 3,7 ms |
-| Tworzenie mesha chunka | 2,1 ms |
-| Wildlife simulation | 2,7 ms |
-| Weather update | 0,8 ms |
-| Aktualizacja UI profilera | 4,1 ms |
+| System                    | Maksimum |
+| ------------------------- | -------: |
+| Aktualizacja gameplayu    |  10,5 ms |
+| Aktywacja fizyki terenu   |   9,6 ms |
+| Dołączanie chunków        |   3,7 ms |
+| Tworzenie mesha chunka    |   2,1 ms |
+| Wildlife simulation       |   2,7 ms |
+| Weather update            |   0,8 ms |
+| Aktualizacja UI profilera |   4,1 ms |
 
 Zapisano 58 wyników workerów terenu, bez generowania jaskiń. Przeniesienie AI do workera nie rozwiąże tych konkretnych 300–600 ms blokad renderera. Wyłączone cienie i końcowa skala 50% również nie uzasadniają obietnicy naprawy przez dalsze zmniejszanie rozdzielczości.
 
