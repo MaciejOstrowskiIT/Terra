@@ -17,7 +17,7 @@ export class WorldExplorationView {
     document.body.append(this.map);this.map.querySelector('button')!.addEventListener('click',()=>this.closeMap(),{signal:this.abort.signal});
   }
   update(dt:number):void {
-    this.elapsed+=dt;if(this.elapsed<.5)return;this.elapsed=0;const p=this.camera.position,t=this.world.generator,s=t.surface(p.x,p.z),b=t.biomes.sample(p.x,p.z,s.height,s.slope),region=t.region(p.x,p.z),impl=t.implementation;
+    this.elapsed+=dt;if(this.elapsed<.5)return;this.elapsed=0;const p=this.camera.position,t=this.world.generator,s=t.surface(p.x,p.z),b=t.biomes.sample(p.x,p.z,s.height,s.slope),region=t.region(p.x,p.z,false),impl=t.implementation;
     Object.assign(this.state,{generator:`v${t.version}${t.version===1?' · legacy':''}`,biome:b.name,region:region?.name??'Legacy / no macroregions',temperature:Number(((b.temperature??.5)*48-8).toFixed(1)),moisture:Number((b.moisture??0).toFixed(2)),elevation:Number(s.height.toFixed(1)),chunks:this.world.chunks.loadedCount,generationMs:Number(this.world.chunks.generationMs.toFixed(1)),queue:this.world.chunks.queued,buffersMiB:Number((this.bufferEstimate()/1048576).toFixed(1)),regions:impl instanceof ContinentalGenerator?impl.regions.count:0});
     const seedKey=`${t.config.seed}:v${t.version}`;if(this.mapKey&&this.mapKey!==seedKey)this.closeMap();const key=`${seedKey}:${region?.id}:${this.world.config.riverView}`;
     this.lines.visible=Boolean(this.world.config.riverView&&region);if(key===this.key)return;this.key=key;

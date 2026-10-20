@@ -56,9 +56,9 @@ describe('vertical access with real Rapier traversal',()=>{
   });
   it('climbs up and transfers onto the upper floor, then climbs down without teleporting',async()=>{
     const f=await fixture(),ladder=f.attach('ladder',f.frame,'ladder');f.player.teleport(0,.25,0);f.run(30);expect(f.climb(ladder)).toBe(true);
-    let previous=f.player.position.y;for(let i=0;i<8;i++){f.run(1,{...idle,z:-1});expect(Math.abs(f.player.position.y-previous)).toBeLessThan(.05);previous=f.player.position.y;}
-    f.untilExit(-1);expect(f.player.position.y-f.player.height/2).toBeCloseTo(3.205,1);expect(f.player.position.z).toBeLessThan(-1.1);
-    expect(f.climb(ladder)).toBe(true);f.untilExit(1);expect(f.player.position.y-f.player.height/2).toBeCloseTo(.205,1);expect(f.player.position.z).toBeLessThan(-.7);
+    let previous=f.player.position.y;for(let i=0;i<8;i++){f.run(1,{...idle,z:-1});expect(Math.abs(f.player.position.y-previous)).toBeLessThan(buildingRegistry.get('ladder')!.climb!.speed*FIXED_DT+.001);previous=f.player.position.y;}
+    f.untilExit(-1);expect(f.player.position.y-f.player.height/2).toBeCloseTo(3.205,1);expect(f.player.position.z).toBeGreaterThan(1);
+    expect(f.climb(ladder)).toBe(true);f.untilExit(1);expect(f.player.position.y-f.player.height/2).toBeCloseTo(.205,1);expect(f.player.position.z).toBeLessThan(ladder.position[2]-.7);
   });
   it('stops upward climbing under a closed hatch and resumes after it opens',async()=>{
     const f=await fixture(),hatch=f.attach('hatch',f.frame,'hatch'),ladder=f.attach('ladder',f.frame,'ladder');f.player.teleport(0,.25,0);f.run(20);expect(f.climb(ladder)).toBe(true);f.run(150,{...idle,z:-1});expect(f.player.position.y+f.player.height/2).toBeLessThan(3.1);expect(f.player.ladder.active).toBe(true);
@@ -90,11 +90,11 @@ describe('vertical access with real Rapier traversal',()=>{
     const f=await fixture('floor'),l=f.attach('ladder',f.wall,'ladder-back');f.player.teleport(...[l.position[0],.25,l.position[2]] as Vec3);f.run(20);expect(f.climb(l)).toBe(true);f.run(180,{...idle,z:-1});expect(f.player.position.y+f.player.height/2).toBeLessThan(3.18);expect(f.player.ladder.active).toBe(true);
   });
   it('holds at an endpoint without a safe upper landing and freezes movement in overlays',async()=>{
-    const f=await fixture(),l=f.attach('ladder',f.wall,'ladder-front');f.player.teleport(l.position[0],.1,l.position[2]);f.run(20);expect(f.climb(l)).toBe(true);f.player.ladder.paused=true;const start=f.player.position.clone();f.run(30,{...idle,z:-1});expect(f.player.position.distanceTo(start)).toBeLessThan(.001);f.player.ladder.paused=false;f.run(200,{...idle,z:-1});expect(f.player.ladder.active).toBe(true);expect(f.player.ladder.hint).toContain('No clear landing');
+    const f=await fixture(),l=f.attach('ladder',f.wall,'ladder-front');f.player.teleport(l.position[0],.1,l.position[2]);f.run(20);expect(f.climb(l)).toBe(true);f.player.ladder.target={...f.player.ladder.target!,definition:{...f.player.ladder.target!.definition,topExit:[0,3,-4]}};f.player.ladder.paused=true;const start=f.player.position.clone();f.run(30,{...idle,z:-1});expect(f.player.position.distanceTo(start)).toBeLessThan(.001);f.player.ladder.paused=false;f.run(200,{...idle,z:-1});expect(f.player.ladder.active).toBe(true);expect(f.player.ladder.hint).toContain('No clear landing');
   });
   it('stops a moving hatch if a player enters its swing after the toggle',async()=>{
     const f=await fixture(),h=f.attach('hatch',f.frame,'hatch');f.buildings.clear();const scene=new Scene(),world=new BuildingWorld(f.service,f.physics,scene,new InteractionSystem(f.physics,new PerspectiveCamera()));cleanup.push(()=>world.dispose());world.toggleGuard=(p,progress)=>world.physics.validateDoorToggle(p,f.player.collider,progress).ok;
-    world.update(new Vector3(),f.player.position,20,0,0);expect(f.service.toggle(h.id).ok).toBe(true);f.player.teleport(0,3.3,0);world.update(new Vector3(),f.player.position,20,.1,.1);expect(Math.abs(world.physics.active.get(h.id)![0].rotation().x)).toBeLessThan(.001);f.player.teleport(20,.1,20);world.update(new Vector3(),f.player.position,30,.2,.1);expect(Math.abs(world.physics.active.get(h.id)![0].rotation().x)).toBeGreaterThan(.05);
+    world.update(new Vector3(),f.player.position,20,0,0);expect(f.service.toggle(h.id).ok).toBe(true);f.player.teleport(0,3.3,0);world.update(new Vector3(),f.player.position,20,.1,.1);expect(Math.hypot(world.physics.active.get(h.id)![0].rotation().x,world.physics.active.get(h.id)![0].rotation().z)).toBeLessThan(.001);f.player.teleport(20,.1,20);world.update(new Vector3(),f.player.position,30,.2,.1);expect(Math.hypot(world.physics.active.get(h.id)![0].rotation().x,world.physics.active.get(h.id)![0].rotation().z)).toBeGreaterThan(.05);
   });
   it('excludes real holes from weather protection and includes a closed hatch',async()=>{
     const f=await fixture(),h=f.attach('hatch',f.frame,'hatch');expect(buildingCoversPoint(f.frame,0,0)).toBe(false);expect(buildingCoversPoint(f.frame,1.2,0)).toBe(true);expect(buildingCoversPoint(h,0,0)).toBe(true);f.service.toggle(h.id);expect(buildingCoversPoint(h,0,0)).toBe(false);

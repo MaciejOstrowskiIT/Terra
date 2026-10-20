@@ -52,7 +52,7 @@ export class GatheringHUD {
         button.classList.toggle('selected', selected); button.setAttribute('aria-pressed', String(selected));
         button.setAttribute('aria-label', `Slot ${i + 1}: ${item?.name ?? 'Empty'}`); button.title = `${i + 1} · ${item?.name ?? 'Empty'}`;
       });
-      document.getElementById('selected-tool')!.textContent = system.selectedItem?.name ?? 'Empty slot';const hint=document.getElementById('selected-tool-help');if(hint)hint.textContent=system.selectedItem.id==='torch'?'B · place torch':system.selectedItem.category==='placeable'?'B · build':'LMB · harvest';
+      document.getElementById('selected-tool')!.textContent = system.selectedItem?.name ?? 'Empty slot';const hint=document.getElementById('selected-tool-help');if(hint)hint.textContent=system.selectedItem.equipment?.model==='rod'?'Hold LMB · cast / reel':system.selectedItem.id==='torch'?'B · place torch':system.selectedItem.category==='placeable'?'B · build':'LMB · harvest';
     }
     this.elapsed += dt;
     if (this.elapsed < 0.05) return; this.elapsed = 0;

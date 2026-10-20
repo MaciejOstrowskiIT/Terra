@@ -5,14 +5,16 @@ import { groups, Layers, PLAYER_QUERY, type PhysicsWorld } from '../physics/Phys
 import type { TerrainPhysicsManager } from '../physics/TerrainPhysicsManager';
 import { PlayerStats } from './PlayerStats';
 import {LadderClimbing} from './LadderClimbing';
+import {Swimming} from './Swimming';
 
 export const defaultPlayerConfig = {
   standingHeight: 1.8, crouchingHeight: 1.1, radius: 0.35, walkSpeed: 4.5, sprintSpeed: 7.5,
   crouchSpeed: 2.2, jumpVelocity: 5.5, gravity: -9.81, acceleration: 16, airAcceleration: 4,
 };
-export interface MovementInput { x: number; z: number; sprint: boolean; crouch: boolean; jump: boolean }
+export interface MovementInput { x: number; z: number; sprint: boolean; crouch: boolean; jump: boolean;ascend?:boolean;dive?:boolean }
 export class PlayerController {
   readonly ladder=new LadderClimbing(this);
+  readonly swimming=new Swimming(this);
   readonly body: RAPIER.RigidBody;
   readonly collider: RAPIER.Collider;
   readonly controller: RAPIER.KinematicCharacterController;
@@ -53,6 +55,8 @@ export class PlayerController {
   get state(): string {
     if (!this.enabled) return 'Suspended';
     if(this.ladder.active)return 'Climbing';
+    if(this.swimming.active)return this.swimming.submerged?'Diving':'Swimming';
+    if(this.swimming.wading&&this.grounded)return 'Wading';
     if (!this.grounded) return this.verticalVelocity > 0 ? 'Jumping' : 'Falling';
     if (this.crouching) return 'Crouching';
     if (this.sprinting) return 'Sprinting';
@@ -62,10 +66,11 @@ export class PlayerController {
     return {
       x: Number(input.down('KeyD')) - Number(input.down('KeyA')),
       z: Number(input.down('KeyS')) - Number(input.down('KeyW')),
-      sprint: input.down('ShiftLeft'), crouch: input.down('KeyC'), jump: input.consume('Space'),
+      sprint: input.down('ShiftLeft'), crouch: input.down('KeyC'), jump: input.consume('Space'),ascend:input.down('Space'),dive:input.down('ControlLeft')||input.down('KeyC'),
     };
   }
   teleport(x: number, footY: number, z: number): void {
+    this.swimming.reset();
     if(this.ladder.active)this.ladder.release();
     this.crouching = false; this.collider.setShape(this.standingShape);
     this.next = { x, y: footY + this.height / 2, z };
@@ -84,6 +89,8 @@ export class PlayerController {
   startDodge(x:number,z:number,speed:number,duration:number):void{this.dodgeX=x*speed;this.dodgeZ=z*speed;this.dodgeRemaining=duration;}
   cancelDodge():void{this.dodgeRemaining=0;}
   stopMovement(): void { this.cancelDodge(); this.vx = 0; this.vz = 0; this.horizontalSpeed = 0; this.sprinting = false; }
+  canMoveAt(x:number,z:number):boolean{return this.terrain.hasSupport(x,z,this.config.radius+.4);}
+  standUp():void{this.setCrouch(false);}
   private setCrouch(wanted: boolean): void {
     if (wanted === this.crouching) return;
     const newHeight = wanted ? this.config.crouchingHeight : this.config.standingHeight;
@@ -97,9 +104,10 @@ export class PlayerController {
     this.physics.world.propagateModifiedBodyPositionsToColliders();
     this.position.set(pos.x, y, pos.z); this.previousPosition.copy(this.position);
   }
-  step(dt: number, input: MovementInput, yaw: number): void {
+  step(dt: number, input: MovementInput, yaw: number,pitch=0): void {
     if (!this.enabled) return;
     if(this.ladder.step(dt,input))return;
+    if(this.swimming.step(dt,input,yaw,pitch))return;
     this.setCrouch(input.crouch);
     this.previousPosition.copy(this.position);
     const len = Math.hypot(input.x, input.z), moving = len > 0;
@@ -118,6 +126,7 @@ export class PlayerController {
     this.verticalVelocity = Math.max(-50, this.verticalVelocity + this.config.gravity * dt);
     const pos = this.body.translation();
     this.movement.x = this.vx * dt; this.movement.y = this.verticalVelocity * dt; this.movement.z = this.vz * dt;
+    if(this.swimming.wading&&this.swimming.sample){this.movement.x+=this.swimming.sample.flowVelocity.x*.2*dt;this.movement.z+=this.swimming.sample.flowVelocity.z*.2*dt;}
     if (!this.terrain.hasSupport(pos.x + this.movement.x, pos.z + this.movement.z, this.config.radius + 0.4)) {
       this.movement.x = 0; this.movement.z = 0; this.vx = 0; this.vz = 0;
     }

@@ -186,6 +186,14 @@ api.hooks.environment(environment =>
 
 Limit wynosi 16 nazw każdego rodzaju na plugin; dozwolone są nazwy zaczynające się małą literą, do 48 znaków: `a-z`, cyfry, `.`, `_`, `-`. Nie generuj osobnej nazwy na klatkę lub jednostkę. Plugin bez tych wywołań nie dostaje wymyślonego kosztu CPU. Integracja profilera nie zmienia manifestu ani tożsamości zapisów świata. Obsługa i ograniczenia narzędzi: [Performance DevTools](stage-12-5-profiler.md).
 
+## Stage 13.5: budynki i przejścia pionowe
+
+Rejestr `buildings` obsługuje `content.buildings.add` / `.patch` oraz `api.buildings.register()` / `.patch()`. Można definiować otwory podłóg, zawiasy, trasy wspinania i kompatybilne sockety, używając istniejących szablonów proceduralnych. Koszty, konstrukcja, interakcja, kolizje i zapis korzystają z tych samych definicji. Przykład `public/mods/vertical-example/mod.json` jest wyłączony. Pola i ograniczenia: [Stage 13.5](stage-13-5-vertical-building.md#configuration-and-mods).
+
+## Stage 13.7: rzeki i wędkowanie
+
+API 1 dodaje rejestry `fish`, `rods`, `baits`, `rivers`, `waterBiomes`, `waterMaterials`. Te same metody `add`/`patch` i `register`/`patch` obsługują istniejącą grę. Własny gatunek wymaga przedmiotu i efektu konsumpcji w zwykłych rejestrach; własna wędka korzysta z modelu `rod`. Referencje są walidowane przed zatwierdzeniem katalogu. Parametry `terra:rivers` trafiają do zapisu nowego świata i workerów; starsze światy zachowują swój snapshot. Przykład `public/mods/fishing-example/mod.json` jest wyłączony. Szczegóły: [Stage 13.7](stage-13-7-water.md#rendering-configuration-and-mod-api).
+
 ## Gdzie rozszerzać API
 
 - `src/mods/ModTypes.ts`, `api.ts` — kontrakt dla autorów pluginów.

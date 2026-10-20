@@ -3,12 +3,13 @@ import type {Vec3} from '../building/BuildingRegistry';
 import type {Camera,Vector3} from 'three/webgpu';
 /** Procedural, asset-free positional cues. Audio starts only after a user gesture. */
 export class AnimalAudio {
-  private master:GainNode|null=null;private volume=.7;private muted=false;
+  private filter:BiquadFilterNode|null=null;private underwater=false;private master:GainNode|null=null;private volume=.7;private muted=false;
   get audioContext():AudioContext|null{return this.context;}
   get output():AudioNode|null{return this.master;}
   setVolume(volume:number,muted:boolean):void{if(volume===this.volume&&muted===this.muted)return;this.volume=volume;this.muted=muted;if(this.master&&this.context)this.master.gain.setTargetAtTime(muted?0:volume,this.context.currentTime,.15);}
   private context:AudioContext|null=null;private voices=0;private abort=new AbortController();private elapsed=1;
-  constructor(){const unlock=()=>{if(!this.context){this.context=new AudioContext();this.master=this.context.createGain();this.master.gain.value=this.muted?0:this.volume;this.master.connect(this.context.destination);}if(this.context.state==='suspended')void this.context.resume().catch(()=>{});};document.addEventListener('pointerdown',unlock,{signal:this.abort.signal});document.addEventListener('keydown',unlock,{signal:this.abort.signal});}
+  constructor(){const unlock=()=>{if(!this.context){this.context=new AudioContext();this.master=this.context.createGain();this.master.gain.value=this.muted?0:this.volume;this.filter=this.context.createBiquadFilter();this.filter.type="lowpass";this.filter.frequency.value=this.underwater?650:20000;this.master.connect(this.filter);this.filter.connect(this.context.destination);}if(this.context.state==='suspended')void this.context.resume().catch(()=>{});};document.addEventListener('pointerdown',unlock,{signal:this.abort.signal});document.addEventListener('keydown',unlock,{signal:this.abort.signal});}
+  setUnderwater(value:boolean):void{if(value===this.underwater)return;this.underwater=value;if(this.filter&&this.context)this.filter.frequency.setTargetAtTime(value?650:20000,this.context.currentTime,.15);}
   play(species:Species,event:'alert'|'attack'|'step'|'hit'|'death',position:Vec3,listener:Vec3):void {
     const c=this.context;if(!c||c.state!=='running'||this.voices>=6||Math.hypot(position[0]-listener[0],position[1]-listener[1],position[2]-listener[2])>42)return;
     const oscillator=c.createOscillator(),gain=c.createGain(),panner=c.createPanner();panner.panningModel='HRTF';panner.distanceModel='inverse';panner.refDistance=3;panner.maxDistance=45;panner.rolloffFactor=1.5;panner.positionX.value=position[0];panner.positionY.value=position[1]+.5;panner.positionZ.value=position[2];

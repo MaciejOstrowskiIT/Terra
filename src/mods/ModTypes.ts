@@ -1,5 +1,7 @@
 import type {StationDefinition,FuelDefinition,TechnologyDefinition,UpgradeDefinition,RepairDefinition} from '../crafting/StationRegistry';
 import type {BuildingDefinition} from '../building/BuildingRegistry';
+import type {FishDefinition,RodDefinition,BaitDefinition} from '../fishing/FishingRegistry';
+import type {RiverSettings,WaterBiome,WaterPreset} from '../water/WaterDefinitions';
 import type {ItemDefinition} from '../items/ItemRegistry';
 import type {CraftingRecipe} from '../crafting/RecipeRegistry';
 import type {WeaponDefinition} from '../combat/WeaponRegistry';
@@ -18,6 +20,7 @@ type DeepPatch<T> = {
 };
 export type DefinitionPatch<T> = DeepPatch<Omit<T,'id'>>;
 export interface ModDefinitions {
+  fish:FishDefinition;rods:RodDefinition;baits:BaitDefinition;rivers:RiverSettings;waterBiomes:WaterBiome;waterMaterials:WaterPreset;
   buildings:BuildingDefinition;
   stations:StationDefinition;fuels:FuelDefinition;technologies:TechnologyDefinition;upgrades:UpgradeDefinition;repairs:RepairDefinition;
   items: ItemDefinition;
@@ -50,6 +53,7 @@ export interface ModRegistryAPI<T> {
   register(definition: T): void;
 }
 export interface ModAPI {
+  readonly fish:ModRegistryAPI<FishDefinition>;readonly rods:ModRegistryAPI<RodDefinition>;readonly baits:ModRegistryAPI<BaitDefinition>;readonly rivers:ModRegistryAPI<RiverSettings>;readonly waterBiomes:ModRegistryAPI<WaterBiome>;readonly waterMaterials:ModRegistryAPI<WaterPreset>;
   readonly buildings:ModRegistryAPI<BuildingDefinition>;
   readonly performance:ModPerformanceAPI;
   readonly version: 1;

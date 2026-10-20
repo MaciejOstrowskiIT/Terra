@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
 import {uniform,texture,positionWorld,normalWorld,positionLocal,sin,vec3,color,mix,float} from 'three/tsl';
 const fieldData=new Uint8Array(5*5*4),coverData=new Float32Array(64*64*4).fill(-10000);
+export const waterRain=uniform(0);
 export const fieldTexture=new THREE.DataTexture(fieldData,5,5,THREE.RGBAFormat);fieldTexture.minFilter=fieldTexture.magFilter=THREE.LinearFilter;fieldTexture.needsUpdate=true;
 export const coverTexture=new THREE.DataTexture(coverData,64,64,THREE.RGBAFormat,THREE.FloatType);coverTexture.minFilter=coverTexture.magFilter=THREE.NearestFilter;coverTexture.needsUpdate=true;
-export const weatherUniforms={clock:uniform(0),wind:uniform(new THREE.Vector2()),fieldOrigin:uniform(new THREE.Vector2()),coverOrigin:uniform(new THREE.Vector2()),surfaces:uniform(0),puddles:uniform(0),seaLevel:uniform(0),windQuality:uniform(0),daylight:uniform(1)};
+export const weatherUniforms={rain:waterRain,clock:uniform(0),wind:uniform(new THREE.Vector2()),fieldOrigin:uniform(new THREE.Vector2()),coverOrigin:uniform(new THREE.Vector2()),surfaces:uniform(0),puddles:uniform(0),seaLevel:uniform(0),windQuality:uniform(0),daylight:uniform(1)};
 const uv=positionWorld.xz.sub(weatherUniforms.fieldOrigin).div(2048).mul(4/5).add(.1),field=texture(fieldTexture,uv);
 const coverUV=positionWorld.xz.sub(weatherUniforms.coverOrigin).div(128),inside=coverUV.x.greaterThanEqual(0).and(coverUV.x.lessThanEqual(1)).and(coverUV.y.greaterThanEqual(0)).and(coverUV.y.lessThanEqual(1));
 const roof=texture(coverTexture,coverUV).r,exposure=inside.select(positionWorld.y.greaterThanEqual(roof.sub(.1)).select(float(1),float(.04)),float(1));

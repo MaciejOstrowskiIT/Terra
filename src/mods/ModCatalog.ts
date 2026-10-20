@@ -1,21 +1,26 @@
 import {stationRegistry,fuelRegistry,technologyRegistry,upgradeRegistry,repairRegistry} from '../crafting/StationRegistry';
+import {fishRegistry,rodRegistry,baitRegistry} from '../fishing/FishingRegistry';
+import {riverSettings,waterBiomes,waterPresets,configureWaterDefinitions} from '../water/WaterDefinitions';
 import {buildingRegistry,syncStationBuildings} from '../building/BuildingRegistry';
 import {itemRegistry} from '../items/ItemRegistry';
 import {recipeRegistry} from '../crafting/RecipeRegistry';
 import {weaponRegistry} from '../combat/WeaponRegistry';
 import {animalRegistry} from '../wildlife/AnimalRegistry';
 import {CONSUMABLES} from '../survival/ConsumableEffects';
+import {COOKING_RECIPES} from '../survival/CookingRecipes';
 import {EFFECTS} from '../survival/StatusEffects';
 import {conditions, weatherDefinitions} from '../weather/WeatherState';
 import {freezeDefinition} from './DefinitionRegistry';
 import {checkedJson} from './ModSession';
 import type {DefinitionKind, ModCatalog} from './ModTypes';
 
-export const definitionKinds: DefinitionKind[] = ['items','recipes','weapons','consumables','animals','weather','stations','fuels','technologies','upgrades','repairs','buildings'];
+export const definitionKinds: DefinitionKind[] = ['items','recipes','weapons','consumables','animals','weather','stations','fuels','technologies','upgrades','repairs','buildings','fish','rods','baits','rivers','waterBiomes','waterMaterials'];
 export const contentId = /^[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)?$/;
 const toRecord = <T extends {id: string}>(all: T[]): Record<string, T> => Object.fromEntries(all.map(d => [d.id, structuredClone(d)]));
+const builtinCooking=structuredClone(COOKING_RECIPES);
 export function captureCatalog(): ModCatalog {
   return {
+    fish:toRecord(fishRegistry.all()),rods:toRecord(rodRegistry.all()),baits:toRecord(baitRegistry.all()),rivers:toRecord(riverSettings.all()),waterBiomes:toRecord(waterBiomes.all()),waterMaterials:toRecord(waterPresets.all()),
     buildings:toRecord(buildingRegistry.all().filter(d=>!stationRegistry.get(d.id)) as import('../building/BuildingRegistry').BuildingDefinition[]),
     stations:toRecord(stationRegistry.all()),fuels:toRecord(fuelRegistry.all()),technologies:toRecord(technologyRegistry.all()),upgrades:toRecord(upgradeRegistry.all()),repairs:toRecord(repairRegistry.all()),
     items: toRecord(itemRegistry.all()), recipes: toRecord(recipeRegistry.all()), weapons: toRecord(weaponRegistry.all()),
@@ -25,6 +30,9 @@ export function captureCatalog(): ModCatalog {
   };
 }
 export function commitCatalog(catalog: ModCatalog): void {
+  fishRegistry.replaceAll(Object.values(catalog.fish));rodRegistry.replaceAll(Object.values(catalog.rods));baitRegistry.replaceAll(Object.values(catalog.baits));riverSettings.replaceAll(Object.values(catalog.rivers));waterBiomes.replaceAll(Object.values(catalog.waterBiomes));waterPresets.replaceAll(Object.values(catalog.waterMaterials));
+  configureWaterDefinitions();
+  for(const id of Object.keys(COOKING_RECIPES))delete COOKING_RECIPES[id];Object.assign(COOKING_RECIPES,structuredClone(builtinCooking));for(const fish of Object.values(catalog.fish))COOKING_RECIPES[fish.itemId]??={input:fish.itemId,output:'cooked-fish',label:'Cook '+fish.name,duration:300};
   buildingRegistry.replaceAll(Object.values(catalog.buildings));
   stationRegistry.replaceAll(Object.values(catalog.stations));fuelRegistry.replaceAll(Object.values(catalog.fuels));technologyRegistry.replaceAll(Object.values(catalog.technologies));upgradeRegistry.replaceAll(Object.values(catalog.upgrades));repairRegistry.replaceAll(Object.values(catalog.repairs));syncStationBuildings();
   itemRegistry.replaceAll(Object.values(catalog.items)); recipeRegistry.replaceAll(Object.values(catalog.recipes));
@@ -44,6 +52,12 @@ const damageKeys = ['blunt','slashing','piercing'];
 
 /** Validate the final graph of references before any live definition is changed. */
 export function validateCatalog(c: ModCatalog): void {
+  for(const d of Object.values(c.fish)){const error='Invalid fish '+d.id;assert(keys(d,['id','name','itemId','waterTypes','minDepth','maxDepth','temperature','rarity','bite','resistance','dawnBonus','rainBonus','baits'])&&label(d.name)&&c.items[d.itemId]?.category==='consumable'&&Array.isArray(d.waterTypes)&&d.waterTypes.length>0&&d.waterTypes.every(t=>['river','lake','ocean','cave'].includes(t))&&number(d.minDepth,0,200)&&number(d.maxDepth,d.minDepth,1000)&&Array.isArray(d.temperature)&&d.temperature.length===2&&d.temperature.every(t=>number(t,-40,60))&&d.temperature[0]<=d.temperature[1]&&number(d.rarity,.01,10)&&number(d.bite,.01,10)&&number(d.resistance,.1,1)&&number(d.dawnBonus,.1,5)&&number(d.rainBonus,.1,5)&&Array.isArray(d.baits)&&d.baits.every(id=>c.baits[id]),error);}
+  for(const d of Object.values(c.rods))assert(keys(d,['id','itemId','range','chargeTime','strength','wear'])&&c.items[d.itemId]?.equipment?.model==='rod'&&c.items[d.itemId]?.durability&&number(d.range,3,40)&&number(d.chargeTime,.2,5)&&number(d.strength,.5,2)&&number(d.wear,.1,10),'Invalid fishing rod '+d.id);
+  for(const d of Object.values(c.baits))assert(keys(d,['id','itemId','biteMultiplier','species'])&&c.items[d.itemId]?.category==='resource'&&number(d.biteMultiplier,.1,5)&&Array.isArray(d.species)&&d.species.every(id=>c.fish[id]),'Invalid bait '+d.id);
+  for(const d of Object.values(c.rivers))assert(keys(d,['id','minWidth','maxWidth','depthScale','bankWidth','meander','flowScale'])&&number(d.minWidth,1.5,40)&&number(d.maxWidth,d.minWidth,40)&&number(d.depthScale,.2,3)&&number(d.bankWidth,2,24)&&number(d.meander,0,2)&&number(d.flowScale,0,3),'Invalid river settings '+d.id);
+  for(const d of Object.values(c.waterBiomes))assert(keys(d,['id','waterType','temperature','clarity'])&&enumValue(d.waterType,['river','lake','ocean','cave'])&&number(d.temperature,-40,60)&&number(d.clarity,2,60),'Invalid water biome '+d.id);
+  for(const d of Object.values(c.waterMaterials))assert(keys(d,['id','shallow','deep','foam','opacity','roughness'])&&[d.shallow,d.deep,d.foam].every(v=>/^#[a-fA-F0-9]{6}$/.test(v))&&number(d.opacity,.5,1)&&number(d.roughness,.1,1),'Invalid water material '+d.id);
   for (const kind of definitionKinds) for (const [id, d] of Object.entries(c[kind])) {
     // A catalog can be larger than one mod's state limit; validate definitions individually.
     checkedJson(d);
@@ -59,11 +73,11 @@ export function validateCatalog(c: ModCatalog): void {
     if (d.meleeDamage !== undefined) assert(number(d.meleeDamage), error);
     if (d.miningTier !== undefined) assert(integer(d.miningTier, 0, 10), error);
     if (d.damage) assert(keys(d.damage, ['tree','rock','bush']) && ['tree','rock','bush'].every(k => number(d.damage![k as keyof typeof d.damage])), error);
-    if (d.equipment) assert(keys(d.equipment, ['model','wearPerHit','melee']) && enumValue(d.equipment.model, ['axe','pickaxe','club','spear','sword','bow','torch']) && number(d.equipment.wearPerHit,0,1000) && (d.equipment.melee === undefined || number(d.equipment.melee)), error);
+    if (d.equipment) assert(keys(d.equipment, ['model','wearPerHit','melee']) && enumValue(d.equipment.model, ['axe','pickaxe','club','spear','sword','bow','torch','rod']) && number(d.equipment.wearPerHit,0,1000) && (d.equipment.melee === undefined || number(d.equipment.melee)), error);
     if (d.armor) assert(keys(d.armor, ['slot','mitigation']) && enumValue(d.armor.slot,['head','chest','legs']) && d.maxStack === 1 && keys(d.armor.mitigation,damageKeys) && damageKeys.every(k => number(d.armor!.mitigation[k as keyof typeof d.armor.mitigation],0,.8)), error);
     if (d.category === 'armor') assert(d.armor && d.durability, `${error}: armor needs mitigation and durability`);
     if (d.category === 'consumable') assert(c.consumables[d.id], `${error}: missing consumable effect`);
-    if (d.category === 'tool') assert(d.id === 'hands' || d.equipment && c.weapons[d.id], `${error}: tools need equipment and a weapon definition`);
+    if (d.category === 'tool') assert(d.id === 'hands' || d.equipment && (c.weapons[d.id]||Object.values(c.rods).some(r=>r.itemId===d.id)), `${error}: tools need equipment and a weapon definition`);
     if (d.equipment) assert(d.category === 'tool' || d.category === 'placeable', `${error}: equipment requires tool/placeable category`);
     if (d.category === 'placeable') assert(d.placeable, `${error}: missing building binding`);
     if(d.placeable?.kind==='station')assert(Object.values(c.stations).some(s=>s.itemId===d.id),`${error}: missing station binding`);

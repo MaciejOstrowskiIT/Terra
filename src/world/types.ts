@@ -1,4 +1,6 @@
 export interface WorldConfig {
+  waterVersion?:2|3|4|5;
+  riverSettings?:import('../water/WaterDefinitions').RiverSettings;
   caveVersion?:0|1;
   caveBlockedRegions?:string[];
   caveEntranceVersion?:1|2;
@@ -41,6 +43,7 @@ export interface ChunkData {
   entranceRevision?:string;
   biomeColors?:Float32Array;
   waterPositions?:Float32Array;
+  waterAttributes?:Float32Array;
   positions: Float32Array;
   normals: Float32Array;
   colors: Float32Array;
@@ -48,4 +51,4 @@ export interface ChunkData {
   details: Detail[];
 }
 export interface ChunkRequest { id: number; epoch: number; x: number; z: number; detailLevel?:'near'|'far'; segments?:number; config: WorldConfig }
-export interface ChunkResponse extends Omit<ChunkRequest, 'config'> { data?: ChunkData; error?: string;generationMs?:number }
+export interface ChunkResponse extends Omit<ChunkRequest, 'config'> { data?: ChunkData; error?: string;generationMs?:number;waterGenerationMs?:number }

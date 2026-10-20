@@ -19,6 +19,6 @@ export function terrainGeometry(data:ChunkData,size:number):THREE.BufferGeometry
 }
 export class DistantTerrainChunk {
   readonly morph:TerrainMorph;readonly mesh:THREE.Mesh;private geometry:THREE.BufferGeometry;private waterGeometry:THREE.BufferGeometry|null=null;
-  constructor(readonly data:ChunkData,x:number,z:number,size:number,material:THREE.Material,waterMaterial?:THREE.Material){this.geometry=terrainGeometry(data,size);this.morph=new TerrainMorph(this.geometry);this.mesh=new THREE.Mesh(this.geometry,material);this.mesh.position.set(x*size,0,z*size);this.waterGeometry=inlandWaterGeometry(data.waterPositions);if(this.waterGeometry&&waterMaterial)this.mesh.add(new THREE.Mesh(this.waterGeometry,waterMaterial));}
+  constructor(readonly data:ChunkData,x:number,z:number,size:number,material:THREE.Material,waterMaterial?:THREE.Material){this.geometry=terrainGeometry(data,size);this.morph=new TerrainMorph(this.geometry);this.mesh=new THREE.Mesh(this.geometry,material);this.mesh.position.set(x*size,0,z*size);this.waterGeometry=inlandWaterGeometry(data.waterPositions,data.waterAttributes);if(this.waterGeometry&&waterMaterial)this.mesh.add(new THREE.Mesh(this.waterGeometry,waterMaterial));}
   dispose():void{this.mesh.removeFromParent();this.geometry.dispose();this.waterGeometry?.dispose();}
 }

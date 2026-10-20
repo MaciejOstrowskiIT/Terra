@@ -14,7 +14,7 @@ export class Water {
     scene.add(this.mesh);
   }
   update(camera: THREE.Camera, seaLevel: number): void {
-    this.mesh.position.set(camera.position.x, seaLevel - 0.12, camera.position.z);
+    this.mesh.position.set(camera.position.x, seaLevel, camera.position.z);
   }
   dispose(): void { this.mesh.removeFromParent(); this.geometry.dispose(); this.material.dispose(); }
 }

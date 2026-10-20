@@ -73,7 +73,7 @@ export class TerrainChunk {
     this.geometry=terrainGeometry(data,size);this.morph=new TerrainMorph(this.geometry);
     this.terrainMesh=new THREE.Mesh(this.geometry,material);this.group.add(this.terrainMesh);
     this.group.position.set(x * size, 0, z * size);
-    this.waterGeometry=inlandWaterGeometry(data.waterPositions);if(this.waterGeometry&&waterMaterial){this.waterMesh=new THREE.Mesh(this.waterGeometry,waterMaterial);this.group.add(this.waterMesh);}
+    this.waterGeometry=inlandWaterGeometry(data.waterPositions,data.waterAttributes);if(this.waterGeometry&&waterMaterial){this.waterMesh=new THREE.Mesh(this.waterGeometry,waterMaterial);this.group.add(this.waterMesh);}
     const indexed = data.details.map((d, index) => {
       const food=['berries','mushrooms','edible-plant'].includes(d.kind);
       if(food){const id=`f${version}:${encodeURIComponent(seed)}:${size}:${x},${z}:${d.kind}:${d.spawnIndex??index}`;this.foodInstances.set(id,{id,kind:d.kind as FoodKind,detail:d,removed:false});return {detail:d,id};}

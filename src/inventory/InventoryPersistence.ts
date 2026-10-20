@@ -9,7 +9,7 @@ export function migrateInventory(raw: unknown): InventoryState {
     resources?: Record<string, unknown>;
     loadout?: unknown[];
   };
-  if (typeof value.version==='number' && value.version>=2 && value.version<=11)
+  if (typeof value.version==='number' && value.version>=2 && value.version<=12)
     return readInventory(value.inventory);
   const state = emptyInventory();
   if (Array.isArray(value.loadout))

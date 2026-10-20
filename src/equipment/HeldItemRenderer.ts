@@ -3,6 +3,7 @@ import type { EquipmentService } from './EquipmentService';
 import type {CombatAnimation} from '../combat/CombatTypes';
 /** Camera-relative visual props only; never included in physics or target lists. */
 export class HeldItemRenderer {
+  readonly fishingTip=new THREE.Vector3();fishingReel=false;fishingCharge=0;private rodTip?:THREE.Object3D;private reel?:THREE.Mesh;
   readonly root = new THREE.Group();
   private models = new Map<string, THREE.Group>();
   private geometry: THREE.BufferGeometry[] = [];
@@ -21,7 +22,9 @@ export class HeldItemRenderer {
     const stone = new THREE.MeshStandardNodeMaterial({ color: '#9ba69b', roughness: 1, flatShading: true, depthTest: false, depthWrite: false });
     const wrap = new THREE.MeshStandardNodeMaterial({ color: '#c4ae75', roughness: 1, depthTest: false, depthWrite: false });
     this.materials.push(wood, stone, wrap);
+    const rodMaterials=new Map<THREE.Material,THREE.Material>();
     const part = (g: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Group, x = 0, y = 0, z = 0) => {
+      if(parent.name==='rod'){let held=rodMaterials.get(m);if(!held){held=m.clone();(held as THREE.MeshStandardNodeMaterial).color.copy((m as THREE.MeshStandardNodeMaterial).color);held.transparent=true;held.opacity=1;this.materials.push(held);rodMaterials.set(m,held);}m=held;}
       this.geometry.push(g);
       const mesh = new THREE.Mesh(g, m);
       mesh.position.set(x, y, z);
@@ -30,13 +33,14 @@ export class HeldItemRenderer {
       parent.add(mesh);
       return mesh;
     };
-    for (const model of ['axe', 'pickaxe', 'club', 'spear', 'sword', 'bow','torch']) {
+    for (const model of ['axe', 'pickaxe', 'club', 'spear', 'sword', 'bow','torch','rod']) {
       const group = new THREE.Group();
+      group.name=model;
       if(model!=='bow')part(new THREE.CylinderGeometry(.025, .034, model==='spear'?1.45:.66, 6), wood, group, 0, 0);
       for (let i = 0; i < 4; i++)
         part(new THREE.CylinderGeometry(.036, .036, .015, 6), wrap, group, 0, .19 + i * .022);
       if(model==='torch'){const flame=new THREE.MeshBasicNodeMaterial({color:'#ffbc55',depthTest:false,depthWrite:false});this.materials.push(flame);this.torchFlame=part(new THREE.IcosahedronGeometry(.1,0).scale(.8,1.8,.8),flame,group,0,.43);}
-      if (model === 'axe') {
+      if(model==='rod'){part(new THREE.CylinderGeometry(.008,.025,1.65,6),wood,group,0,.45);this.reel=part(new THREE.TorusGeometry(.06,.015,4,10),stone,group,.05,-.1);part(new THREE.CylinderGeometry(.002,.002,1.2,4),wrap,group,.04,.5);} if (model === 'axe') {
         const head = part(new THREE.CylinderGeometry(.12, .09, .065, 5), stone, group, .065, .26);
         head.rotation.z = Math.PI / 2;
         head.scale.set(1, .9, 1.3);
@@ -71,6 +75,8 @@ export class HeldItemRenderer {
         const tip=part(new THREE.ConeGeometry(.025,.08,4),stone,this.bowArrow,0,0,-.54);tip.rotation.x=-Math.PI/2;
       }
       group.rotation.set(.12, 0, -.28);
+      if(model==='rod')group.rotation.set(-.85,0,-.14);
+      if(model==='rod'){this.rodTip=new THREE.Object3D();this.rodTip.position.set(0,1.275,0);group.add(this.rodTip);}
       group.visible = false;
       this.models.set(model, group);
       this.root.add(group);
@@ -93,6 +99,7 @@ export class HeldItemRenderer {
         group.visible = id === model;
     }
     this.root.visible = visible && Boolean(model);
+    const activeModel=this.models.get(model);if(activeModel)activeModel.visible=true;
     if (!this.root.visible)
       return;
     const t = this.elapsed - this.swingAt, appear = Math.min(1, (this.elapsed - this.switchedAt) / .18);
@@ -115,6 +122,7 @@ export class HeldItemRenderer {
     }
     if(animation?.hit){this.root.position.y-=animation.hit*.12;this.root.rotation.z+=animation.hit*.4;}
     this.root.scale.setScalar(.8);
+    if(model==='rod'){this.root.rotation.x+=this.fishingCharge*.2+Math.sin(this.elapsed*12)*(this.fishingReel?.025:0);this.rodTip?.getWorldPosition(this.fishingTip);if(this.reel&&this.fishingReel)this.reel.rotation.z+=dt*12;}
   }
   async warm(renderer: THREE.WebGPURenderer, camera: THREE.Camera, scene: THREE.Scene): Promise<void> {
     for (const g of this.models.values())
@@ -123,6 +131,7 @@ export class HeldItemRenderer {
       await renderer.compileAsync(this.root, camera, scene);
     }
     finally {
+      this.selected='';
       for (const g of this.models.values())
         g.visible = false;
     }

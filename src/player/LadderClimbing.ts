@@ -15,7 +15,8 @@ export class LadderClimbing {
   get active():boolean{return this.target!==null;}
   begin(target:LadderTarget):boolean{
     const p=this.player,c=target.definition,t=p.body.translation(),v=rotatePoint([t.x-target.origin[0],t.y-p.height/2-target.origin[1],t.z-target.origin[2]],-target.yaw);
-    if(!p.enabled||p.crouching||p.stats.stamina<=0||Math.abs(v[0]-c.offset[0])>c.width/2+p.config.radius+.25||Math.abs(v[2]-c.offset[2])>c.reach||v[2]-c.offset[2]>.4||v[1]<c.offset[1]-.4||v[1]>c.offset[1]+c.height+.4||!this.isValid(target.id))return false;
+    const atTop=v[1]>=c.offset[1]+c.height-.4;
+    if(!p.enabled||p.crouching||p.stats.stamina<=0||Math.abs(v[0]-c.offset[0])>c.width/2+p.config.radius+.25||Math.abs(v[2]-c.offset[2])>c.reach||!atTop&&v[2]-c.offset[2]>.4||v[1]<c.offset[1]-.4||v[1]>c.offset[1]+c.height+.4||!this.isValid(target.id))return false;
     p.stopMovement();p.verticalVelocity=0;p.grounded=false;this.target=target;this.phase='align';this.hint='W up · S down · Space release';return true;
   }
   release(jump=false):void{
@@ -27,7 +28,7 @@ export class LadderClimbing {
     const p=this.player,w=p.physics.world;
     const pos={x:point[0],y:point[1]+p.height/2+.04,z:point[2]};
     if(w.intersectionWithShape(pos,{x:0,y:0,z:0,w:1},p.collider.shape,undefined,PLAYER_QUERY,p.collider,p.body))return false;
-    for(const [x,z] of [[0,0],[-p.config.radius,0],[p.config.radius,0],[0,-p.config.radius],[0,p.config.radius]]){
+    for(const [x,z] of [[0,0],[-p.config.radius*.9,0],[p.config.radius*.9,0],[0,-p.config.radius*.9],[0,p.config.radius*.9]]){
       const hit=w.castRayAndGetNormal(new RAPIER.Ray({x:point[0]+x,y:point[1]+.22,z:point[2]+z},{x:0,y:-1,z:0}),.5,true,undefined,PLAYER_QUERY,p.collider,p.body);
       if(!hit||hit.normal.y<.7)return false;
     }

@@ -2,6 +2,16 @@
 
 TypeScript, Three.js WebGPU, Rapier and deterministic streamed terrain, without a UI framework. Stage 11 adds worker-generated 3D caves beneath the existing heightmap, real traversable surface openings, mine dungeons, minerals, torches and underground survival. Regional weather, wildlife, combat, crafting, modular buildings and IndexedDB saves remain integrated. Existing worlds retain their terrain generator; new seeds use version 2. Stage 13 adds placeable workshops, smelting, bronze/iron progression, equipment upgrades and repairs. Multiplayer, human NPCs and terraforming remain outside this stage.
 
+## Rivers, swimming and fishing — Stage 13.7
+
+New seeds use **hydrology v5**: the 48 m drainage lattice carves downhill channels with shallow riffles, deep pools, inner gravel bars and deeper outer bends. Water meshes, current/depth queries and Rapier use the same terrain profiles. Tributary and outlet clipping fixes also apply to saved v4 worlds, while their existing bed heights remain unchanged. Older v2/v3 worlds retain their terrain; unsupported legacy water may become dry. Water uses shared TSL materials with flow/depth attributes, shore foam and underwater fog/audio. See the [river continuity and depth changes](docs/river-continuity-depth.md).
+
+Deep water automatically enables swimming in the existing Rapier controller. **WASD** moves, **Space** rises, **C / Left Ctrl** dives, **Shift** swims faster. Use C to avoid the browser's Ctrl+W shortcut. Oxygen is visible underwater and persists; zero oxygen causes gradual drowning damage.
+
+Save schema **12** migrates older worlds while retaining their hydrology. River regression checks cover the reported `ggagag` location, unchanged saved terrain, downhill continuity, chunk seams and real Rapier raycasts beneath rendered water. Strict TypeScript and production build pass. WebGPU swimming/diving, oxygen recovery and fishing presentation were checked in-browser; longer device-performance stress runs remain necessary.
+
+Craft a **Fishing Rod**, line and bait; equip it, **hold/release LMB** to cast into water, then reel on a bite. Release LMB to reduce tension. Five species use water/depth/climate/time/weather/bait weights; catches use the normal inventory and campfire cooking. **[Stage 13.7 guide](docs/stage-13-7-water.md)** documents architecture, controls, mods, diagnostics and limitations. Development Settings → Water & fishing workshop provides supplies, bank inspection and disabled-by-default overlays. A disabled mod example lives in `public/mods/fishing-example/`.
+
 ## Run
 
 Node.js 22.12+ is required.
@@ -16,6 +26,12 @@ npm run preview
 ```
 
 Open the printed localhost URL, wait for solid ground, then click **Enter world**. The default seed is `alpine-2408`; any seed can be passed as `/?seed=my-world`. WebGPU automatically falls back to WebGL 2. Use `&renderer=webgl` to test that backend explicitly. Settings contains world generation, configurable Use controls and save retry. Player physics, item grants and survival debug tools are available only in the Vite development build. No remote models or textures are needed; Google Fonts are optional, with local fallbacks.
+
+## Vertical building — Stage 13.5
+
+The building menu includes **Floor Hatch Frame (20 Wood)**, **Hatch Door (10 Wood)**, **Wooden Ladder (12 Wood)** and **Stair Opening Floor (20 Wood)**, with matching physical openings and existing support/snap rules. Use **B** to build, **E** to open a hatch or attach to a ladder, **W/S** to climb, and **Space** to release. A supported upper landing is required; closed hatches and solid floors block the player. Existing stairs snap through the stair opening onto an adjacent upper floor.
+
+Hatches and new pieces use save schema **11**. Mod API 1 exposes building definitions, openings, hinges, climb routes and sockets; a disabled example lives in `public/mods/vertical-example/`. Development Settings → Building workshop includes snap markers, ladder/hatch inspection and a vertical-access demo. **325 tests pass**, including real Rapier traversal and rotated/reloaded structures; strict TypeScript and production build pass. Controls, configuration, changed files and limitations: **[vertical building guide](docs/stage-13-5-vertical-building.md)**.
 
 ## Performance profiler — Stage 12.5
 
@@ -41,7 +57,7 @@ npm run mod:new -- my-rules --plugin
 
 Enable JSON packs in `public/mods/mods.json` → `enabled`, e.g. `["./my-mod/mod.json"]`, or plugins by filename in `plugins`, e.g. `["my-rules"]`. Reload and use a **new world seed**. **Settings → Mods & API** reports the active profile, fingerprints and patch conflicts. JSON files ship in `dist/mods/`; TypeScript plugins require a rebuild. Deployment packaging includes both. The complete Polish walkthrough, API examples, load-order rules and limitations are in **[docs/modding.md](docs/modding.md)**.
 
-Save version **10** locks the mod IDs, versions, content fingerprints and order. Missing/changed mods stop loading before inventory sanitation can discard unknown items. Older vanilla saves still migrate with an empty mod profile. Automatic migration between mod profiles, live switching, ZIP installation, custom model loading and new terrain generators are not implemented. API 1 supports existing equipment models and fixed animal/building/weather types; new adapters can extend those later. Registry changes validate together before commit, and failed runtime hooks are isolated.
+Save versions **10–12** lock the mod IDs, versions, content fingerprints and order. Missing/changed mods stop loading before inventory sanitation can discard unknown items. Older vanilla saves still migrate with an empty mod profile. Automatic migration between mod profiles, live switching, ZIP installation, custom model loading and new terrain generators are not implemented. API 1 supports existing equipment models, authored building templates/openings/hinges/climb routes, fishing and water profiles, and animal/weather overrides. Registry changes validate together before commit, and failed runtime hooks are isolated.
 
 **Validation:** 217 tests pass, including 15 mod-loader/API tests and all existing tests. TypeScript and production build pass. Browser WebGPU inspection confirmed two active example mods, added crafting recipes and overridden crafting times without console errors. Default configuration was restored to no mods after inspection.
 

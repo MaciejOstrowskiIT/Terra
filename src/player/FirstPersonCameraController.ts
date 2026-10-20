@@ -11,6 +11,7 @@ export class FirstPersonCameraController {
   shake(duration:number,strength:number):void{this.shakeTime=Math.max(this.shakeTime,duration);this.shakeStrength=Math.max(this.shakeStrength,strength); }
   clearShake():void{this.shakeTime=0;this.shakeStrength=0;}
   private pitch = 0;
+  get viewPitch():number{return this.pitch;}
   private targetYaw = 0;
   private targetPitch = 0;
   private eyeHeight = 1.62;

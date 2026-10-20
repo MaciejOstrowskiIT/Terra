@@ -394,7 +394,7 @@ define('ladder', 'Wooden Ladder', 12, {
     speed: 5,
     stamina: 5,
     reach: 1.6,
-    topExit: [ 0, 3, 0.9 ],
+    topExit: [ 0, 3, .88 ],
     bottomExit: [ 0, 0, -.8 ]
   },
   connectors: [ {

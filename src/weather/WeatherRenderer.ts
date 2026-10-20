@@ -19,7 +19,7 @@ export class WeatherRenderer {
   update(dt:number,sample:WeatherSample,sim:WeatherSimulation,time:number,override:WeatherOverride,active:boolean,indoor:boolean,hour:number):void {
     this.workload+=((dt>.04?.45:1)-this.workload)*Math.min(1,dt*.4);
     const settings=sim.settings,preset=weatherPresets[settings.quality],enabled=settings.rendering;this.sharedAudio.setVolume(settings.volume,settings.muted);
-    weatherUniforms.seaLevel.value=this.world.generator.config.seaLevel;
+    weatherUniforms.rain.value=this.underground?0:sample.precipitation;weatherUniforms.seaLevel.value=this.world.generator.config.seaLevel;
     weatherUniforms.clock.value=time;weatherUniforms.wind.value.set(sample.windX,sample.windZ);weatherUniforms.windQuality.value=enabled?preset.wind:0;weatherUniforms.surfaces.value=enabled&&!this.underground?preset.surfaces:0;weatherUniforms.puddles.value=preset.puddles;weatherUniforms.daylight.value=.05+Math.max(0,Math.sin((hour-6)/24*Math.PI*2))*.95;
     this.surfaces.update(dt,this.camera.position.x,this.camera.position.z,sim,this.buildings,override.snow,override.condition==='Automatic'&&override.precipitation<0?-1:sample.precipitation,time);
     this.clouds.update(sample,time,this.camera,preset.clouds,hour,enabled&&!this.underground);this.precipitation.update(sample,time,this.camera,Math.floor(preset.particles*this.workload),enabled&&!this.underground);this.lightning.update(sim,this.camera,time,settings.reducedFlashes,enabled&&!this.underground,dt);

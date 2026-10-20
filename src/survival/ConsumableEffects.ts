@@ -6,6 +6,8 @@ export interface ConsumableEffect {
   status?:{id:EffectId;duration:number};charges?:number;
 }
 export const CONSUMABLES:Record<string,ConsumableEffect>={
+  ...Object.fromEntries(['raw-fish','trout','carp','perch','cod','mackerel'].map((id,i)=>[id,{hunger:10+i*2,status:{id:'food-poisoning' as const,duration:40}}])),
+  'cooked-fish':{hunger:38,thirst:3,health:2},
   'raw-meat':{hunger:15,status:{id:'food-poisoning',duration:75}},'small-raw-meat':{hunger:8,status:{id:'food-poisoning',duration:45}},
   'cooked-meat':{hunger:45},'cooked-small-meat':{hunger:25},
   berries:{hunger:8,thirst:4},mushrooms:{hunger:12,status:{id:'food-poisoning',duration:45}},

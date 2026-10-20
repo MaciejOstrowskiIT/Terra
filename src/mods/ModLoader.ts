@@ -79,7 +79,7 @@ export function prepareMods(mods: LoadedMod[], baseline = captureCatalog()): Pre
         (catalog[kind] as Record<string,unknown>)[id]=merge(catalog[kind][id],patch);
       },
     });
-    const api:ModAPI={version:1,id:owner,performance:createModPerformanceAPI(owner,ensureOpen),buildings:registry('buildings'),stations:registry('stations'),fuels:registry('fuels'),technologies:registry('technologies'),upgrades:registry('upgrades'),repairs:registry('repairs'),items:registry('items'),recipes:registry('recipes'),weapons:registry('weapons'),consumables:registry('consumables'),animals:registry('animals'),weather:registry('weather'),
+    const api:ModAPI={version:1,id:owner,performance:createModPerformanceAPI(owner,ensureOpen),fish:registry('fish'),rods:registry('rods'),baits:registry('baits'),rivers:registry('rivers'),waterBiomes:registry('waterBiomes'),waterMaterials:registry('waterMaterials'),buildings:registry('buildings'),stations:registry('stations'),fuels:registry('fuels'),technologies:registry('technologies'),upgrades:registry('upgrades'),repairs:registry('repairs'),items:registry('items'),recipes:registry('recipes'),weapons:registry('weapons'),consumables:registry('consumables'),animals:registry('animals'),weather:registry('weather'),
       hooks:{environment(handler){ensureOpen();hooks.on('environment',owner,handler);},damage(handler){ensureOpen();hooks.on('damage',owner,handler);},worldLoaded(handler){ensureOpen();hooks.on('worldLoaded',owner,handler);}},
       state:{get:()=>{if(open)fail('World state is unavailable during setup. Use a worldLoaded hook.');return modSession.get(owner);},set:value=>{if(open)fail('World state is unavailable during setup. Use a worldLoaded hook.');modSession.set(owner,value);}},
     };

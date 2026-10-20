@@ -16,7 +16,7 @@ export interface ItemDefinition {
   meleeDamage?: number;
   damage?: Record<ResourceKind, number>;
   equipment?: {
-    model: 'axe' | 'pickaxe' | 'club' | 'spear' | 'sword' | 'bow' | 'torch';
+    model: 'axe' | 'pickaxe' | 'club' | 'spear' | 'sword' | 'bow' | 'torch' | 'rod';
     wearPerHit: number;
     melee?: number;
   };
@@ -83,5 +83,8 @@ for(const [id,name] of Object.entries({workbench:'Workbench',furnace:'Furnace',f
 for(const metal of ['bronze','iron'])for(const tool of ['axe','pickaxe','sword','spear'] as const){const id=metal+'-'+tool;if(itemRegistry.get(id)||metal==='bronze'&&tool==='spear')continue;const tier=metal==='iron'?3:2;itemRegistry.register({id,name:metal[0].toUpperCase()+metal.slice(1)+' '+tool[0].toUpperCase()+tool.slice(1),description:'Forged equipment. Upgrade to level 4 or repair at a station.',icon:tool,category:'tool',maxStack:1,weight:2,durability:tier*100,miningTier:tier,cooldown:.6,damage:{tree:tool==='axe'?35+tier*20:10,rock:tool==='pickaxe'?35+tier*25:5,bush:25},equipment:{model:tool,wearPerHit:1,melee:20+tier*8}});}
 for(const [id,slot] of [['bronze-chestplate','chest'],['iron-helmet','head'],['iron-chestplate','chest'],['iron-leggings','legs']] as const){const iron=id.startsWith('iron'),v=iron?.45:.35;itemRegistry.register({id,name:id.split('-').map(s=>s[0].toUpperCase()+s.slice(1)).join(' '),description:'Forged armor. Equip in the matching armor slot. Supports upgrades and repair.',icon:slot==='head'?'hood':slot==='legs'?'pants':'armor',category:'armor',maxStack:1,weight:3,durability:iron?300:220,armor:{slot,mitigation:{blunt:v*.8,slashing:v,piercing:v*.9}}});}
 
+itemRegistry.register({id:'fishing-rod',name:'Fishing Rod',description:'Hold LMB to charge a cast, release over water. Reel on a bite; release to ease tension. Requires line and bait per cast.',icon:'rod',category:'tool',maxStack:1,weight:1,durability:120,equipment:{model:'rod',wearPerHit:0}});
+for(const [id,name] of [['fishing-line','Fishing Line'],['fishing-bobber','Fishing Bobber'],['fishing-bait','Fishing Bait']] as const)itemRegistry.register({id,name,description:'Fishing supplies. Each cast consumes one line and bait; the rod includes a reusable bobber.',icon:'rope',category:'resource',maxStack:100,weight:.02});
+for(const id of ['raw-fish','cooked-fish','trout','carp','perch','cod','mackerel'])itemRegistry.register({id,name:id.split('-').map(s=>s[0].toUpperCase()+s.slice(1)).join(' '),description:id==='cooked-fish'?'A safe, nourishing campfire meal.':'Fresh fish. Cook at a campfire before eating.',icon:'fish',category:'consumable',maxStack:50,weight:.3});
 export const ITEMS = itemRegistry.lookup;
 

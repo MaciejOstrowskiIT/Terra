@@ -66,6 +66,7 @@ export function findSpawnCandidates(terrain:TerrainGenerator,limit=20):Vector3[]
 }
 
 export class PlayerSpawnManager {
+  water?:(x:number,y:number,z:number)=>import('../water/WaterVolumeSystem').WaterSample;
   undergroundStatus:(x:number,y:number,z:number)=>'surface'|'ready'|'pending'|'invalid'=()=> 'surface';
   readonly anchor = new Vector3();
   ready = false;
@@ -83,6 +84,12 @@ export class PlayerSpawnManager {
   }
   trySpawn(): boolean {
     if (this.ready || !this.terrainPhysics.hasSupport(this.anchor.x, this.anchor.z, 3)) return false;
+    if(this.index<this.preferredCount&&this.water?.(this.anchor.x,this.anchor.y+.2,this.anchor.z).isInside){
+      const pos={x:this.anchor.x,y:this.anchor.y+this.player.height/2,z:this.anchor.z};
+      if(!this.physics.world.intersectionWithShape(pos,{x:0,y:0,z:0,w:1},this.player.collider.shape,undefined,PLAYER_QUERY,this.player.collider,this.player.body)){
+        this.player.teleport(this.anchor.x,this.anchor.y,this.anchor.z);this.ready=true;this.physics.resetClock();return true;
+      }
+    }
     const underground=this.index<this.preferredCount?this.undergroundStatus(this.anchor.x,this.anchor.y,this.anchor.z):'surface';
     if(underground==='pending')return false;if(underground==='invalid'){this.index++;this.anchor.copy(this.candidates[this.index]);this.terrainPhysics.update(this.anchor);return false;}
     const height=this.index<this.preferredCount?1:100;

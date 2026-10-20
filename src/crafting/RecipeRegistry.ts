@@ -34,6 +34,10 @@ define('wooden-club', 'Wooden Club', 'tools', { wood: 8 }, 2);
 define('campfire', 'Campfire', 'camp', { stone: 10, wood: 5 }, 5);
 define('wooden-storage-box', 'Wooden Storage Box', 'camp', { wood: 20 }, 5);
 define('fiber-rope', 'Fiber Rope', 'materials', { fiber: 5 }, 2);
+define('fishing-line','Fishing Line','materials',{fiber:3},2);
+define('fishing-bobber','Fishing Bobber','materials',{wood:1},1);
+define('fishing-bait','Fishing Bait','materials',{'edible-greens':1},1);
+define('fishing-rod','Fishing Rod','tools',{wood:8,'fiber-rope':2,'fishing-bobber':1},4);
 
 
 define('sleeping-bag','Sleeping bag','camp',{fiber:20,'fiber-rope':2},6);

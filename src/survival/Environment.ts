@@ -1,4 +1,5 @@
 import {weatherExposure} from '../weather/WeatherExposure';
+import {waterBiome} from '../water/WaterDefinitions';
 import {buildingCoversPoint} from '../building/BuildingCover';
 import type {WeatherSample} from '../weather/WeatherState';
 import type { BuildingService } from '../building/BuildingService';
@@ -8,6 +9,7 @@ import type { SurvivalService, Environment } from './SurvivalService';
 const base:Record<string,number>={'Grasslands':20,Forest:17,Desert:24,Mountains:8,'Snowy mountains':-9,Beaches:23,Ocean:17};
 /** Eight short wall probes plus a supported overhead roof. Cached until motion or construction changes. */
 export class EnvironmentSampler {
+  water?:import('../water/WaterVolumeSystem').WaterVolumeSystem;
   private revision=-1;private anchor:Vec3=[Infinity,Infinity,Infinity];private cover=false;private roofed=false;
   constructor(private buildings:BuildingService){}
   sample(position:Vec3,terrain:TerrainGenerator,survival:SurvivalService,moving:boolean,sprinting:boolean,weather?:WeatherSample):Environment {
@@ -31,7 +33,8 @@ export class EnvironmentSampler {
     const surface=terrain.surface(x,z),biome=terrain.biomes.sample(x,z,surface.height,surface.slope).name;
     const climate=terrain.biomes.sample(x,z,surface.height,surface.slope);
     const daytime=Math.cos((survival.hour-14)/24*Math.PI*2)*(biome==='Desert'?15:5);
-    const inWater=y<terrain.waterLevel(x,z)+.25,effects=weather?weatherExposure(weather,this.roofed,this.cover,inWater):{wetting:0,chill:0,response:1};
-    return {position,roofed:this.roofed,weatherWetting:effects.wetting,windChill:effects.chill,temperatureResponse:effects.response,temperature:(terrain.version===2?((climate.temperature??.5)*48-8):(base[biome]??20)-Math.max(0,y-terrain.config.seaLevel)*.025)+daytime+(weather?.temperatureOffset??0),heat,sheltered:this.cover,inWater,moving,sprinting};
+    const waterSample=this.water?.query(x,y+.2,z),waterTemperature=waterBiome(waterSample?.waterType??'river')?.temperature??14;
+    const inWater=waterSample?waterSample.isInside:y<terrain.waterLevel(x,z)+.25,effects=weather?weatherExposure(weather,this.roofed,this.cover,inWater):{wetting:0,chill:0,response:1};
+    return {position,headSubmerged:this.water?.query(x,y+1.62,z).isInside??false,roofed:this.roofed,weatherWetting:effects.wetting,windChill:effects.chill,temperatureResponse:effects.response*(inWater?Math.max(1.3,2-waterTemperature*.02):1),temperature:(terrain.version===2?((climate.temperature??.5)*48-8):(base[biome]??20)-Math.max(0,y-terrain.config.seaLevel)*.025)+daytime+(weather?.temperatureOffset??0),heat,sheltered:this.cover,inWater,moving,sprinting};
   }
 }

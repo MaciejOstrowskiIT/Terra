@@ -1,4 +1,9 @@
 import {StationEffects} from '../crafting/StationEffects';
+import {WaterVolumeSystem} from '../water/WaterVolumeSystem';
+import {WaterPresentation} from '../water/WaterPresentation';
+import {FishingWorld} from '../fishing/FishingWorld';
+import {WaterDebugView} from '../water/WaterDebugView';
+import {ContinentalGenerator} from '../world/ContinentalGenerator';
 import {UndergroundWorldManager,applyUndergroundConfig} from '../underground/UndergroundWorldManager';
 import {addModControls} from '../mods/ModBootstrap';
 import {EngineProfiler} from '../profiling/EngineProfiler';
@@ -54,6 +59,8 @@ import { snapPlacement,worldPoint } from '../building/BuildingSnapping';
 import { terrainPlacementCheck, rotation } from '../building/BuildingPhysics';
 import type { BuildingPlacement } from '../building/BuildingTypes';
 export class Engine {
+  private water!:WaterVolumeSystem;private waterPresentation!:WaterPresentation;private fishing!:FishingWorld;
+  private waterDebug?:WaterDebugView;
   private profiling!:EngineProfiler;
   private renderPreparation!:RenderPreparation;
   private scene = new THREE.Scene();
@@ -197,6 +204,10 @@ export class Engine {
     this.underground.onTeleport=(p,target)=>{this.spawnLookAt=target;this.beginSpawn(false,p);};this.underground.onMessage=text=>this.survivalHUD.message(text);this.spawn.undergroundStatus=(x,y,z)=>this.underground.statusAt(x,y,z);this.builder.additionalValidation=p=>this.underground.canBuild(p);this.gathering.targeting.extras=()=>this.underground.regions.values();this.animals.navigation.excluded=(x,z)=>this.underground.excludeWildlife(x,z);
     this.stationEffects=new StationEffects(this.mutations,this.scene,this.animals.audio,this.buildings);
     this.weather=new WeatherManager(this.mutations,this.world,this.camera,this.physics,this.animals,this.renderer);
+    this.water=new WaterVolumeSystem(()=>this.world.generator);this.player.swimming.water=this.water;this.environment.water=this.water;this.spawn.water=(x,y,z)=>this.water.query(x,y,z);
+    this.water.underground=(x,y,z)=>{const e=this.underground.exposure(x,y,z);return e?{water:e.water,floor:this.underground.waterFloor(x,y,z)}:null;};
+    this.waterPresentation=new WaterPresentation(this.world.fog);
+    this.fishing=new FishingWorld(this.mutations,this.water,this.player,this.physics,this.camera,this.input,this.scene,()=>({temperature:this.mutations.survival.ambient,hour:this.mutations.survival.hour,rain:this.weather.sample(this.player.position.x,this.player.position.z).precipitation}));
     this.combat=new CombatSystem(this.mutations,this.physics,this.player,this.camera,this.input,this.look,this.animals,this.buildings,this.gathering,this.scene);
     this.combat.onSwing=()=>{this.gatheringHUD.swing();this.heldItems.swing();};
     this.input.onToggleInventory = () => this.toggleInventory();
@@ -242,6 +253,7 @@ export class Engine {
     };
     await this.effects.warm(this.renderer, this.camera, this.scene);
     await this.heldItems.warm(this.renderer, this.camera, this.scene);
+    await this.fishing.warm(this.renderer,this.scene);
     await this.buildings.renderer.warm(this.renderer, this.camera, this.scene);
     await this.stationEffects.warm(this.renderer,this.camera,this.scene);
     await this.combat.warm(this.renderer,this.scene);
@@ -262,6 +274,8 @@ export class Engine {
       {target:this.look,method:'look',name:'player.camera.look'},{target:this.controls,method:'update',name:'player.debug-camera'},
       {target:this.combat,method:'step',name:'combat.step'},{target:this.combat,method:'render',name:'animation.combat'},
       {target:this.heldItems,method:'update',name:'animation.held-items'},{target:this.effects,method:'update',name:'effects.harvesting'},
+      {target:this.fishing,method:'fixedStep',name:'water.fishing'},{target:this.fishing,method:'render',name:'water.fishing.render'},{target:this.player.swimming,method:'step',name:'water.swimming'},
+      {target:this.waterPresentation,method:'update',name:'water.presentation'},
       {target:this.builder,method:'update',name:'buildings.preview'},{target:this.interaction,method:'update',name:'interaction.queries'},
       {target:this.gathering,method:'update',name:'harvesting.update'},{target:this.food,method:'update',name:'food.streaming'},
       {target:this.inventoryUI,method:'update',name:'ui.inventory'},{target:this.containerUI,method:'update',name:'ui.storage'},
@@ -291,6 +305,14 @@ export class Engine {
     combatSettings.add(this.mutations.combatSettings,'cameraShake').name('Camera shake').listen().onChange(()=>this.mutations.survival.onChange());
     combatSettings.add(this.mutations.combatSettings,'floatingNumbers').name('Damage numbers').listen().onChange(()=>this.mutations.survival.onChange());combatSettings.close();
     if(import.meta.env.DEV){
+    this.waterDebug=new WaterDebugView(this.scene);
+    const waterWorkshop=this.panel.gui.addFolder('Water & fishing workshop');
+    for(const option of Object.keys(this.waterDebug.options) as (keyof WaterDebugView['options'])[])waterWorkshop.add(this.waterDebug.options,option).name('Show '+option);
+    for(const key of Object.keys(this.waterDebug.diagnostics) as (keyof WaterDebugView['diagnostics'])[])waterWorkshop.add(this.waterDebug.diagnostics,key).listen().disable();
+    waterWorkshop.add({supplies:()=>{const result=this.mutations.inventory.atomic(d=>addToDraft(d,'fishing-rod',1,[30,31,32,33,34,35],this.mutations.inventory.isLocked)===0&&['fishing-line','fishing-bait'].every(id=>addToDraft(d,id,20,undefined,this.mutations.inventory.isLocked)===0));this.survivalHUD.message(result.ok?'Fishing rod in hotbar; line and bait in pack.':'Free a hotbar slot and pack space.');}},'supplies').name('Grant fishing supplies');
+    waterWorkshop.add({inspect:()=>this.inspectWater()},'inspect').name('Inspect nearest water');
+    const waterLocation={x:0,z:0,inspect:()=>{const {x,z}=waterLocation;if(!Number.isFinite(x)||!Number.isFinite(z))return;const y=this.world.generator.height(x,z);this.beginSpawn(false,[x,y+.1,z]);}};
+    waterWorkshop.add(waterLocation,'x').name('Inspect world X');waterWorkshop.add(waterLocation,'z').name('Inspect world Z');waterWorkshop.add(waterLocation,'inspect').name('Inspect coordinates');waterWorkshop.close();
     this.exploration=new WorldExplorationView(this.world,this.camera,this.panel.gui);
     const craftingWorkshop=this.panel.gui.addFolder('Crafting workshop');craftingWorkshop.add({supplies:()=>{const items=['workbench','furnace','forge','charcoal-kiln','repair-station'];const result=this.mutations.inventory.atomic(d=>items.every(id=>addToDraft(d,id,1,undefined,this.mutations.inventory.isLocked)===0)&&Object.entries({wood:100,stone:100,fiber:80,'copper-ore':12,'tin-ore':8,'iron-ore':8,charcoal:6}).every(([id,q])=>addToDraft(d,id,q,undefined,this.mutations.inventory.isLocked)===0));this.survivalHUD.message(result.ok?'Station supplies added. Craft/upgrade stations through E.':'Free space for station supplies.');}},'supplies').name('Grant station supplies');for(const station of stationRegistry.all())craftingWorkshop.add({inspect:()=>this.inspectPlacedBuilding(station.id as BuildingType)},'inspect').name('Inspect nearest '+station.name);craftingWorkshop.close();
     const combatWorkshop=this.panel.gui.addFolder('Combat workshop');
@@ -444,6 +466,17 @@ export class Engine {
       node.querySelector('h2')!.textContent = title;
     if (detail)
       node.querySelector('p')!.textContent = detail;
+  }
+  private inspectWater():void{
+    let target:Vec3|null=null,best=Infinity;const g=this.world.generator,size=this.config.chunkSize;
+    for(const [key,chunk] of this.world.chunks.chunks){const [cx,cz]=key.split(',').map(Number),a=chunk.data.waterPositions;if(!a)continue;
+      for(let i=0;i<a.length;i+=27){const x=cx*size+a[i],z=cz*size+a[i+2],level=a[i+1],d=Math.hypot(x-this.player.position.x,z-this.player.position.z);if(d<best&&level-g.height(x,z)>1.5){best=d;target=[x,level,z];}}
+    }
+    if(!target){this.survivalHUD.message('No deep inland water in loaded chunks. Explore a valley or lake first.');return;}
+    for(let radius=4;radius<=48;radius+=3)for(let i=0;i<16;i++){const angle=i*Math.PI/8,x=target[0]+Math.cos(angle)*radius,z=target[2]+Math.sin(angle)*radius,s=g.surface(x,z);
+      if(s.height>Math.max(g.waterLevel(x,z),target[1])+.3&&s.slope<.6){this.spawnLookAt=target;this.beginSpawn(false,[x,s.height+.1,z]);this.survivalHUD.message('Water inspection: walk into deep water to swim; C dives, Space surfaces.');return;}
+    }
+    this.survivalHUD.message('No safe bank near this water sample.');
   }
   private beginSpawn(keepCandidate = false,preferred?:Vec3): void {
     this.combat?.reset();
@@ -808,8 +841,9 @@ export class Engine {
     this.terrainPhysics.update(this.spawn.ready ? this.player.position : this.spawn.anchor);
     const weatherActive=!diagnosticsPaused&&this.spawn.ready&&!this.flying&&!this.mutations.survival.dead&&(this.input.active||this.inventoryUI.isOpen||this.containerUI.isOpen||this.fireUI.isOpen||this.builder.active||this.profiling.simulationActive);
     this.underground.update(dt,this.spawn.ready?this.player.position:this.spawn.anchor,this.camera,this.mutations.survival.hour,this.mutations.weather.time,weatherActive);
-    this.weather.renderer.underground=this.world.underground>0;
+    this.weather.renderer.underground=this.world.underground>0||this.water.query(this.camera.position.x,this.camera.position.y,this.camera.position.z).isInside;
     this.weather.update(rawDelta,weatherActive,this.mutations.survival.sheltered,this.mutations.survival.hour);
+    this.water.beginFrame();
     this.world.update(this.camera,this.mutations.survival.hour);
     this.buildings.update(this.camera.position, this.spawn.ready ? this.player.position : this.spawn.anchor, this.config.chunkSize * Math.min(this.config.renderDistance,this.config.detailDistance??3), time / 1000, dt);
     this.physics.advance(rawDelta, fixedDt => {
@@ -818,19 +852,23 @@ export class Engine {
       this.combat.step(fixedDt,fighting,simulating);
       this.combat.hitboxes.captureMotion();
       this.animals.fixedStep(fixedDt,simulating);
+      this.fishing.fixedStep(fixedDt,fighting);
       const input = this.input.active && !this.flying ? PlayerController.readInput(this.input) : this.idleInput;
       this.player.ladder.paused=!this.input.active||this.inventoryUI.isOpen||this.containerUI.isOpen||this.fireUI.isOpen;
-      this.player.step(fixedDt, input, this.look.yaw);
+      this.player.swimming.paused=this.player.ladder.paused;
+      this.player.step(fixedDt, input, this.look.yaw,this.look.viewPitch);
     }, () => this.player.afterStep());
     const v=this.mutations.survival;
     if(!diagnosticsPaused&&this.spawn.ready&&!v.dead&&!this.flying&&(this.input.active||this.inventoryUI.isOpen||this.containerUI.isOpen||this.fireUI.isOpen||this.profiling.simulationActive)){
       const env=this.environment.sample(this.feetPosition(),this.world.generator,v,this.player.horizontalSpeed>.1,this.player.sprinting,this.weather.sample(this.player.position.x,this.player.position.z));
+      env.headSubmerged=this.water.query(this.camera.position.x,this.camera.position.y,this.camera.position.z).isInside;
       v.step(Math.max(0,rawDelta),this.underground.environment(env));if(!v.dead){this.mutations.crafting.update();this.mutations.stations.update();}
     }
     if (!this.spawn.ready && this.spawn.trySpawn())
       this.finishSpawn();
     if (this.spawn.ready && !this.flying) {
       this.look.follow(this.player, this.physics.alpha, dt);
+      if(this.player.swimming.active&&!this.mutations.survival.dead)this.mutations.playerPosition=this.feetPosition();
       if(this.player.grounded){this.lastGrounded=this.feetPosition();if(!this.mutations.survival.dead&&(this.lastGrounded[1]>this.world.generator.waterLevel(this.player.position.x,this.player.position.z)+.3||this.underground.statusAt(...this.lastGrounded)==='ready'))this.mutations.playerPosition=this.lastGrounded;}
       if (!this.mutations.survival.dead&&this.player.position.y < Math.min(-150, this.config.seaLevel - 100))
         this.mutations.survival.die(this.lastGrounded??[this.spawn.anchor.x,this.spawn.anchor.y,this.spawn.anchor.z],'Lost to the depths');
@@ -849,6 +887,7 @@ export class Engine {
     const wildlifeActive=!diagnosticsPaused&&this.spawn.ready&&!this.flying&&!this.mutations.survival.dead&&(this.input.active||this.inventoryUI.isOpen||this.containerUI.isOpen||this.fireUI.isOpen||this.builder.active||this.profiling.simulationActive);
     this.animals.update(dt,wildlifeActive,this.input.active&&!this.builder.active&&!this.mutations.survival.dead);
     this.animalDebug?.update(dt,this.animals);this.exploration?.update(dt);
+    this.waterDebug?.update(dt,this.world,this.player,this.water);
     if(this.animalMetrics){this.animalMetrics.active=this.animals.active.size;this.animalMetrics.aiMilliseconds=Math.round(this.animals.averageAI*100)/100;}
     for (let i = 0; i < 6; i++)
       if (this.input.consume(`Digit${i + 1}`) || this.input.consume(`Numpad${i + 1}`))
@@ -867,7 +906,12 @@ export class Engine {
         this.closeContainer();
     }
     this.combat.render(dt,gatheringEnabled,this.physics.alpha);
+
+    const underwater=this.waterPresentation.update(this.camera,this.player,this.water);
+    this.animals.audio.setUnderwater(underwater);this.weather.renderer.underground=this.world.underground>0||underwater;
+    this.heldItems.fishingReel=this.fishing.service.phase==="reeling"&&this.input.down("Mouse0");this.heldItems.fishingCharge=this.fishing.service.phase==="charging"?this.fishing.service.charge:0;this.fishing.rodTip=this.heldItems.fishingTip;
     this.heldItems.update(dt, this.player.horizontalSpeed, gatheringEnabled,this.combat.animation.state);
+    this.fishing.render(time/1000,gatheringEnabled);
     this.physicsDebug.update(dt);
     this.quality.update(rawDelta,this.spawn.ready&&this.input.active);
     profiler.end(updateZone);
@@ -925,6 +969,8 @@ export class Engine {
     this.effects?.dispose();
     this.inventoryUI?.dispose();
     this.heldItems?.dispose();
+    this.fishing?.dispose();this.waterPresentation?.dispose();
+    this.waterDebug?.dispose();
     this.builder?.dispose();
     this.combat?.dispose();
     this.stationEffects?.dispose();

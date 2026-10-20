@@ -13,11 +13,12 @@ export type FoodKind='berries'|'mushrooms'|'edible-plant';
 export const FOOD:Record<FoodKind,{item:string;quantity:number;regrow:number}>={berries:{item:'berries',quantity:3,regrow:86400},mushrooms:{item:'mushrooms',quantity:2,regrow:129600},'edible-plant':{item:'edible-greens',quantity:2,regrow:86400}};
 export interface FireState {fuel:number;job:null|{remaining:number;total:number;output:string}}
 export interface SurvivalState {
+  oxygen?:number;
   elapsed:number;realElapsed:number;health:number;stamina:number;hunger:number;thirst:number;bodyTemperature:number;wetness:number;
   effects:Effect[];foods:Record<string,number>;extraFoods:{id:string;kind:FoodKind;position:Vec3}[];fires:Record<string,FireState>;
   dead:boolean;deathPosition:Vec3|null;deathReason:string;corpseId:string|null;respawnId:string|null;life:number;
 }
-export interface Environment {roofed?:boolean;weatherWetting?:number;windChill?:number;temperatureResponse?:number;temperature:number;sheltered:boolean;heat:number;inWater:boolean;moving:boolean;sprinting:boolean;position:Vec3}
+export interface Environment {headSubmerged?:boolean;roofed?:boolean;weatherWetting?:number;windChill?:number;temperatureResponse?:number;temperature:number;sheltered:boolean;heat:number;inWater:boolean;moving:boolean;sprinting:boolean;position:Vec3}
 export const survivalConfig={dayDuration:2400,hungerDuration:1800,thirstDuration:1200,healthRegen:.35,temperatureResponse:.025,coolingResponse:.0025,woodFuel:1800,cookDuration:360,respawnHunger:75,respawnThirst:75,respawnHealth:100,respawnStamina:100,respawnTemperature:37};
 const bounded=(v:unknown,fallback:number,min:number,max:number):number=>typeof v==='number'&&Number.isFinite(v)?Math.max(min,Math.min(max,v)):fallback;
 export class SurvivalService {
@@ -30,13 +31,13 @@ export class SurvivalService {
   get hour():number{return (9+this.state.elapsed/3600)%24;}
   get clockMs():number{return this.state.realElapsed*1000;}
   get dead():boolean{return this.state.dead;}
-  snapshot():SurvivalState {return structuredClone({...this.state,health:this.stats.health,stamina:this.stats.stamina,hunger:this.stats.hunger,thirst:this.stats.thirst,bodyTemperature:this.stats.bodyTemperature,wetness:this.stats.wetness,effects:this.effects.active});}
+  snapshot():SurvivalState {return structuredClone({...this.state,health:this.stats.health,stamina:this.stats.stamina,hunger:this.stats.hunger,thirst:this.stats.thirst,bodyTemperature:this.stats.bodyTemperature,wetness:this.stats.wetness,oxygen:this.stats.oxygen,effects:this.effects.active});}
   restore(raw:unknown,seed:string):void {
     this.seed=seed;const v=(raw&&typeof raw==='object'?raw:{}) as Partial<SurvivalState>;
     this.stats.reset();for(const k of ['health','stamina','hunger','thirst','wetness'] as const)this.stats[k]=bounded(v[k],k==='wetness'?0:100,0,100);
-    this.stats.bodyTemperature=bounded(v.bodyTemperature,37,25,45);this.effects.restore(v.effects);
+    this.stats.oxygen=bounded(v.oxygen,100,0,100);this.stats.bodyTemperature=bounded(v.bodyTemperature,37,25,45);this.effects.restore(v.effects);
     const position=Array.isArray(v.deathPosition)&&v.deathPosition.length===3&&v.deathPosition.every(n=>Number.isFinite(n)&&Math.abs(n)<1e8)?v.deathPosition as Vec3:null;
-    this.state={elapsed:bounded(v.elapsed,0,0,1e12),realElapsed:bounded(v.realElapsed,0,0,1e12),health:this.stats.health,stamina:this.stats.stamina,hunger:this.stats.hunger,thirst:this.stats.thirst,bodyTemperature:this.stats.bodyTemperature,wetness:this.stats.wetness,effects:[],foods:{},extraFoods:[],fires:{},dead:v.dead===true||this.stats.health===0,deathPosition:position,deathReason:typeof v.deathReason==='string'?v.deathReason.slice(0,80):'The wilderness claimed you.',corpseId:typeof v.corpseId==='string'?v.corpseId:null,respawnId:typeof v.respawnId==='string'?v.respawnId:null,life:bounded(v.life,1,1,1e9)};
+    this.state={elapsed:bounded(v.elapsed,0,0,1e12),realElapsed:bounded(v.realElapsed,0,0,1e12),health:this.stats.health,stamina:this.stats.stamina,hunger:this.stats.hunger,thirst:this.stats.thirst,bodyTemperature:this.stats.bodyTemperature,wetness:this.stats.wetness,oxygen:this.stats.oxygen,effects:[],foods:{},extraFoods:[],fires:{},dead:v.dead===true||this.stats.health===0,deathPosition:position,deathReason:typeof v.deathReason==='string'?v.deathReason.slice(0,80):'The wilderness claimed you.',corpseId:typeof v.corpseId==='string'?v.corpseId:null,respawnId:typeof v.respawnId==='string'?v.respawnId:null,life:bounded(v.life,1,1,1e9)};
     if(v.foods&&typeof v.foods==='object')for(const [id,t] of Object.entries(v.foods))if(id.startsWith(`f${this.generationVersion}:${encodeURIComponent(seed)}:`)&&Number.isFinite(t)&&t>this.state.elapsed)this.state.foods[id]=Math.min(t,this.state.elapsed+259200);
     if(Array.isArray(v.extraFoods))for(const n of v.extraFoods.slice(0,100))if(n&&n.id?.startsWith(`f${this.generationVersion}:${encodeURIComponent(seed)}:extra:`)&&Object.hasOwn(FOOD,n.kind)&&Array.isArray(n.position)&&n.position.length===3&&n.position.every(p=>Number.isFinite(p)&&Math.abs(p)<1e8))this.state.extraFoods.push(structuredClone(n));
     for(const piece of this.buildings.pieces.values())if(piece.type==='campfire') {
@@ -55,6 +56,8 @@ export class SurvivalService {
     this.effects.step(dt);
     this.condition('sheltered',e.sheltered);this.condition('rested',e.sheltered&&e.heat>1&&!e.moving&&this.stats.hunger>30&&this.stats.thirst>30);
     const s=this.stats;
+    s.oxygen=Math.max(0,Math.min(100,s.oxygen+(e.headSubmerged?-6:22)*dt));
+    if(e.headSubmerged&&s.oxygen===0){s.health=Math.max(0,s.health-5*dt);this.damageRecovery=6;if(s.health===0){this.die(e.position,'Drowning');return;}}
     if(this.needsEnabled){
       s.hunger=Math.max(0,s.hunger-100/this.config.hungerDuration*dt*(e.moving?1.3:1)*(e.sprinting?1.3:1));
       s.thirst=Math.max(0,s.thirst-100/this.config.thirstDuration*dt*(e.sprinting?1.8:1)*(this.effects.has('food-poisoning')?2:1));

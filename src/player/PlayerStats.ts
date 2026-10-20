@@ -6,6 +6,7 @@ export class PlayerStats {
   thirst = 100;
   bodyTemperature = 37;
   wetness = 0;
+  oxygen=100;
   staminaRecovery = 1;
   pendingJumpHunger=0;
   private delay = 0;
@@ -28,5 +29,5 @@ export class PlayerStats {
       if (this.stamina >= this.config.maxStamina * 0.2) this.exhausted = false;
     }
   }
-  reset(): void { this.health = this.config.maxHealth; this.stamina = this.config.maxStamina; this.hunger=100;this.thirst=100;this.bodyTemperature=37;this.wetness=0;this.pendingJumpHunger=0;this.staminaRecovery=1;this.delay = 0; this.exhausted = false; }
+  reset(): void { this.oxygen=100; this.health = this.config.maxHealth; this.stamina = this.config.maxStamina; this.hunger=100;this.thirst=100;this.bodyTemperature=37;this.wetness=0;this.pendingJumpHunger=0;this.staminaRecovery=1;this.delay = 0; this.exhausted = false; }
 }

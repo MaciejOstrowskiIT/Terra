@@ -19,7 +19,7 @@ import { migrateInventory } from '../inventory/InventoryPersistence';
 import { CraftingService, emptyCrafting, type CraftingState } from '../crafting/CraftingService';
 import { BuildingService } from '../building/BuildingService';
 import { emptyBuildings,type BuildingState } from '../building/BuildingTypes';
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 export interface ResourceMutation {
   id: string;
   kind: ResourceKind;
@@ -32,7 +32,8 @@ export interface ResourceMutation {
   totalYield: number;
 }
 export interface WorldSave {
-  version: 11;
+  water?:import('../fishing/FishingService').FishingProgress;
+  version: 12;
   technology?:TechnologyState;
   mods?:ModSave;
   underground?:UndergroundState;
@@ -119,9 +120,10 @@ export function readSave(raw: unknown, seed: string, newConfig:WorldConfig=defau
   if (raw == null)
     return { data: {...emptySave(seed),generation:generationMetadata(newConfig)}, incompatible: false, migrated: false };
   const value = raw as Partial<Omit<WorldSave,'version'>> & {version?:number};
-  if (typeof raw !== 'object' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(value.version as number) || value.seed !== seed)
+  if (typeof raw !== 'object' || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].includes(value.version as number) || value.seed !== seed)
     return { data: emptySave(seed), incompatible: true, migrated: false };
   const data = emptySave(seed);
+  data.water={castSequence:quantity(value.water?.castSequence),catches:quantity(value.water?.catches)};
   // Check before inventory/crafting sanitation can discard IDs from a missing mod.
   data.mods=modSession.restore(value.mods,true);
   data.generation=value.version!>=7?readGenerationMetadata(value.generation):inferLegacyGeneration(raw);
@@ -159,6 +161,7 @@ export class WorldMutationStore {
   readonly weather=new WeatherSimulation();
   playerPosition:[number,number,number]|undefined;
   generation=generationMetadata();
+  water={castSequence:0,catches:0};
   readonly combatSettings={...defaultCombatSettings};
   seed = '';
   readonly mutations = new Map<string, ResourceMutation>();
@@ -223,6 +226,7 @@ export class WorldMutationStore {
     if (generation !== this.loadEpoch || this.disposed)
       return false;
     this.generation=result.data.generation!;
+    this.water=result.data.water??{castSequence:0,catches:0};
     this.playerPosition=result.data.playerPosition;
     this.survival.generationVersion=this.generation.version;
     this.seed = seed;
@@ -312,7 +316,7 @@ export class WorldMutationStore {
     }, this.saveDelay);
   }
   snapshot(): WorldSave {
-    return { version: SAVE_VERSION,technology:this.stations.snapshot(),mods:structuredClone(this.mods),underground:structuredClone(this.underground),weather:this.weather.snapshot(),generation:structuredClone(this.generation),playerPosition:this.playerPosition?[...this.playerPosition]:undefined, combat:{...this.combatSettings},seed: this.seed, mutations: [...this.mutations.values()].map(m => ({ ...m })), inventory: this.inventory.snapshot(), crafting: this.crafting.snapshot(),buildings:this.buildings.snapshot(),survival:this.survival.snapshot(),wildlife:this.wildlife.snapshot(), selectedSlot: this.selectedSlot };
+    return { version: SAVE_VERSION,water:{...this.water},technology:this.stations.snapshot(),mods:structuredClone(this.mods),underground:structuredClone(this.underground),weather:this.weather.snapshot(),generation:structuredClone(this.generation),playerPosition:this.playerPosition?[...this.playerPosition]:undefined, combat:{...this.combatSettings},seed: this.seed, mutations: [...this.mutations.values()].map(m => ({ ...m })), inventory: this.inventory.snapshot(), crafting: this.crafting.snapshot(),buildings:this.buildings.snapshot(),survival:this.survival.snapshot(),wildlife:this.wildlife.snapshot(), selectedSlot: this.selectedSlot };
   }
   async flush(): Promise<void> {
     if (this.timer !== undefined) {
@@ -356,7 +360,7 @@ export class WorldMutationStore {
       // Replace the seed record atomically below; retain the original if the write fails.
       if (generation !== this.loadEpoch)
         return;
-      this.playerPosition=undefined;
+      this.playerPosition=undefined;this.water={castSequence:0,catches:0};
       this.mods=modSession.restore(undefined,false);
       modSession.bind(this,this.mods.state,()=>this.changed());
       this.mutations.clear();

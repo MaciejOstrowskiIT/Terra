@@ -117,6 +117,7 @@ export class ChunkManager {
       const [id,response]=next,key=`${response.x},${response.z}`,level=response.detailLevel??'near';this.ready.delete(id);this.pending.delete(id);
       if(response.epoch===this.epoch&&this.wanted.get(key)===level&&response.data){
         this.generationMs=response.generationMs??0;
+        profiler.setCounter('water.generationMs',response.waterGenerationMs??0);
         if(level==='near'){
           this.prepareData(response.data,response.x,response.z);
           this.updateDetails(response.data,response.x,response.z);
