@@ -718,11 +718,42 @@ kbd {
 }
 
 .lil-gui.root {
-    width: 100% !important
+    width: 100% !important;
 }
 
 .lil-gui .title {
-    font-weight: 500 !important
+    font-weight: 500 !important;
+    color: #29443b !important;
+    background: transparent !important;
+}
+
+.lil-gui .lil-title {
+    color: #29443b !important;
+    background: transparent !important;
+    font-weight: 500 !important;
+    opacity: 1 !important;
+}
+
+.lil-gui.lil-root {
+    width: 100% !important;
+}
+
+.lil-gui.lil-root > .lil-title {
+    padding-left: 4px !important;
+    color: #29443b !important;
+    background: transparent !important;
+    font-weight: 600 !important;
+}
+
+.lil-gui.lil-root > .lil-children {
+    padding-left: 6px !important;
+    box-sizing: border-box;
+}
+
+.lil-gui .lil-title {
+    color: #29443b !important;
+    background: transparent !important;
+    font-weight: 500 !important;
 }
 
 .render-stats {
@@ -4638,4 +4669,120 @@ body.inventory-open #ladder-status, body.container-open #ladder-status, body.cam
 
 .inventory-slot[data-station-zone] .inventory-slot-key {
     font-size: 11px;
+}
+
+
+
+
+.gui-search-box {
+    padding: 12px 6px 8px;
+    background: transparent;
+    font-family: inherit;
+}
+
+.gui-search-field {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 36px;
+    padding: 0 11px;
+    background: #e7eae0;
+    border: 1px solid #d4dbd0;
+    border-radius: 5px;
+    transition:
+            border-color 150ms ease,
+            background 150ms ease,
+            box-shadow 150ms ease;
+}
+
+.gui-search-field:hover {
+    border-color: #aebcad;
+}
+
+.gui-search-field:focus-within {
+    background: #f7f8f2;
+    border-color: #718d72;
+    box-shadow: 0 0 0 2px rgb(113 141 114 / 12%);
+}
+
+.gui-search-icon {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    color: #788b7d;
+}
+
+.gui-search-input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: #29443b;
+    font-family: inherit;
+    font-size: 12px;
+}
+
+.gui-search-input::placeholder {
+    color: #8d9a8e;
+    opacity: 1;
+}
+
+.gui-search-clear {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: #819084;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.gui-search-clear[hidden],
+.gui-search-empty[hidden] {
+    display: none !important;
+}
+
+.gui-search-clear:hover {
+    background: #d9e0d5;
+    color: #29443b;
+}
+
+.gui-search-meta {
+    display: flex;
+    justify-content: flex-end;
+    min-height: 19px;
+    padding: 6px 2px 0;
+}
+
+.gui-search-count {
+    color: #7a8b7d;
+    font-size: 10px;
+}
+
+.gui-search-empty {
+    margin: 0 6px 10px;
+    padding: 14px 10px;
+    background: #e7eae0;
+    border: 1px dashed #c7d1c4;
+    border-radius: 5px;
+    color: #718373;
+    font-size: 11px;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.gui-search-match {
+    background: #d1dfbd;
+    color: #34593e;
+    border-radius: 2px;
+    padding: 0 2px;
+    font-weight: 600;
 }
