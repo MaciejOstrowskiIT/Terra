@@ -1,0 +1,11 @@
+# Merge these ingress entries into a locally managed existing tunnel; for a
+# remotely managed tunnel add equivalent Public Hostnames in the dashboard.
+ingress:
+  - hostname: game.maciejostrowski.dev
+    service: http://app:8080
+  - hostname: api.game.maciejostrowski.dev
+    service: http://game-server:2567
+  - service: http_status:404
+# With host-level cloudflared use 127.0.0.1:8080 and 127.0.0.1:2567 instead.
+# The API hostname must forward all paths, including /matchmake and Colyseus's
+# dynamic /<process>/<room> WebSocket path. Do not cache or rewrite these paths.

@@ -2,6 +2,7 @@ import { vegetationWeather } from "../weather/WeatherUniforms";
 import { profileObject } from "../profiling/ProfileTags";
 import { cameraPosition, positionWorld, uniform } from "three/tsl";
 import { TerrainMorph } from "./TerrainMorph";
+import { RiverSpringMeshes } from "./RiverSpringMeshes";
 import { inlandWaterGeometry } from "./SurfaceMaterials";
 import { VegetationModels, type VegetationModel } from "./VegetationModels";
 import { terrainGeometry } from "./TerrainGeometry";
@@ -188,6 +189,7 @@ export class TerrainChunk {
   readonly resourceMeshes: THREE.InstancedMesh[] = [];
   readonly terrainMesh: THREE.Mesh;
   readonly morph: TerrainMorph;
+  private springMeshes: RiverSpringMeshes;
   private waterGeometry: THREE.BufferGeometry | null = null;
   private waterMesh: THREE.Mesh | null = null;
   private geometry: THREE.BufferGeometry;
@@ -217,6 +219,12 @@ export class TerrainChunk {
     this.terrainMesh = new THREE.Mesh(this.geometry, material);
     this.group.add(this.terrainMesh);
     this.group.position.set(x * size, 0, z * size);
+    this.springMeshes = new RiverSpringMeshes(
+      this.group,
+      data.riverSprings ?? [],
+      material,
+      waterMaterial,
+    );
     this.waterGeometry = inlandWaterGeometry(
       data.waterPositions,
       data.waterAttributes,
@@ -408,6 +416,7 @@ export class TerrainChunk {
   }
   surfaceWaterVisible(visible: boolean): void {
     if (this.waterMesh) this.waterMesh.visible = visible;
+    this.springMeshes.waterVisible(visible);
   }
   hideResource(id: string): boolean {
     const resource = this.resourceInstances.get(id);
@@ -439,6 +448,7 @@ export class TerrainChunk {
     }
   }
   dispose(): void {
+    this.springMeshes.dispose();
     this.group.removeFromParent();
     this.geometry.dispose();
     this.waterGeometry?.dispose();

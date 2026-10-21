@@ -20,6 +20,7 @@ export class GatheringHUD {
   constructor(
     private store: WorldMutationStore,
     onSelect: (index: number) => void,
+    private networkStatus?: () => string,
   ) {
     const hotbar = document.getElementById("hotbar")!;
     for (let i = 0; i < 6; i++) {
@@ -52,7 +53,11 @@ export class GatheringHUD {
     node.style.marginLeft = `${((this.floatIndex % 3) - 1) * 36}px`;
     node.classList.add("floating");
   }
-  update(dt: number, system: GatheringSystem, enabled: boolean): void {
+  update(
+    dt: number,
+    system: Pick<GatheringSystem, "selectedItem" | "targeting">,
+    enabled: boolean,
+  ): void {
     // Resource rewards and slot changes are reflected in this same render frame.
     if (this.revision !== this.store.revision) {
       this.revision = this.store.revision;
@@ -112,7 +117,8 @@ export class GatheringHUD {
     this.elapsed += dt;
     if (this.elapsed < 0.05) return;
     this.elapsed = 0;
-    document.getElementById("save-status")!.textContent = this.store.status;
+    document.getElementById("save-status")!.textContent =
+      this.networkStatus?.() ?? this.store.status;
     document
       .getElementById("save-status")!
       .classList.toggle("save-error", Boolean(this.store.lastError));

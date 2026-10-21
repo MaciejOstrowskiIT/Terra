@@ -2,6 +2,7 @@ import { terrainMaterial, inlandWaterMaterial } from "./SurfaceMaterials";
 import { profiler } from "../profiling/PerformanceProfiler";
 import { attribute } from "three/tsl";
 import type { Detail } from "./types";
+import type { RiverSpring } from "./RiverSprings";
 import * as THREE from "three/webgpu";
 import { DetailResources, TerrainChunk } from "./TerrainChunk";
 import { DistantTerrainChunk } from "./TerrainGeometry";
@@ -41,6 +42,8 @@ export class ChunkManager {
     details,
   ) => details;
   private originalDetails = new WeakMap<ChunkData, Detail[]>();
+  private originalSprings = new WeakMap<ChunkData, RiverSpring[]>();
+  filterSpring: (spring: RiverSpring) => boolean = () => true;
   private resources = new DetailResources();
   private slots: Slot[] = [];
   private wanted = new Map<string, DetailLevel>();
@@ -390,6 +393,7 @@ export class ChunkManager {
         );
         if (level === "near") {
           this.prepareData(response.data, response.x, response.z);
+          this.prepareSprings(response.data);
           this.updateDetails(response.data, response.x, response.z);
           const chunk = profiler.measure(
             "chunks.mesh.create",
@@ -432,6 +436,7 @@ export class ChunkManager {
           this.distantChunks.delete(key);
         } else {
           this.prepareData(response.data, response.x, response.z);
+          this.prepareSprings(response.data);
           const chunk = profiler.measure(
             "chunks.mesh.create",
             () =>
@@ -496,6 +501,7 @@ export class ChunkManager {
       const [x, z] = key.split(",").map(Number),
         data = old.data;
       this.updateDetails(data, x, z);
+      this.prepareSprings(data);
       this.onRemoved(key);
       old.dispose();
       const chunk = new TerrainChunk(
@@ -530,6 +536,15 @@ export class ChunkManager {
       x,
       z,
     ).filter((d) => this.filterDetail(d, x, z));
+  }
+  private prepareSprings(data: ChunkData): void {
+    if (!data.riverSprings) return;
+    let source = this.originalSprings.get(data);
+    if (!source) {
+      source = data.riverSprings;
+      this.originalSprings.set(data, source);
+    }
+    data.riverSprings = source.filter((s) => this.filterSpring(s));
   }
   private dispatch(): void {
     if (this.ready.size >= 4) return;

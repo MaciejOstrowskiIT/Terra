@@ -29,7 +29,7 @@ export class WildlifeService {
   seed = "";
   nextDebugId = 1;
   revision = 0;
-  constructor(private store: WorldMutationStore) {}
+  constructor(private store: Pick<WorldMutationStore, "generation" | "inventory" | "survival" | "selectedSlot" | "ready" | "lastError">) {}
   snapshot(): WildlifeState {
     return {
       records: [...this.records.values()].map((r) => structuredClone(r)),

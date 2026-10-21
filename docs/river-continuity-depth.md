@@ -1,5 +1,7 @@
 # River continuity and varied depth
 
+**Follow-up:** remaining v5 gaps are addressed by the [shared river field refactor](river-field-refactor.md), including missing incoming-cell neighbors, separate shoreline/clearance fields and matching mesh/swimming interpolation. The validation below records the earlier implementation, not proof that all later reported gaps were resolved.
+
 ## Why rivers were interrupted
 
 The v4 bank check read the already-carved terrain at both river banks. At tributary joins, a neighbouring channel cut through one of those banks, which incorrectly marked the whole reach as uncontained. Across three seeds (`ggagag`, `alpine-2408`, `river-v3-tests`), this rejected 135 of 9,638 sampled river-center positions.

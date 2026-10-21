@@ -82,11 +82,8 @@ export class WaterDebugView {
           let previous: number[] | null = null;
           for (let i = 0; i <= 16; i++) {
             const t = i / 16,
-              q = h.profile(
-                r,
-                r.ax + (r.bx - r.ax) * t,
-                r.az + (r.bz - r.az) * t,
-              ),
+              center = h.centerAt(r, t),
+              q = h.profile(r, center.x, center.z),
               a = [q.x, q.level + 0.12, q.z];
             if (previous && this.options.centerlines) line(previous, a);
             previous = a;

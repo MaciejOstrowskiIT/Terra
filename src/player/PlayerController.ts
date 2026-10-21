@@ -1,5 +1,5 @@
 import RAPIER from "@dimforge/rapier3d-compat";
-import { Vector3 } from "three/webgpu";
+import { Vector3 } from "three";
 import type { InputManager } from "../core/InputManager";
 import {
   groups,
@@ -10,7 +10,7 @@ import {
 import type { TerrainPhysicsManager } from "../physics/TerrainPhysicsManager";
 import { PlayerStats } from "./PlayerStats";
 import { LadderClimbing } from "./LadderClimbing";
-import { Swimming } from "./Swimming";
+import { Swimming,type SwimmingMotion } from "./Swimming";
 
 export const defaultPlayerConfig = {
   standingHeight: 1.8,
@@ -314,6 +314,26 @@ export class PlayerController {
       const p = this.body.translation();
       this.position.set(p.x, p.y, p.z);
     }
+  }
+  /** Authoritative movement snapshot used by reconciliation; position is the
+   * capsule centre, unlike teleport(), which accepts a foot height. */
+  movementSnapshot(): {velocityX: number; velocityZ: number; velocityY: number; grounded: boolean; crouching: boolean;swimming:SwimmingMotion;ladderId:string|null;ladderPhase:"align"|"climb"|"top"|"bottom"} {
+    return {velocityX: this.vx, velocityZ: this.vz, velocityY: this.verticalVelocity,
+      grounded: this.grounded, crouching: this.crouching,swimming:this.swimming.motion(),ladderId:this.ladder.target?.id??null,ladderPhase:this.ladder.movementPhase};
+  }
+  restoreMovement(s: {x: number; y: number; z: number; velocityX: number; velocityZ: number; velocityY: number; grounded: boolean; crouching: boolean;swimming?:SwimmingMotion}): void {
+    this.crouching = s.crouching;
+    this.collider.setShape(s.crouching ? this.crouchingShape : this.standingShape);
+    this.next.x = s.x; this.next.y = s.y; this.next.z = s.z;
+    this.body.setTranslation(this.next, true);
+    this.body.setNextKinematicTranslation(this.next);
+    this.physics.world.propagateModifiedBodyPositionsToColliders();
+    this.position.set(s.x,s.y,s.z);
+    this.previousPosition.copy(this.position);
+    this.vx = s.velocityX; this.vz = s.velocityZ;
+    this.verticalVelocity = s.velocityY;
+    this.grounded = s.grounded;
+    if(s.swimming)this.swimming.restoreMotion(s.swimming);
   }
   dispose(): void {
     this.physics.world.removeCharacterController(this.controller);

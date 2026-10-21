@@ -9,6 +9,7 @@ import {
 import { ITEMS } from "../items/ItemRegistry";
 import type { InventorySlot } from "../items/ItemInstance";
 import { itemIcon } from "./ItemIcons";
+import { createInventorySlot, renderInventorySlot } from "./InventorySlotView";
 type Side = "player" | "container";
 interface Address {
   side: Side;
@@ -210,14 +211,10 @@ export class ContainerUI {
     );
   }
   private button(side: Side, slot: number, parent: Element): void {
-    const button = document.createElement("button");
-    button.className = "inventory-slot";
-    button.type = "button";
+    const button = createInventorySlot();
     button.dataset.storageSide = side;
     button.dataset.storageSlot = String(slot);
     button.draggable = false;
-    button.innerHTML =
-      '<span class="inventory-slot-key"></span><span class="inventory-item-icon"></span><span class="inventory-item-quantity"></span><span class="inventory-item-durability"></span>';
     parent.append(button);
   }
   private address(target: EventTarget | null): Address | null {
@@ -337,57 +334,25 @@ export class ContainerUI {
       button.hidden =
         side === "container" &&
         slot >= this.store.buildings.containerSize(this.containerId);
-      button.classList.toggle("occupied", Boolean(a));
-      button.classList.toggle(
-        "reserved",
-        side === "player"
+      const station = this.store.stations.definition(this.containerId);
+      const zone = station ? stationSlots(station) : undefined;
+      const kind = side === "container" && zone
+        ? zone.inputs.includes(slot) ? "input" : slot === zone.fuel ? "fuel" : "output"
+        : undefined;
+      renderInventorySlot(button, {
+        item: a,
+        locked: side === "player"
           ? this.store.inventory.isLocked(slot)
           : this.store.buildings.containerLocked(this.containerId, slot),
-      );
-      button.setAttribute(
-        "aria-label",
-        `${side === "player" ? "Player" : "Storage"} slot ${slot + 1}: ${d ? `${d.name}, ${a!.quantity}` : "Empty"}`,
-      );
-      const station = this.store.stations.definition(this.containerId),
-        zone = station ? stationSlots(station) : undefined;
-      if (side === "container" && zone)
-        button.dataset.stationZone = zone.inputs.includes(slot)
-          ? "input"
-          : slot === zone.fuel
-            ? "fuel"
-            : "output";
-      else delete button.dataset.stationZone;
-      if (side === "container" && zone)
-        button.setAttribute(
-          "aria-label",
-          `${zone.inputs.includes(slot) ? "Input" : slot === zone.fuel ? "Fuel" : "Output"} slot ${slot + 1}: ${d ? d.name + ", " + a!.quantity : "Empty"}`,
-        );
-      button.title = d
-        ? `${d.name}${d.durability ? ` · ${a!.durability}/${itemMaximum(a!)}` : ""}`
-        : "Empty slot";
-      button.querySelector(".inventory-slot-key")!.textContent =
-        side === "player" && slot >= 30
+        keyLabel: side === "player" && slot >= 30
           ? String(slot - 29)
-          : side === "container" && zone
-            ? zone.inputs.includes(slot)
-              ? "IN " + (slot + 1)
-              : slot === zone.fuel
-                ? "FUEL"
-                : "OUT " + (slot - zone.fuel)
-            : String(slot + 1).padStart(2, "0");
-      button.querySelector(".inventory-item-icon")!.innerHTML = d
-        ? itemIcon(d.icon)
-        : "<span>+</span>";
-      button.querySelector(".inventory-item-quantity")!.textContent =
-        d && d.maxStack > 1 ? String(a!.quantity) : "";
-      const bar = button.querySelector<HTMLElement>(
-        ".inventory-item-durability",
-      )!;
-      bar.hidden = !d?.durability;
-      bar.style.setProperty(
-        "--durability",
-        `${d?.durability ? ((a?.durability ?? 0) / itemMaximum(a!)) * 100 : 0}%`,
-      );
+          : kind === "input" ? `IN ${slot + 1}`
+          : kind === "fuel" ? "FUEL"
+          : kind === "output" ? `OUT ${slot - zone!.fuel}`
+          : "",
+        stationZone: kind,
+        ariaLabel: `${kind ? `${kind} slot` : side === "player" ? "Player slot" : "Storage slot"} ${slot + 1}: ${d ? `${d.name}, ${a!.quantity}` : "Empty"}`,
+      });
     }
     this.text(
       "storage-container-title",

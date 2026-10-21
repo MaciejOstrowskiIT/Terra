@@ -4,7 +4,9 @@ TypeScript, Three.js WebGPU, Rapier and deterministic streamed terrain, without 
 
 ## Rivers, swimming and fishing — Stage 13.7
 
-New seeds use **hydrology v5**: the 48 m drainage lattice carves downhill channels with shallow riffles, deep pools, inner gravel bars and deeper outer bends. Water meshes, current/depth queries and Rapier use the same terrain profiles. Tributary and outlet clipping fixes also apply to saved v4 worlds, while their existing bed heights remain unchanged. Older v2/v3 worlds retain their terrain; unsupported legacy water may become dry. Water uses shared TSL materials with flow/depth attributes, shore foam and underwater fog/audio. See the [river continuity and depth changes](docs/river-continuity-depth.md).
+New seeds use **hydrology v5**: the 48 m drainage lattice carves downhill channels with shallow riffles, deep pools, inner gravel bars and deeper outer bends. Existing v5 worlds now use a [shared river field](docs/river-field-refactor.md): full reach bounds fix missing incoming tributaries, while terrain, water meshes, Rapier bed vertices and swimming share a bounded 2 m vertex field. Coastal continuations connect false inland sea-level terminals to the actual coast. Reload to apply the fix; no new seed is needed. Tributary and outlet clipping fixes also apply to saved v4 worlds, while their existing bed heights remain unchanged. Older v2/v3 worlds retain their terrain; unsupported legacy water may become dry. Water uses shared TSL materials with flow/depth attributes, shore foam and underwater fog/audio. See the [river continuity and depth changes](docs/river-continuity-depth.md).
+
+V5 rivers also have [rocky headwater springs and varied natural paths](docs/river-springs-natural-paths.md): sparse source-to-lake/ocean networks replace the dense parallel hillside streams. Each 1,152 m source tile selects at most one complete river of at least 480 m; tributaries merge and channel width grows downstream. Seeded curves, unequal banks and small animated flows beneath collidable source rocks remain. Reload an existing v5 world to apply this change, including removal of discarded channels; no save reset is required. Development **Water & fishing workshop → Inspect nearest spring** opens a free-camera preview; **F3** returns to the player. Source geometry streams with terrain and is suppressed near existing buildings.
 
 Deep water automatically enables swimming in the existing Rapier controller. **WASD** moves, **Space** rises, **C / Left Ctrl** dives, **Shift** swims faster. Use C to avoid the browser's Ctrl+W shortcut. Oxygen is visible underwater and persists; zero oxygen causes gradual drowning damage.
 
@@ -423,3 +425,23 @@ An amber warning starts below 36 °C before cold damage. During damage, a persis
 Changed: `src/survival/SurvivalService.ts`, `StatusEffects.ts`, `SurvivalWarnings.ts`, `SurvivalUI.ts`, `src/style.css`, `tests/survival-temperature.test.ts`, and the blizzard-duration regression in `tests/weather.test.ts`. Validation: **303 tests pass**; strict TypeScript and production build pass. WebGPU browser inspection on the isolated seed `temperature-warning-check` verified the HUD notice and its visibility in inventory, without console errors.
 
 ![Persistent cold damage warning below the health bar](docs/temperature-warning.png)
+
+## Stage 20: dedicated multiplayer
+
+Single-player and its IndexedDB saves remain separate. Multiplayer uses a headless Colyseus/Rapier server, PostgreSQL, server-issued guest characters and the existing gameplay services. The server owns movement, harvesting, inventory, crafting/stations, structures, PvE, wildlife, survival, time/weather and fishing rewards. Clients render and predict/reconcile movement.
+
+With Docker Desktop running:
+
+```sh
+npm run multiplayer:up
+```
+
+Open **http://localhost:8088/?multiplayer=1**, connect to **http://localhost:2572**, then select **Enter shared world**. The helper preserves secret files, configuration and the database volume. Settings: ignored `.docker-local/stage20.env`; logs: `npm run multiplayer:logs`; stop without deleting saves: `npm run multiplayer:down`. For two guests in the same browser, use **Character profile → New profile** and choose a different profile in each tab. **Display name** only renames a character. The **original character** profile retains existing progress; guest credentials remain in browser storage. After a lost connection the same character may be reserved for reconnection for up to 20 seconds.
+
+Controls: WASD/mouse, Shift sprint, C crouch/dive, Space jump/ascend, 1–6 hotbar, TAB inventory/crafting, B/R build/rotate, F interact by default (saved F/G/Q preference applies), LMB harvest/PvE/fishing. Network shows RTT, jitter, bandwidth and reconciliation. Inventory does not pause the shared world.
+
+Production preparation extends the existing self-hosted GitHub Actions deployment with frontend/server GHCR digests, a private PostgreSQL volume and an opt-in multiplayer Compose profile. Configure the API Cloudflare Tunnel hostname `api.game.maciejostrowski.dev`, allowed origins and secret files on the VM before deployment. Existing frontend-only deployment remains supported.
+
+Current multiplayer is a surface cooperative world: cave/dungeon/POI authority, server mod loading, sleeping-bag binding and the full advanced single-player combat controls remain outside this first implementation. Public WSS and sustained eight-player performance need verification on the target host. Automated tests were not rerun after the request to skip them.
+
+See [server setup, architecture, configuration, controls, deployment and limitations](docs/stage-20-multiplayer.md).

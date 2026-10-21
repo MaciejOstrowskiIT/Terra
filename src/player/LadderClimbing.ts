@@ -18,6 +18,13 @@ export class LadderClimbing {
   paused = false;
   isValid: (id: string) => boolean = () => true;
   private phase: "align" | "climb" | "top" | "bottom" = "align";
+  get movementPhase(): "align" | "climb" | "top" | "bottom" { return this.phase; }
+  /** Restore server climbing state without replaying the interaction/range gate. */
+  restore(target: LadderTarget | null, phase: "align" | "climb" | "top" | "bottom" = "align"): void {
+    if (!target && this.target) this.release();
+    this.target = target;
+    this.phase = phase;
+  }
   private delta = { x: 0, y: 0, z: 0 };
   private next = { x: 0, y: 0, z: 0 };
   constructor(private player: PlayerController) {}

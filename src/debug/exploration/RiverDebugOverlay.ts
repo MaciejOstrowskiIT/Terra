@@ -1,6 +1,7 @@
 import * as THREE from "three/webgpu";
 import type { World } from "../../world/World";
 import { ContinentalGenerator } from "../../world/ContinentalGenerator";
+import { RiverHydrology } from "../../world/RiverHydrology";
 
 export class RiverDebugOverlay {
   private lineGeometry = new THREE.BufferGeometry();
@@ -16,8 +17,15 @@ export class RiverDebugOverlay {
     this.lines.renderOrder = 50;
     world.scene.add(this.lines);
   }
-  invalidate(): void { this.key = ""; }
-  update(p: THREE.Vector3, region: ReturnType<World["generator"]["region"]>, impl: World["generator"]["implementation"], seedKey: string): void {
+  invalidate(): void {
+    this.key = "";
+  }
+  update(
+    p: THREE.Vector3,
+    region: ReturnType<World["generator"]["region"]>,
+    impl: World["generator"]["implementation"],
+    seedKey: string,
+  ): void {
     const key = `${seedKey}:${region?.id}:${this.world.config.riverView}`;
     this.lines.visible = Boolean(this.world.config.riverView && region);
     if (key === this.key) return;
@@ -25,15 +33,26 @@ export class RiverDebugOverlay {
     const points: number[] = [];
     if (this.lines.visible && impl instanceof ContinentalGenerator) {
       const r = impl.regions.get(p.x, p.z);
-      for (const edge of r.edges)
-        points.push(
-          edge.ax,
-          edge.ah + 0.4,
-          edge.az,
-          edge.bx,
-          edge.bh + 0.4,
-          edge.bz,
-        );
+      for (const edge of r.edges) {
+        if (impl.hydrology instanceof RiverHydrology) {
+          let previous = impl.hydrology.centerAt(edge, 0);
+          for (let i = 1; i <= 20; i++) {
+            const next = impl.hydrology.centerAt(edge, i / 20);
+            const a = impl.hydrology.profile(edge, previous.x, previous.z),
+              b = impl.hydrology.profile(edge, next.x, next.z);
+            points.push(a.x, a.level + 0.4, a.z, b.x, b.level + 0.4, b.z);
+            previous = next;
+          }
+        } else
+          points.push(
+            edge.ax,
+            edge.ah + 0.4,
+            edge.az,
+            edge.bx,
+            edge.bh + 0.4,
+            edge.bz,
+          );
+      }
       for (const lake of r.waterBodies)
         for (let i = 0; i < 24; i++) {
           const a = (i / 24) * Math.PI * 2,

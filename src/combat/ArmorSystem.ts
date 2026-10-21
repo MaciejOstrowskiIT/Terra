@@ -4,7 +4,7 @@ import { ITEMS } from "../items/ItemRegistry";
 import type { DamageType, HitLocation } from "./CombatTypes";
 export const ARMOR_SLOTS = { head: 37, chest: 38, legs: 39 } as const;
 export class ArmorSystem {
-  constructor(private store: WorldMutationStore) {}
+  constructor(private store: Pick<WorldMutationStore, "inventory" | "survival">) {}
   mitigation(location: HitLocation, type: DamageType): number {
     const index = location === "head" ? 37 : location === "torso" ? 38 : 39,
       a = this.store.inventory.get(index);

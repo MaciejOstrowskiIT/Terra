@@ -1,7 +1,8 @@
 import * as THREE from "three/webgpu";
 import type { DamageResult } from "./CombatTypes";
 import type { WorldMutationStore } from "../persistence/WorldMutationStore";
-import type { AnimalWorld } from "../wildlife/AnimalWorld";
+import type { AnimalAudio } from "../wildlife/AnimalAudio";
+import type { AnimalDefinition } from "../wildlife/AnimalRegistry";
 import type { FirstPersonCameraController } from "../player/FirstPersonCameraController";
 import type { Vec3 } from "../building/BuildingRegistry";
 import type { CombatHit, HitboxSystem } from "./HitboxSystem";
@@ -49,7 +50,13 @@ export class CombatFeedbackSystem {
     private scene: THREE.Scene,
     private camera: THREE.PerspectiveCamera,
     private store: WorldMutationStore,
-    private animals: AnimalWorld,
+    private animals: {
+      readonly audio: Pick<AnimalAudio, "playCombat">;
+      readonly active: ReadonlyMap<
+        string,
+        { readonly ai: { readonly definition: AnimalDefinition } }
+      >;
+    },
     private look: FirstPersonCameraController,
   ) {
     this.mesh = new THREE.InstancedMesh(this.geometry, this.material, 1024);

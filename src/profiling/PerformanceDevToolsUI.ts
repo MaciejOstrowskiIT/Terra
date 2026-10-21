@@ -3,6 +3,7 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import { isolationFeatures } from "./IsolationController";
 import { distribution } from "./RingBuffer";
 import type { FrameSample } from "./PerformanceProfiler";
+import { networkDiagnostics } from "../network/NetworkDiagnostics";
 const tabs = [
   "Overview",
   "Timeline",
@@ -15,6 +16,7 @@ const tabs = [
   "Effects",
   "Memory",
   "Recording",
+  "Network",
 ] as const;
 const esc = (v: unknown) =>
   String(v ?? "")
@@ -265,7 +267,17 @@ export class PerformanceDevToolsUI {
       .join(
         "",
       )}</div><button data-action="reset-isolation">Restore all visuals</button><p>Postprocessing / POI decorations: N/A — no corresponding manager. Rain/snow use one mixed particle batch. AI toggle pauses navigation and movement simulation separately.</p></details>`;
-    if (this.tab === "Overview") {
+    if(this.tab === "Network") {
+      const d=networkDiagnostics;
+      this.body.innerHTML=table(["Network metric","Observed value"],[
+        ["Connection",esc(d.state)],["RTT / jitter",`${n(d.rtt)} / ${n(d.jitter)} ms`],
+        ["Incoming / outgoing payload",`${n(d.incomingBytesPerSecond,0)} / ${n(d.outgoingBytesPerSecond,0)} B/s`],
+        ["Incoming / outgoing messages",`${n(d.incomingMessagesPerSecond,1)} / ${n(d.outgoingMessagesPerSecond,1)} per second`],
+        ["Schema snapshots",`${n(d.snapshotsPerSecond,1)} Hz`],["Visible entities",d.entities],
+        ["Interpolation delay",`${d.interpolation} ms`],["Prediction error",`${n(d.predictionError,3)} m`],
+        ["Reconciliations",d.reconciliations],["Server tick",ms(d.tickMs)],["Server catch-up overruns",d.overruns],
+      ])+"<p>Encoded Colyseus payload sizes after joining, excluding WebSocket/TLS/TCP framing. Hardware packet loss, transport packet counts and one-way latency are unavailable. Single-player has no remote connection. Multiplayer also has a Network panel in its HUD.</p>";
+    } else if (this.tab === "Overview") {
       const warnings: string[] = [];
       if (s.max > p.thresholds.severe)
         warnings.push(

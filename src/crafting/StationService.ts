@@ -97,7 +97,7 @@ export class StationService {
     particles: 0,
     lights: 0,
   };
-  constructor(private store: WorldMutationStore) {
+  constructor(private store: Pick<WorldMutationStore, "buildings" | "inventory" | "survival" | "crafting" | "ready" | "lastError">) {
     store.buildings.containerLocked = (id, slot) =>
       this.runtime(id)?.engine.isLocked(slot) ?? false;
     store.buildings.containerAccepts = (id, slot, item) => {

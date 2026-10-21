@@ -12,6 +12,8 @@ services:
     build:
       context: .
       target: production
+      args:
+        VITE_GAME_SERVER_URL: ${VITE_GAME_SERVER_URL:-}
     restart: unless-stopped
     init: true
     ports:
@@ -26,6 +28,64 @@ services:
     mem_limit: 256m
     cpus: 1.0
     stop_grace_period: 15s
+    logging: *logging
+
+  game-server:
+    profiles: [multiplayer]
+    image: ${GAME_SERVER_IMAGE:-terra-server:local}
+    build:
+      context: .
+      target: game-server
+    environment:
+      NODE_ENV: production
+      PORT: 2567
+      WORLD_ID: ${WORLD_ID:-terra-main}
+      WORLD_SEED: ${WORLD_SEED:-shared-alpine-1}
+      GENERATOR_VERSION: ${GENERATOR_VERSION:-2}
+      MAX_PLAYERS: ${MAX_PLAYERS:-8}
+      TICK_RATE: ${TICK_RATE:-30}
+      PATCH_RATE: ${PATCH_RATE:-15}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://game.maciejostrowski.dev}
+      DB_PASSWORD_FILE: /run/secrets/postgres_password
+      ADMIN_TOKEN_FILE: /run/secrets/server_admin_token
+      DB_HOST: postgres
+      DB_USER: terra
+      DB_NAME: terra
+    secrets: [postgres_password, server_admin_token]
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${GAME_SERVER_PORT:-2567}:2567"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs: ["/tmp:size=32m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
+    mem_limit: 2g
+    cpus: 2.0
+    stop_grace_period: 45s
+    logging: *logging
+
+  postgres:
+    profiles: [multiplayer]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: terra
+      POSTGRES_USER: terra
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    # Deliberately no published database port.
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U terra -d terra"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    stop_grace_period: 45s
     logging: *logging
 
   # Optional: omit this profile when an existing tunnel already runs on the VM.
@@ -58,5 +118,12 @@ services:
     logging: *logging
 
 secrets:
+  postgres_password:
+    file: ${POSTGRES_PASSWORD_FILE:-./.secrets/postgres-password}
+  server_admin_token:
+    file: ${SERVER_ADMIN_TOKEN_FILE:-./.secrets/server-admin-token}
   cloudflare_tunnel_token:
     file: ${CLOUDFLARE_TUNNEL_TOKEN_FILE:-./.secrets/cloudflare-tunnel-token}
+
+volumes:
+  postgres-data:

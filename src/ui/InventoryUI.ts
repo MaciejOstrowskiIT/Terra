@@ -12,6 +12,7 @@ import {
 import { ITEMS } from "../items/ItemRegistry";
 import { recipeRegistry } from "../crafting/RecipeRegistry";
 import { itemIcon } from "./ItemIcons";
+import { createInventorySlot, renderInventorySlot } from "./InventorySlotView";
 export class InventoryUI {
   readonly root = document.createElement("section");
   isOpen = false;
@@ -86,12 +87,8 @@ export class InventoryUI {
       .querySelector(".craft-order")!
       .append(this.root.querySelector("#craft-reason")!);
     for (const i of [...Array.from({ length: 36 }, (_, i) => i), 37, 38, 39]) {
-      const b = document.createElement("button");
-      b.className = "inventory-slot";
+      const b = createInventorySlot();
       b.dataset.slot = String(i);
-      b.type = "button";
-      b.innerHTML =
-        '<span class="inventory-slot-key"></span><span class="inventory-item-icon"></span><span class="inventory-item-quantity"></span><span class="inventory-item-durability"></span><span class="slot-reserved">RESERVED</span>';
       this.root
         .querySelector(
           i >= 37
@@ -290,7 +287,8 @@ export class InventoryUI {
     this.root.addEventListener(
       "pointerout",
       (event) => {
-        if ((event.target as HTMLElement).closest("[data-slot]"))
+        const from = (event.target as HTMLElement).closest("[data-slot]");
+        if (from && !from.contains(event.relatedTarget as Node | null))
           this.tooltip.hidden = true;
       },
       opts,
@@ -533,42 +531,18 @@ export class InventoryUI {
         a = this.store.inventory.get(slot),
         d = a ? ITEMS[a.itemId] : null,
         locked = this.store.inventory.isLocked(slot);
-      button.setAttribute(
-        "aria-label",
-        `${slot >= 37 ? ["Head", "Chest", "Legs"][slot - 37] : slot < 30 ? "Inventory" : "Hotbar"} slot ${slot < 30 ? slot + 1 : slot - 29}: ${d ? `${d.name}, ${a!.quantity}` : "Empty"}${locked ? ", reserved for crafting" : ""}`,
-      );
-      button.title = d?.name ?? "Empty slot";
-      button.draggable = false;
-      button.classList.toggle("occupied", Boolean(a));
-      button.classList.toggle("reserved", locked);
-      button.classList.toggle("selected", slot === this.selected);
-      button.classList.toggle(
-        "equipped",
-        slot === 30 + this.store.selectedSlot,
-      );
-      button.querySelector(".inventory-slot-key")!.textContent =
-        slot >= 37
+      renderInventorySlot(button, {
+        item: a,
+        locked,
+        selected: slot === this.selected,
+        equipped: slot === 30 + this.store.selectedSlot,
+        keyLabel: slot >= 37
           ? ["HEAD", "CHEST", "LEGS"][slot - 37]
           : slot >= 30
             ? String(slot - 29)
-            : String(slot + 1).padStart(2, "0");
-      button.querySelector(".inventory-item-icon")!.innerHTML = d
-        ? itemIcon(d.icon)
-        : "<span>+</span>";
-      button.querySelector(".inventory-item-quantity")!.textContent =
-        a && d!.maxStack > 1 ? String(a.quantity) : "";
-      const bar = button.querySelector<HTMLElement>(
-        ".inventory-item-durability",
-      )!;
-      bar.hidden = !d?.durability;
-      bar.style.setProperty(
-        "--durability",
-        `${a?.durability && d?.durability ? (a.durability / itemMaximum(a!)) * 100 : 0}%`,
-      );
-      bar.classList.toggle(
-        "low",
-        (a?.durability ?? 100) < (d?.durability ?? 0) * 0.25,
-      );
+            : "",
+        ariaLabel: `${slot >= 37 ? ["Head", "Chest", "Legs"][slot - 37] : slot < 30 ? "Inventory" : "Hotbar"} slot ${slot < 30 ? slot + 1 : slot - 29}: ${d ? `${d.name}, ${a!.quantity}` : "Empty"}${locked ? ", reserved for crafting" : ""}`,
+      });
     }
     const armorNames = ["Head", "Chest", "Legs"];
     this.text(
@@ -591,7 +565,7 @@ export class InventoryUI {
       d = a ? effectiveItem(a) : null;
     this.element("selected-item-details").innerHTML = d
       ? `<span class="detail-icon">${itemIcon(d.icon)}</span><div><span class="inventory-eyebrow">${held ? "IN HAND" : d.category.toUpperCase()}</span><h3>${d.name}${a && itemLevel(a) > 1 ? " · Level " + itemLevel(a) : ""}</h3><p>${d.description}</p><span class="item-facts">${a?.metadata?.charges ? `${a.metadata.charges} drinks · ` : ""}${a!.quantity} item${a!.quantity === 1 ? "" : "s"} · ${d.weight} kg each${d.durability ? ` · Durability ${a!.durability} / ${d.durability}` : ` · Stack ${d.maxStack}`}</span></div>`
-      : '<span class="detail-icon empty-detail">+</span><div><span class="inventory-eyebrow">TRAVEL LIGHT. BUILD YOUR KIT.</span><h3>Room for discovery</h3><p>Gather trees, boulders and fiber bushes. Empty hotbar slots equip your hands.</p></div>';
+      : '<span class="detail-icon empty-detail">◇</span><div><span class="inventory-eyebrow">TRAVEL LIGHT. BUILD YOUR KIT.</span><h3>Room for discovery</h3><p>Gather trees, boulders and fiber bushes. Empty hotbar slots equip your hands.</p></div>';
     const recovery = Object.entries(this.store.inventory.recovery);
     this.element("recover-supplies").hidden = !recovery.length;
     this.text(
@@ -686,22 +660,40 @@ export class InventoryUI {
     }
   }
   private showTooltip(slot: HTMLElement): void {
-    const i = Number(slot.dataset.slot),
-      a = this.store.inventory.get(i);
-    if (!a || this.store.inventory.get(CURSOR_SLOT)) {
+    const i = Number(slot.dataset.slot);
+    const a = this.store.inventory.get(i);
+    if (!a || this.store.inventory.get(CURSOR_SLOT) || this.dragSource) {
       this.tooltip.hidden = true;
       return;
     }
     const d = effectiveItem(a);
-    this.tooltip.replaceChildren();
-    const title = document.createElement("strong"),
-      body = document.createElement("span");
-    title.textContent = d.name;
-    body.textContent = `${d.description}${d.durability ? ` Durability ${a.durability}/${d.durability}.` : ""}${this.store.inventory.isLocked(i) ? " Reserved for crafting." : ""}`;
-    this.tooltip.append(title, body);
+    const head = document.createElement("div");
+    head.className = "terra-tooltip-heading";
+    const art = document.createElement("span");
+    art.className = "terra-tooltip-art";
+    art.innerHTML = itemIcon(d.icon);
+    const labels = document.createElement("div");
+    const category = document.createElement("small");
+    category.textContent = d.category.toUpperCase();
+    const name = document.createElement("strong");
+    name.textContent = d.name;
+    labels.append(category, name);
+    head.append(art, labels);
+    const description = document.createElement("p");
+    description.textContent = d.description;
+    const facts = document.createElement("span");
+    facts.className = "terra-tooltip-facts";
+    facts.textContent = [
+      `Amount: ${a.quantity}`,
+      d.durability ? `Durability: ${a.durability ?? 0}/${itemMaximum(a)}` : `Stack max: ${d.maxStack}`,
+      this.store.inventory.isLocked(i) ? "Reserved for crafting" : "",
+    ].filter(Boolean).join(" · ");
+    this.tooltip.replaceChildren(head, description, facts);
     const rect = slot.getBoundingClientRect();
-    this.tooltip.style.left = `${Math.max(12, Math.min(innerWidth - 292, rect.right + 12))}px`;
-    this.tooltip.style.top = `${Math.max(12, Math.min(innerHeight - 155, rect.top))}px`;
+    const width = Math.min(318, innerWidth - 20);
+    const preferRight = rect.right + width + 16 < innerWidth;
+    this.tooltip.style.left = `${Math.max(10, Math.min(innerWidth - width - 10, preferRight ? rect.right + 12 : rect.left - width - 12))}px`;
+    this.tooltip.style.top = `${Math.max(10, Math.min(innerHeight - 190, rect.top))}px`;
     this.tooltip.hidden = false;
   }
   private dismissDrop(): void {

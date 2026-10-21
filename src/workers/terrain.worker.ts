@@ -45,6 +45,14 @@ self.onmessage = (event: MessageEvent<ChunkRequest>) => {
         ...(data.waterPositions ? [data.waterPositions.buffer] : []),
         ...(data.waterAttributes ? [data.waterAttributes.buffer] : []),
         ...(data.biomeColors ? [data.biomeColors.buffer] : []),
+        ...(data.riverSprings ?? []).flatMap((s) => [
+          s.rocks.positions.buffer,
+          s.rocks.normals.buffer,
+          s.rocks.colors.buffer,
+          s.rocks.indices.buffer,
+          s.flowPositions.buffer,
+          s.flowAttributes.buffer,
+        ]),
       ],
     });
   } catch (e) {

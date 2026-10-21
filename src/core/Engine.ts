@@ -4,6 +4,7 @@ import { WaterPresentation } from "../water/WaterPresentation";
 import { FishingWorld } from "../fishing/FishingWorld";
 import { WaterDebugView } from "../water/WaterDebugView";
 import { ContinentalGenerator } from "../world/ContinentalGenerator";
+import { RiverHydrology } from "../world/RiverHydrology";
 import {
   UndergroundWorldManager,
   applyUndergroundConfig,
@@ -171,6 +172,15 @@ export class Engine {
     applyGenerationMetadata(this.config, this.mutations.generation);
     applyUndergroundConfig(this.config, this.mutations);
     this.world = new World(this.scene, this.config);
+    this.world.chunks.filterSpring = (spring) =>
+      !this.underground?.excludeWildlife(spring.x, spring.z) &&
+      !this.mutations.buildings
+        .nearby(spring.x, spring.z, spring.width + 6)
+        .some(
+          (piece) =>
+            piece.type !== "loot-bag" &&
+            Math.abs(piece.position[1] - spring.y) < 8,
+        );
     this.world.chunks.filterDetail = (detail, cx, cz) => {
       const x = cx * this.config.chunkSize + detail.x,
         z = cz * this.config.chunkSize + detail.z;
@@ -739,6 +749,9 @@ export class Engine {
       waterWorkshop
         .add({ inspect: () => this.inspectWater() }, "inspect")
         .name("Inspect nearest water");
+      waterWorkshop
+        .add({ inspect: () => this.inspectSpring() }, "inspect")
+        .name("Inspect nearest spring");
       const waterLocation = {
         x: 0,
         z: 0,
@@ -1381,6 +1394,52 @@ export class Engine {
         }
       }
     this.survivalHUD.message("No safe bank near this water sample.");
+  }
+  private inspectSpring(): void {
+    if (!this.spawn.ready || this.mutations.survival.dead) return;
+    const springs = [...this.world.chunks.chunks.values()].flatMap(
+      (c) => c.data.riverSprings ?? [],
+    );
+    const spring = springs.sort(
+      (a, b) =>
+        Math.hypot(a.x - this.player.position.x, a.z - this.player.position.z) -
+        Math.hypot(b.x - this.player.position.x, b.z - this.player.position.z),
+    )[0];
+    if (!spring) {
+      this.survivalHUD.message(
+        "No river spring in loaded chunks. Explore uphill along a river.",
+      );
+      return;
+    }
+    const g = this.world.generator.implementation;
+    if (
+      !(g instanceof ContinentalGenerator) ||
+      !(g.hydrology instanceof RiverHydrology)
+    )
+      return;
+    const h = g.hydrology,
+      r = h.feature(
+        Math.round(spring.x / h.spacing),
+        Math.round(spring.z / h.spacing),
+      ).river;
+    if (!r) return;
+    const view = h.centerAt(
+      r,
+      Math.min(0.4, (spring.width + 7) / Math.hypot(r.bx - r.ax, r.bz - r.az)),
+    );
+    if (!this.flying) this.toggleFly();
+    this.input.clear();
+    this.controls.stop();
+    this.camera.position.set(
+      view.x,
+      Math.max(spring.y + 3.2, g.height(view.x, view.z) + 3),
+      view.z,
+    );
+    this.camera.lookAt(spring.x, spring.y + 0.65, spring.z);
+    this.look.syncAngles();
+    this.survivalHUD.message(
+      `River spring ${spring.x.toFixed(0)}, ${spring.z.toFixed(0)} · F3 returns to your player.`,
+    );
   }
   private beginSpawn(keepCandidate = false, preferred?: Vec3): void {
     this.combat?.reset();

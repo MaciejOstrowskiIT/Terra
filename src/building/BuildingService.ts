@@ -41,7 +41,7 @@ export class BuildingService {
   containerAccepts: (id: string, slot: number, item: string) => boolean = () =>
     true;
   canEdit: () => boolean = () => true;
-  constructor(readonly inventory: InventoryService) {}
+  constructor(public inventory: InventoryService) {}
   get pieces(): ReadonlyMap<string, PlacedBuilding> {
     return this.records;
   }

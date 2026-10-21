@@ -15,10 +15,16 @@ if (typeof crypto !== "undefined" && !crypto.randomUUID) {
 }
 import { Engine } from "./core/Engine";
 import { initializeMods } from "./mods/ModBootstrap";
+import { installSessionSwitcher, startMultiplayer } from "./network/MultiplayerUI";
 
 let engine: Engine | undefined;
 async function start(): Promise<void> {
   await initializeMods();
+  if (new URLSearchParams(location.search).has("multiplayer")) {
+    await startMultiplayer();
+    return;
+  }
+  installSessionSwitcher();
   engine = new Engine();
   await engine.start();
 }

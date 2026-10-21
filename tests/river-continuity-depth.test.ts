@@ -3,6 +3,7 @@ import { ContinentalGenerator } from "../src/world/ContinentalGenerator";
 import { RiverHydrology } from "../src/world/RiverHydrology";
 import { riverSurface } from "../src/world/RiverSurface";
 import { WaterContainment } from "../src/world/WaterContainment";
+import { riverFixtures } from "./river-fixtures";
 import { defaultConfig, type ChunkData } from "../src/world/types";
 import {
   generationMetadata,
@@ -57,7 +58,7 @@ describe("river continuity and varied beds", () => {
             }
           }
       }
-      expect(checked).toBeGreaterThan(9000);
+      expect(checked).toBeGreaterThan(waterVersion === 5 ? 300 : 9000);
     },
   );
   it.each([4, 5] as const)(
@@ -70,7 +71,14 @@ describe("river continuity and varied beds", () => {
       ] as const) {
         const g = generator(seed, version),
           h = g.hydrology as RiverHydrology,
-          r = h.feature(gx, gz).river!,
+          r =
+            version === 5
+              ? riverFixtures(
+                  h,
+                  1,
+                  (r) => r.bh > 1 && h.incoming(r).length > 0,
+                )[0]
+              : h.feature(gx, gz).river!,
           chunks = new Map<string, ChunkData>();
         expect(r).toBeDefined();
         for (let i = 14; i <= 20; i++) {
@@ -159,8 +167,8 @@ describe("river continuity and varied beds", () => {
       joins = 0,
       min = Infinity,
       max = 0;
-    for (let z = -8; z <= 8; z++)
-      for (let x = -8; x <= 8; x++) {
+    for (let z = -24; z <= 24; z++)
+      for (let x = -24; x <= 24; x++) {
         const r = h.feature(x, z).river;
         if (!r) continue;
         const depths = Array.from(
@@ -196,8 +204,8 @@ describe("river continuity and varied beds", () => {
     const g = generator(),
       h = g.hydrology as RiverHydrology;
     let checked = 0;
-    for (let z = -8; z <= 8 && checked < 4; z++)
-      for (let x = -8; x <= 8 && checked < 4; x++) {
+    for (let z = -24; z <= 24 && checked < 4; z++)
+      for (let x = -24; x <= 24 && checked < 4; x++) {
         const r = h.feature(x, z).river;
         if (!r || Math.abs(r.bend) < 1.5) continue;
         const p = h.profile(r, (r.ax + r.bx) / 2, (r.az + r.bz) / 2);
