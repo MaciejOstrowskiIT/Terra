@@ -1,4 +1,5 @@
 import { seededRandom } from "../utils/SeededRandom";
+import { treeHabitat, treeSpecies } from "./TreeHabitat";
 import type { WorldGenerator } from "./WorldGenerator";
 import type { Detail, DetailKind, TreeSpecies } from "./types";
 export function generateVegetationV2(
@@ -38,24 +39,10 @@ export function generateVegetationV2(
     else if (roll < 0.12 && s.slope < 0.65) kind = "bush";
     else if (
       roll < 0.16 + forest * 0.54 &&
-      s.slope < 0.48 &&
-      (!harsh || variant < 0.16)
+      treeHabitat(2, c, b, s.height, s.slope, water, variant)
     ) {
       kind = "tree";
-      species =
-        b.name === "Snowy mountains"
-          ? "snow-pine"
-          : harsh
-            ? "dead"
-            : b.name === "Pine Forest"
-              ? "pine"
-              : b.name === "Autumn Forest"
-                ? "autumn"
-                : variant < 0.22
-                  ? "birch"
-                  : variant < 0.82
-                    ? "oak"
-                    : "pine";
+      species = treeSpecies(b, variant);
       if (variant > 0.95) {
         decoration = "log";
         species = "dead";

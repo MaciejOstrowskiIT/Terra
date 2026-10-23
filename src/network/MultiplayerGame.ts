@@ -3,6 +3,10 @@ import { ProgressionUI } from "../progression/ProgressionUI";
 import { TestToolsSettings } from "../debug/TestToolsSettings";
 import { applyAttributes } from "../progression/CharacterAttributes";
 import { createRenderer } from "../core/Renderer";
+import {
+  restoreGraphicsPreferences,
+  saveGraphicsPreferences,
+} from "../core/AdaptiveResolution";
 import { InputManager } from "../core/InputManager";
 import { FirstPersonCameraController } from "../player/FirstPersonCameraController";
 import { PhysicsWorld } from "../physics/PhysicsWorld";
@@ -74,6 +78,12 @@ export class MultiplayerGame {
   private underwater!: WaterPresentation;
   private preparation!: RenderPreparation;
   private rendering = false;
+  private graphicsMetrics = document.createElement("p");
+  private lastDraws = 0;
+  private lastTriangles = 0;
+  private fpsElapsed = 0;
+  private fpsFrames = 0;
+  private recentFPS = 0;
   private weatherOverride = emptyWeatherOverride();
   private fishingHeld = false;
   private fishingLine = new THREE.Line(
@@ -104,11 +114,15 @@ export class MultiplayerGame {
       document.querySelector<HTMLCanvasElement>("#world")!,
     );
     this.physics = await PhysicsWorld.create();
-    this.world = new World(this.scene, {
+    const graphics = {
       ...welcome.config,
-      renderDistance: 6,
+      renderDistance: 16,
       detailDistance: 2,
-    });
+      simulationDistance: 160,
+      objectDetail: 1,
+    };
+    restoreGraphicsPreferences(graphics);
+    this.world = new World(this.scene, graphics);
     this.projection = new RemoteProjection(this.session);
     await this.projection.start(welcome.config);
     const store = this.projection.store;
@@ -442,6 +456,49 @@ export class MultiplayerGame {
     recover.onclick = () => location.reload();
     const network = document.createElement("button");
     const settings = document.createElement("button");
+    const graphicsPanel = document.createElement("details");
+    graphicsPanel.innerHTML = "<summary>Graphics / view distance</summary>";
+    for (const [key, label, min, max, step] of [
+      ["renderDistance", "Landscape distance (chunks)", 2, 64, 1],
+      ["detailDistance", "Detailed terrain (chunks)", 2, 6, 1],
+      ["simulationDistance", "Local physics distance (m)", 96, 256, 16],
+      ["objectDetail", "Object detail reach", 0.5, 1.5, 0.1],
+    ] as const) {
+      const row = document.createElement("label"),
+        field = document.createElement("input");
+      row.textContent = label;
+      field.type = "number";
+      field.min = String(min);
+      field.max = String(max);
+      field.step = String(step);
+      field.value = String(graphics[key] ?? min);
+      field.onchange = () => {
+        const value = Number(field.value);
+        if (!Number.isFinite(value)) return;
+        graphics[key] = Math.max(min, Math.min(max, value));
+        this.world.applyAppearance();
+        saveGraphicsPreferences(graphics);
+      };
+      row.append(field);
+      graphicsPanel.append(row);
+    }
+    this.hud.append(graphicsPanel);
+    for (const [key, label] of [
+      ["enabled", "Distant forests"],
+      ["adaptive", "Adaptive forest quality"],
+    ] as const) {
+      const row = document.createElement("label"),
+        field = document.createElement("input");
+      row.textContent = label;
+      field.type = "checkbox";
+      field.checked = this.world.distant.vegetation[key];
+      field.onchange = () => {
+        this.world.distant.vegetation[key] = field.checked;
+      };
+      row.append(field);
+      graphicsPanel.append(row);
+    }
+    graphicsPanel.append(this.graphicsMetrics);
     settings.textContent = "Settings / Test tools";
     settings.onclick = () => this.testTools.show();
     network.textContent = "Network";
@@ -547,6 +604,9 @@ export class MultiplayerGame {
       this.ready = true;
     }
     const at = this.ready ? this.player.position : this.camera.position;
+    this.terrain.setLocalSimulationDistance(
+      this.world.config.simulationDistance ?? 160,
+    );
     this.terrain.update(at);
     this.world.update(this.camera, this.projection.store.survival.hour);
     if (this.ready && this.session.state === "Connected") {
@@ -612,7 +672,7 @@ export class MultiplayerGame {
     this.buildings.update(
       this.camera.position,
       this.player.position,
-      448,
+      this.world.config.chunkSize * (this.world.config.detailDistance ?? 2),
       time / 1000,
       dt,
     );
@@ -637,7 +697,10 @@ export class MultiplayerGame {
     if (this.input.active && this.ready && !store.survival.dead) {
       this.builder.update(time / 1000, dt);
       this.interaction.update(this.player.collider);
-      if (this.input.consume(this.input.useKey) || this.input.consume("Interact")) {
+      if (
+        this.input.consume(this.input.useKey) ||
+        this.input.consume("Interact")
+      ) {
         if (this.interaction.current) this.interaction.interact();
         else {
           const direction = new THREE.Vector3();
@@ -713,6 +776,7 @@ export class MultiplayerGame {
     }
     if (time >= this.hudAt) {
       this.hudAt = time + 100;
+      this.graphicsMetrics.textContent = `${this.recentFPS} FPS · ${this.lastDraws} draws · ${this.lastTriangles} triangles · ${this.world.chunks.loadedCount} chunks + ${this.world.distant.patches.size} horizon · gen ${this.world.chunks.generationMs.toFixed(1)} / ${this.world.distant.generationMs.toFixed(1)} ms`;
       document
         .querySelector("#health-bar")
         ?.setAttribute(
@@ -741,11 +805,20 @@ export class MultiplayerGame {
       this.message.textContent = this.ready
         ? `${this.session.state} · ${this.session.room?.state.players.size ?? 0} nearby players · ${this.player.state} · TAB pack · B build · ${fish && fish.phase !== "idle" ? `${fish.message} ${Math.round(fish.progress * 100)}%` : (this.interaction.current?.prompt ?? store.notice)}`
         : "Loading collision terrain…";
+      this.message.textContent += ` · ${this.world.chunks.loadedCount} chunks + ${this.world.distant.patches.size} landscape · ${this.world.config.renderDistance * this.world.config.chunkSize} m`;
       if (!this.metrics.hidden) this.metrics.textContent = networkReport();
     }
     this.preparation.update();
+    this.fpsElapsed += dt;
+    this.fpsFrames++;
+    if (this.fpsElapsed >= 0.5) {
+      this.recentFPS = Math.round(this.fpsFrames / this.fpsElapsed);
+      this.fpsFrames = 0;
+      this.fpsElapsed = 0;
+    }
     if (!this.rendering) {
       this.rendering = true;
+      this.renderer.info.reset();
       void this.renderer
         .renderAsync(this.scene, this.camera)
         .catch((error) => {
@@ -753,6 +826,8 @@ export class MultiplayerGame {
           this.message.textContent = `Rendering error: ${String(error)}`;
         })
         .finally(() => {
+          this.lastDraws = this.renderer.info.render.drawCalls;
+          this.lastTriangles = this.renderer.info.render.triangles;
           this.rendering = false;
         });
     }

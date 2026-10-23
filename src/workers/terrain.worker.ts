@@ -22,6 +22,7 @@ self.onmessage = (event: MessageEvent<ChunkRequest>) => {
       z,
       detailLevel !== "far",
       segments,
+      detailLevel === "far",
     );
     const response: ChunkResponse = {
       id,

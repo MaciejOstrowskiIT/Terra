@@ -1252,6 +1252,46 @@ h1 {
   height: 86px;
   padding-inline: 25px;
   gap: 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+.bottom-bar .streaming,
+.bottom-bar .streaming > div {
+  min-width: 0;
+}
+
+.bottom-bar .streaming strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bottom-bar .telemetry {
+  justify-self: end;
+}
+
+.fps-counter {
+  text-align: center;
+  min-width: 52px;
+}
+
+.fps-counter .small-label {
+  font-size: 10px;
+  letter-spacing: 0.5px;
+}
+
+.fps-counter strong {
+  display: block;
+  margin-top: 7px;
+  font: 14px ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 600px) {
+  .bottom-bar .telemetry > div:first-child {
+    display: none;
+  }
 }
 
 .streaming strong {

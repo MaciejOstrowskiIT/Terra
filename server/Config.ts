@@ -3,6 +3,13 @@ import { defaultConfig } from "../src/world/types";
 const integer = (fallback: number, min: number, max: number) =>
   z.coerce.number().int().min(min).max(max).default(fallback);
 export function serverConfig(env = process.env) {
+  // Existing world records include this legacy presentation shape in their
+  // metadata. Client graphics defaults must not change the authoritative save identity.
+  const {
+    simulationDistance: _simulation,
+    objectDetail: _objects,
+    ...worldDefaults
+  } = defaultConfig;
   const e = z
     .object({
       PORT: integer(2567, 1, 65535),
@@ -46,7 +53,8 @@ export function serverConfig(env = process.env) {
     ...e,
     origins: e.ALLOWED_ORIGINS.split(",").map((s) => s.trim()),
     world: {
-      ...defaultConfig,
+      ...worldDefaults,
+      renderDistance: 8,
       seed: e.WORLD_SEED,
       generatorVersion: e.GENERATOR_VERSION,
       waterVersion: 5 as const,

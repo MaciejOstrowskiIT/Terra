@@ -6,14 +6,16 @@ export function restoreGraphicsPreferences(config: WorldConfig): void {
     const value = JSON.parse(localStorage.getItem(preferenceKey) ?? "null");
     if (!value || typeof value !== "object") return;
     for (const [key, min, max] of [
-      ["renderDistance", 2, 16],
+      ["renderDistance", 2, 64],
       ["detailDistance", 2, 6],
+      ["simulationDistance", 96, 256],
+      ["objectDetail", 0.5, 1.5],
       ["renderScale", 0.5, 1],
     ] as const) {
       const n = value[key];
       if (typeof n === "number" && Number.isFinite(n))
         config[key] =
-          key === "renderScale"
+          key === "renderScale" || key === "objectDetail"
             ? Math.max(min, Math.min(max, n))
             : Math.round(Math.max(min, Math.min(max, n)));
     }
@@ -32,6 +34,8 @@ export function saveGraphicsPreferences(config: WorldConfig): void {
       JSON.stringify({
         renderDistance: config.renderDistance,
         detailDistance: config.detailDistance,
+        simulationDistance: config.simulationDistance,
+        objectDetail: config.objectDetail,
         renderScale: config.renderScale,
         adaptiveQuality: config.adaptiveQuality,
         targetFPS: config.targetFPS,

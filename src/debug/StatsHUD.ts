@@ -54,7 +54,10 @@ export class StatsHUD {
       "chunk-coordinates",
       `${Math.floor(p.x / c.chunkSize)}, ${Math.floor(p.z / c.chunkSize)}`,
     );
-    set("loaded", `${world.chunks.loadedCount} / ${world.chunks.targetCount}`);
+    set(
+      "loaded",
+      `${world.chunks.loadedCount} chunks + ${world.distant.patches.size} horizon`,
+    );
     set("biome", biome);
     set("speed", `${controls.speed.toFixed(0)} m/s`);
     set(
@@ -66,16 +69,17 @@ export class StatsHUD {
     set("draw-calls", String(renderer.info.render.drawCalls));
     set(
       "stream-status",
-      world.chunks.lastError
+      world.chunks.lastError || world.distant.error
         ? "Worker error"
-        : world.chunks.queued
-          ? `Streaming · ${world.chunks.queued} queued`
+        : world.chunks.queued + world.distant.queued
+          ? `Streaming · ${world.chunks.queued + world.distant.queued} queued`
           : "All chunks loaded",
     );
     set(
       "status-detail",
       world.chunks.lastError ||
-        `${world.chunks.chunks.size} detailed · ${world.chunks.distantChunks.size} horizon · ${Math.round(c.renderDistance * c.chunkSize)} m view`,
+        world.distant.error ||
+        `${world.chunks.chunks.size} detailed · ${world.chunks.distantChunks.size} middle · ${world.distant.patches.size} horizon · ${world.distant.vegetation.stats.clusters} forest clusters (${Math.round(world.distant.vegetation.stats.quality * 100)}%) · ${Math.round(c.renderDistance * c.chunkSize)} m · gen ${world.chunks.generationMs.toFixed(1)} / ${world.distant.generationMs.toFixed(1)} ms`,
     );
     document
       .querySelector(".status-dot")

@@ -22,6 +22,7 @@ import { CombatSystem } from "../combat/CombatSystem";
 import {
   AdaptiveResolution,
   restoreGraphicsPreferences,
+  saveGraphicsPreferences,
 } from "./AdaptiveResolution";
 import { AnimalWorld } from "../wildlife/AnimalWorld";
 import { AnimalDebugView } from "../wildlife/AnimalDebugView";
@@ -604,6 +605,7 @@ export class Engine {
       () => this.world.applyAppearance(),
       () => this.world.applyAppearance(),
       this.quality,
+      this.world.distant.vegetation,
     );
     this.weather.controls(this.panel.gui);
     this.testTools = new TestToolsSettings(
@@ -1173,8 +1175,10 @@ export class Engine {
         .add(this.animals.config, "maxActive", 5, 50, 1)
         .name("Active animal limit");
       wildlife
-        .add(this.animals.config, "simulationRadius", 60, 180, 10)
-        .name("Simulation radius");
+        .add(this.config, "simulationDistance", 96, 256, 16)
+        .name("Simulation radius")
+        .listen()
+        .onFinishChange(() => saveGraphicsPreferences(this.config));
       for (const key of [
         "perception",
         "ranges",
@@ -2217,6 +2221,9 @@ export class Engine {
         this.profiling.panel && !this.profiling.simulationActive;
       this.look.look(dt);
       if (this.flying) this.controls.update(dt);
+      this.terrainPhysics.setLocalSimulationDistance(
+        this.config.simulationDistance ?? 160,
+      );
       this.terrainPhysics.update(
         this.spawn.ready ? this.player.position : this.spawn.anchor,
       );
@@ -2254,6 +2261,10 @@ export class Engine {
       );
       this.water.beginFrame();
       this.world.update(this.camera, this.mutations.survival.hour);
+      this.animals.config.simulationRadius =
+        this.config.simulationDistance ?? 160;
+      this.animals.config.sleepRadius =
+        this.animals.config.simulationRadius + 45;
       this.buildings.update(
         this.camera.position,
         this.spawn.ready ? this.player.position : this.spawn.anchor,
@@ -2261,6 +2272,7 @@ export class Engine {
           Math.min(this.config.renderDistance, this.config.detailDistance ?? 3),
         time / 1000,
         dt,
+        this.config.simulationDistance ?? 160,
       );
       this.physics.advance(
         rawDelta,

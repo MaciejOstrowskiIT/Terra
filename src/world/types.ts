@@ -19,6 +19,10 @@ export interface WorldConfig {
   resolution: number;
   renderDistance: number;
   detailDistance?: number;
+  /** Local simulation reach in metres. Does not govern server authority. */
+  simulationDistance?: number;
+  /** Visual vegetation/detail reach multiplier; never changes generation. */
+  objectDetail?: number;
   adaptiveQuality?: boolean;
   targetFPS?: number;
   renderScale?: number;
@@ -40,8 +44,10 @@ export const defaultConfig: WorldConfig = {
   riverView: false,
   chunkSize: 128,
   resolution: 64,
-  renderDistance: 8,
+  renderDistance: 16,
   detailDistance: 3,
+  simulationDistance: 160,
+  objectDetail: 1,
   adaptiveQuality: true,
   targetFPS: 60,
   renderScale: 1,
@@ -85,6 +91,8 @@ export interface Detail {
   spawnIndex?: number;
 }
 export interface ChunkData {
+  /** Ephemeral, worker-generated distant presentation; never persisted. */
+  forest?: import("./DistantVegetationData").ForestData;
   riverSprings?: import("./RiverSprings").RiverSpring[];
   /** Original heightmap grid, before local entrance clipping adds rim vertices. */
   gridResolution?: number;
@@ -112,4 +120,5 @@ export interface ChunkResponse extends Omit<ChunkRequest, "config"> {
   error?: string;
   generationMs?: number;
   waterGenerationMs?: number;
+  forestGenerationMs?: number;
 }

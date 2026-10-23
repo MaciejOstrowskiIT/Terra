@@ -473,3 +473,11 @@ See [server setup, architecture, configuration, controls, deployment and limitat
 ### Mobile and tablet UI
 
 Touch devices automatically get an analog joystick, drag-to-look, action buttons and the existing six-slot hotbar. The entry/pause screen also has a manual input-mode selector for hybrid devices. Phones use inventory/equipment/crafting tabs and item details sheets; tablets use split workspaces. Touch settings are behind the gear button. See [mobile controls and validation](docs/mobile-controls.md) for gestures, transfers and known device-testing limitations.
+
+### Independent landscape rendering
+
+The horizon is now a separate worker-generated heightfield, without distant gameplay objects or physics. Settings → Rendering separates landscape distance (up to 64 base chunks), detailed terrain, simulation distance and object-detail reach. At the standard 128 m chunk size, select 16–32 for a 2–4 km landscape. Increasing this value keeps the nearby gameplay-chunk footprint bounded. See [architecture, settings, measurements and limits](docs/distant-terrain.md).
+
+Distant forests now reuse the same horizon worker and biome/habitat rules. Static instanced stands provide middle-distance trees and far silhouettes out to 4 km, with fog, continuous LOD morphing and adaptive density/range. Settings exposes **Distant forests** and **Adaptive forest quality** without changing near trees or server simulation. See [implementation, controls, benchmark and compromises](docs/distant-vegetation.md).
+
+Vegetation streaming now uses bounded mesh/buffer pools, reuses prepared render state, and merges compatible trunk/crown batches without changing models, density, resource IDs or world distance. See [pooling architecture, validation and before/after measurements](docs/vegetation-pooling.md).

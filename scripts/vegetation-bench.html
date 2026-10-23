@@ -1,0 +1,230 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Distant forest benchmark</title>
+  </head>
+  <body style="margin: 0; background: #111; color: white">
+    <canvas></canvas>
+    <pre
+      id="status"
+      style="
+        position: absolute;
+        top: 0;
+        left: 0;
+        background: #111d;
+        max-width: 580px;
+        white-space: pre-wrap;
+      "
+    ></pre>
+    <script type="module">
+      import * as THREE from "three/webgpu";
+      import { createRenderer } from "/src/core/Renderer.ts";
+      import { World } from "/src/world/World.ts";
+      import { defaultConfig } from "/src/world/types.ts";
+      import { RendererMetricsCollector } from "/src/profiling/RendererMetrics.ts";
+      const q = new URLSearchParams(location.search),
+        config = {
+          ...defaultConfig,
+          seed: "alpine-2408",
+          waterVersion: 5,
+          renderDistance: 32,
+          detailDistance: 3,
+          simulationDistance: 160,
+          objectDetail: 1,
+          adaptiveQuality: false,
+        };
+      const capture = document.createElement("button");
+      capture.textContent = "Hide metrics";
+      capture.style = "position:fixed;right:12px;top:12px;z-index:3";
+      document.body.append(capture);
+      capture.onclick = () => {
+        document.querySelector("#status").hidden =
+          !document.querySelector("#status").hidden;
+      };
+      const scene = new THREE.Scene(),
+        camera = new THREE.PerspectiveCamera(65, 1280 / 720, 0.1, 30000),
+        renderer = await createRenderer(document.querySelector("canvas"));
+      renderer.setPixelRatio(1);
+      renderer.setSize(1280, 720);
+      camera.position.set(137, 180, 292);
+      camera.rotation.order = "YXZ";
+      camera.rotation.x = -0.18;
+      camera.rotation.y = Number(q.get("yaw") || 0);
+      const world = new World(scene, config),
+        collector = new RendererMetricsCollector(renderer),
+        status = document.querySelector("#status");
+      if (q.has("shader")) {
+        const button = document.createElement("button");
+        button.textContent = "Show forest shader";
+        document.body.prepend(button);
+        button.onclick = async () => {
+          const patch = [...world.distant.vegetation.patches.values()].find(
+            (p) => p.mesh.visible,
+          );
+          if (!patch) return;
+          const shader = await renderer.debug.getShaderAsync(
+            scene,
+            camera,
+            patch.mesh,
+          );
+          const code = document.createElement("pre");
+          code.id = "shader";
+          code.textContent = JSON.stringify(shader);
+          document.body.prepend(code);
+        };
+      }
+      const frames = [],
+        cpu = [],
+        updates = [],
+        gpu = [],
+        draws = [],
+        tris = [],
+        reports = [],
+        generation = [],
+        forestGeneration = [],
+        attachments = [];
+      let last = performance.now(),
+        start = last,
+        warm = 0,
+        phase = 0,
+        index = 0,
+        lastGpu = -1,
+        done = false;
+      const travel = q.get("travel") === "1",
+        ab = q.get("ab") === "1",
+        enabled = q.get("vegetation") !== "0";
+      function mean(a) {
+        return a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+      }
+      function pct(a, p) {
+        return [...a].sort((a, b) => a - b)[Math.floor(a.length * p)] ?? null;
+      }
+      function frame(now) {
+        if (done) return;
+        const dt = now - last;
+        last = now;
+        const forest = world.distant.vegetation;
+        if (forest) {
+          forest.enabled = enabled && (!ab || phase % 2 === 1);
+          forest.adaptive = false;
+        }
+        if (travel && warm && now > warm) {
+          camera.position.x = 137 + (now - warm) * 0.08;
+          camera.position.y =
+            world.generator.height(camera.position.x, camera.position.z) + 80;
+        }
+        const previous = world.distant.patches.size,
+          t = performance.now();
+        world.update(camera, 9);
+        const u = performance.now() - t;
+        if (world.distant.patches.size !== previous) {
+          generation.push(world.distant.generationMs);
+          forestGeneration.push(forest?.stats.generationMs ?? 0);
+          attachments.push(forest?.stats.attachMs ?? 0);
+        }
+        collector.beforeRender(now, true, ++index);
+        renderer.info.reset();
+        const r = performance.now();
+        renderer.render(scene, camera);
+        const c = performance.now() - r;
+        collector.afterRender();
+        const metrics = collector.snapshot();
+        const settled =
+          world.distant.queued === 0 &&
+          world.chunks.queued === 0 &&
+          world.chunks.loadedCount >= world.chunks.targetCount;
+        if (!warm && settled) warm = now + 4000;
+        if (warm && now > warm) {
+          frames.push(dt);
+          cpu.push(c);
+          updates.push(u);
+          draws.push(metrics.draws);
+          tris.push(metrics.triangles);
+          if (metrics.gpuFrame !== null && metrics.gpuFrame !== lastGpu) {
+            lastGpu = metrics.gpuFrame;
+            if (metrics.gpu !== null) gpu.push(metrics.gpu);
+          }
+        }
+        status.textContent = JSON.stringify(
+          {
+            phase: warm ? "measure" : "stream",
+            round: phase,
+            seconds: Math.round((now - start) / 1000),
+            queue: world.distant.queued + world.chunks.queued,
+            forest: forest?.stats ?? null,
+          },
+          null,
+          2,
+        );
+        if (warm && now - warm > 10000) {
+          reports.push({
+            enabled: forest?.enabled ?? false,
+            fps: 1000 / mean(frames),
+            frameMeanMs: mean(frames),
+            p95: pct(frames, 0.95),
+            p99: pct(frames, 0.99),
+            over50ms: frames.filter((x) => x > 50).length,
+            cpuSubmitMs: mean(cpu),
+            worldUpdateMs: mean(updates),
+            gpuMs: mean(gpu),
+            gpuSamples: gpu.length,
+            gpuReason: metrics.gpuReason,
+            draws: mean(draws),
+            triangles: mean(tris),
+            near: world.chunks.chunks.size,
+            mid: world.chunks.distantChunks.size,
+            horizon: world.distant.patches.size,
+            lastGenerationMs: world.distant.generationMs,
+            forest: forest ? { ...forest.stats } : null,
+          });
+          phase++;
+          frames.length =
+            cpu.length =
+            updates.length =
+            gpu.length =
+            draws.length =
+            tris.length =
+              0;
+          warm = now + 2000;
+          if ((!ab || phase === 4) && !q.has("shader")) {
+            done = true;
+            status.dataset.complete = "true";
+            status.textContent = JSON.stringify(
+              {
+                settings: config,
+                position: camera.position.toArray(),
+                rotation: camera.rotation.toArray(),
+                dimensions: [1280, 720],
+                backend: metrics.backend,
+                totalRunMs: now - start,
+                travel,
+                generation: {
+                  samples: generation.length,
+                  horizonMeanMs: mean(generation),
+                  horizonMaxMs: Math.max(0, ...generation),
+                  forestMeanMs: mean(forestGeneration),
+                  forestMaxMs: Math.max(0, ...forestGeneration),
+                  attachMaxMs: Math.max(0, ...attachments),
+                },
+                reports,
+              },
+              null,
+              2,
+            );
+            collector.dispose();
+            world.dispose();
+            renderer.dispose();
+            return;
+          }
+        }
+        if (now - start > 180000) {
+          done = true;
+          status.textContent += "\nTIMEOUT";
+          return;
+        }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>

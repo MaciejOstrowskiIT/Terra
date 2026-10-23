@@ -1,0 +1,22 @@
+<!doctype html><html><head><title>World renderer benchmark</title></head><body style="margin:0"><canvas id="world"></canvas><pre id="status" style="position:fixed;top:0;left:0;background:#111e;color:white;max-width:700px;white-space:pre-wrap"></pre><script type="module">
+import * as THREE from '/node_modules/three/build/three.webgpu.js';
+import { createRenderer } from '/src/core/Renderer.ts';
+import { World } from '/src/world/World.ts';
+import { defaultConfig } from '/src/world/types.ts';
+const query=new URLSearchParams(location.search),radius=Number(query.get('radius')||8);
+const config={...defaultConfig,seed:'alpine-2408',waterVersion:5,renderDistance:radius,detailDistance:3,simulationDistance:160,objectDetail:1,adaptiveQuality:false};
+const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(65,1280/720,.1,30000);
+const renderer=await createRenderer(document.querySelector('canvas'));renderer.setPixelRatio(1);renderer.setSize(1280,720);camera.position.set(137,180,292);camera.rotation.order='YXZ';camera.rotation.x=-.18;
+const world=new World(scene,config),status=document.querySelector('#status');
+const travel=query.get('travel')==='1'; const frames=[],draws=[],triangles=[],generation=[];let last=performance.now(),started=last,measure=0,loaded=0,done=false,attachFrames=[];
+function frame(now){if(done)return;const dt=now-last;last=now;const before=world.chunks.loadedCount;world.update(camera,9);if(world.chunks.loadedCount!==before){generation.push(world.chunks.generationMs);attachFrames.push(dt);}
+renderer.info.reset();renderer.render(scene,camera);
+const settled=(!world.distant || world.distant.queued===0)&&world.chunks.queued===0&&world.chunks.loadedCount>=world.chunks.targetCount;
+if(!measure&&settled)measure=now+3000;
+if(measure&&now>measure){camera.rotation.y=(now-measure)*.0001; if(travel){camera.position.x=137+(now-measure)*.1;camera.position.y=world.generator.height(camera.position.x,camera.position.z)+80;}frames.push(dt);draws.push(renderer.info.render.drawCalls);triangles.push(renderer.info.render.triangles);}
+status.textContent=JSON.stringify({phase:measure?'measure':'stream',seconds:Math.round((now-started)/1000),loaded:world.chunks.loadedCount,target:world.chunks.targetCount,queue:world.chunks.queued});
+if(measure&&now-measure>15000||now-started>180000){const sorted=[...frames].sort((a,b)=>a-b),mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;const report={radius,travel,seed:config.seed,dimensions:[1280,720],backend:renderer.backend.isWebGPUBackend?'WebGPU':'WebGL2',complete:settled,samples:frames.length,streamMs:measure?measure-3000-started:null,fps:frames.length?1000/mean(frames):null,p95:sorted[Math.floor(sorted.length*.95)]??null,p99:sorted[Math.floor(sorted.length*.99)]??null,over50ms:frames.filter(x=>x>50).length,drawCalls:mean(draws),triangles:mean(triangles),nearChunks:world.chunks.chunks.size,farChunks:world.chunks.distantChunks.size,horizonPatches:world.distant?.patches.size??0,horizonLastGenerationMs:world.distant?.generationMs??null,workerGenerationMeanMs:mean(generation),workerGenerationMaxMs:Math.max(0,...generation),attachFrameMaxMs:Math.max(0,...attachFrames)};status.textContent=JSON.stringify(report,null,2);status.dataset.complete='true';done=true;world.dispose();renderer.dispose();return;}requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+</script></body></html>
+
+

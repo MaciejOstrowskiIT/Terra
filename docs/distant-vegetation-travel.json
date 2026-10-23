@@ -1,0 +1,85 @@
+{
+  "settings": {
+    "seed": "alpine-2408",
+    "generatorVersion": 2,
+    "biomeView": false,
+    "lodView": false,
+    "riverView": false,
+    "chunkSize": 128,
+    "resolution": 64,
+    "renderDistance": 32,
+    "detailDistance": 3,
+    "simulationDistance": 160,
+    "objectDetail": 1,
+    "adaptiveQuality": false,
+    "targetFPS": 60,
+    "renderScale": 1,
+    "heightScale": 210,
+    "seaLevel": 0,
+    "frequency": 0.0013,
+    "amplitude": 1,
+    "lacunarity": 2.04,
+    "persistence": 0.48,
+    "vegetationDensity": 1,
+    "wireframe": false,
+    "fog": true,
+    "waterVersion": 5
+  },
+  "position": [
+    937.032,
+    223.60596515789635,
+    292
+  ],
+  "rotation": [
+    -0.18,
+    -1.2,
+    0,
+    "YXZ"
+  ],
+  "dimensions": [
+    1280,
+    720
+  ],
+  "backend": "WebGPU",
+  "totalRunMs": 18315.000000047683,
+  "travel": true,
+  "generation": {
+    "samples": 94,
+    "horizonMeanMs": 38.08723404559683,
+    "horizonMaxMs": 104.5,
+    "forestMeanMs": 2.22978723429619,
+    "forestMaxMs": 7.899999976158142,
+    "attachMaxMs": 0.20000004768371582
+  },
+  "reports": [
+    {
+      "enabled": true,
+      "fps": 202.2090059473237,
+      "frameMeanMs": 4.945378151260504,
+      "p95": 4.300000000001091,
+      "p99": 49.899999999999636,
+      "over50ms": 17,
+      "cpuSubmitMs": 2.9553633228246374,
+      "worldUpdateMs": 0.08576371689804461,
+      "gpuMs": 0.15073279999999994,
+      "gpuSamples": 40,
+      "gpuReason": "Sampled GPU render-pass sum, asynchronous (4 Hz); not CPU submission time",
+      "draws": 233.53880375679682,
+      "triangles": 588591.9965397924,
+      "near": 41,
+      "mid": 16,
+      "horizon": 82,
+      "lastGenerationMs": 53.200000047683716,
+      "forest": {
+        "patches": 58,
+        "clusters": 4143,
+        "triangles": 248580,
+        "quality": 1,
+        "updateMs": 0.10000002384185791,
+        "attachMs": 0.20000004768371582,
+        "bytes": 5548236,
+        "generationMs": 1.100000023841858
+      }
+    }
+  ]
+}

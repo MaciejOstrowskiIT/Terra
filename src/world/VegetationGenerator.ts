@@ -1,4 +1,5 @@
 import { generateVegetationV2 } from "./VegetationV2";
+import { treeHabitat } from "./TreeHabitat";
 import { seededRandom } from "../utils/SeededRandom";
 import type { WorldGenerator } from "./WorldGenerator";
 import type { Detail, DetailKind } from "./types";
@@ -33,9 +34,7 @@ export function generateVegetation(
     else if (chance < 0.09) kind = "bush";
     else if (
       chance < 0.12 + biome.forest * 0.55 &&
-      biome.name !== "Desert" &&
-      s.slope < 0.55 &&
-      s.height < c.heightScale * 0.65
+      treeHabitat(1, c, biome, s.height, s.slope, c.seaLevel, 0)
     )
       kind = "tree";
     else if (

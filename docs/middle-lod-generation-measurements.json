@@ -1,0 +1,98 @@
+{
+  "seed": "ggagag",
+  "chunk": [
+    6,
+    4
+  ],
+  "segmentsRequested": 16,
+  "results": [
+    {
+      "visualOnly": false,
+      "samples": 6,
+      "meanMs": 25.29276666666666,
+      "vertices": 4225,
+      "triangles": 8192
+    },
+    {
+      "visualOnly": true,
+      "samples": 6,
+      "meanMs": 8.344199999999992,
+      "vertices": 289,
+      "triangles": 512
+    }
+  ],
+  "samples": [
+    {
+      "visualOnly": false,
+      "ms": 41.6001,
+      "vertices": 4225,
+      "triangles": 8192
+    },
+    {
+      "visualOnly": true,
+      "ms": 11.565500000000014,
+      "vertices": 289,
+      "triangles": 512
+    },
+    {
+      "visualOnly": true,
+      "ms": 10.201400000000007,
+      "vertices": 289,
+      "triangles": 512
+    },
+    {
+      "visualOnly": false,
+      "ms": 29.0428,
+      "vertices": 4225,
+      "triangles": 8192
+    },
+    {
+      "visualOnly": false,
+      "ms": 19.649599999999992,
+      "vertices": 4225,
+      "triangles": 8192
+    },
+    {
+      "visualOnly": true,
+      "ms": 7.0867999999999824,
+      "vertices": 289,
+      "triangles": 512
+    },
+    {
+      "visualOnly": true,
+      "ms": 7.474099999999964,
+      "vertices": 289,
+      "triangles": 512
+    },
+    {
+      "visualOnly": false,
+      "ms": 21.221000000000004,
+      "vertices": 4225,
+      "triangles": 8192
+    },
+    {
+      "visualOnly": false,
+      "ms": 23.570899999999995,
+      "vertices": 4225,
+      "triangles": 8192
+    },
+    {
+      "visualOnly": true,
+      "ms": 6.556899999999985,
+      "vertices": 289,
+      "triangles": 512
+    },
+    {
+      "visualOnly": true,
+      "ms": 7.180499999999995,
+      "vertices": 289,
+      "triangles": 512
+    },
+    {
+      "visualOnly": false,
+      "ms": 16.672199999999975,
+      "vertices": 4225,
+      "triangles": 8192
+    }
+  ]
+}

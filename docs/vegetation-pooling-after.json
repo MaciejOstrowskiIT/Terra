@@ -1,0 +1,1069 @@
+{
+  "label": "after-retained",
+  "config": {
+    "seed": "alpine-asasd",
+    "generatorVersion": 2,
+    "biomeView": false,
+    "lodView": false,
+    "riverView": false,
+    "chunkSize": 128,
+    "resolution": 64,
+    "renderDistance": 64,
+    "detailDistance": 6,
+    "simulationDistance": 160,
+    "objectDetail": 1,
+    "adaptiveQuality": false,
+    "targetFPS": 60,
+    "renderScale": 1,
+    "heightScale": 210,
+    "seaLevel": 0,
+    "frequency": 0.0013,
+    "amplitude": 1,
+    "lacunarity": 2.04,
+    "persistence": 0.48,
+    "vegetationDensity": 1,
+    "wireframe": false,
+    "fog": true,
+    "waterVersion": 5
+  },
+  "dimensions": [
+    2560,
+    1305
+  ],
+  "backend": "WebGPU",
+  "initial": {
+    "streamMs": 15006.4,
+    "near": 121,
+    "mid": 0,
+    "horizon": 260
+  },
+  "totalRunMs": 54007.4,
+  "reports": [
+    {
+      "phase": "static",
+      "frames": 2401,
+      "fps": 239.99440246291638,
+      "frameMeanMs": 4.1667638483965,
+      "p95": 4.299999999999272,
+      "p99": 4.30000000000291,
+      "maxMs": 4.400000000001455,
+      "over50": 0,
+      "submitMs": 1.6758850475789506,
+      "callbackMs": 1.716867972443075,
+      "gpuMs": 0.20779707317073173,
+      "gpuSamples": 41,
+      "draws": 158,
+      "triangles": 746779,
+      "buildFrames": 0,
+      "buildMs": 0,
+      "maxBuildMs": 0,
+      "prepareMs": 0,
+      "maxPrepareMs": 0,
+      "near": 121,
+      "mid": 0,
+      "horizon": 260,
+      "pool": {
+        "created": 412,
+        "reused": 0,
+        "evicted": 0,
+        "active": 412,
+        "idle": 0,
+        "bytes": 32063488
+      }
+    },
+    {
+      "phase": "travel",
+      "frames": 5743,
+      "fps": 239.24481455714923,
+      "frameMeanMs": 4.179818909977364,
+      "p95": 4.30000000000291,
+      "p99": 4.399999999994179,
+      "maxMs": 12.599999999998545,
+      "over50": 0,
+      "submitMs": 1.524952116482519,
+      "callbackMs": 1.6095420518196275,
+      "gpuMs": 0.2389333333333332,
+      "gpuSamples": 96,
+      "draws": 150.80132335016543,
+      "triangles": 688965.4530733066,
+      "buildFrames": 3,
+      "buildMs": 6.599999904632568,
+      "maxBuildMs": 2.299999952316284,
+      "prepareMs": 0,
+      "maxPrepareMs": 0,
+      "near": 121,
+      "mid": 0,
+      "horizon": 266,
+      "pool": {
+        "created": 412,
+        "reused": 377,
+        "evicted": 0,
+        "active": 35,
+        "idle": 377,
+        "bytes": 32063488
+      }
+    }
+  ],
+  "slowOperations": [
+    {
+      "frame": 319,
+      "time": 2828,
+      "operation": "nodes.build",
+      "duration": 6,
+      "object": "berries instances #567",
+      "material": "MeshStandardNodeMaterial #27",
+      "geometry": "87",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 320,
+      "time": 2838.2999999523163,
+      "operation": "nodes.build",
+      "duration": 5.299999952316284,
+      "object": "tree instances #636",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "7",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 321,
+      "time": 2853.2999999523163,
+      "operation": "nodes.build",
+      "duration": 10.699999928474426,
+      "object": "trunk instances #637",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "15",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 322,
+      "time": 2865.399999976158,
+      "operation": "nodes.build",
+      "duration": 6.600000023841858,
+      "object": "tree instances #638",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "11",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 323,
+      "time": 2874.6999999284744,
+      "operation": "nodes.build",
+      "duration": 5,
+      "object": "tree instances #639",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "14",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 325,
+      "time": 2890.600000023842,
+      "operation": "nodes.build",
+      "duration": 5.400000095367432,
+      "object": "rock instances #641",
+      "material": "MeshStandardNodeMaterial #25",
+      "geometry": "75",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 326,
+      "time": 2900.1999999284744,
+      "operation": "nodes.build",
+      "duration": 4.699999928474426,
+      "object": "grass instances #642",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "53",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 327,
+      "time": 2908.2999999523163,
+      "operation": "nodes.build",
+      "duration": 4.5,
+      "object": "grass instances #643",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "64",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 328,
+      "time": 2918.6999999284744,
+      "operation": "nodes.build",
+      "duration": 5,
+      "object": "grass instances #644",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "70",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 329,
+      "time": 2930,
+      "operation": "nodes.build",
+      "duration": 5,
+      "object": "bush instances #645",
+      "material": "MeshStandardNodeMaterial #26",
+      "geometry": "76",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 331,
+      "time": 2949,
+      "operation": "nodes.build",
+      "duration": 8.399999976158142,
+      "object": "tree instances #706",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "7",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 332,
+      "time": 2957.899999976158,
+      "operation": "nodes.build",
+      "duration": 4.799999952316284,
+      "object": "trunk instances #707",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "15",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 333,
+      "time": 2965.100000023842,
+      "operation": "nodes.build",
+      "duration": 4,
+      "object": "tree instances #708",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "11",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 334,
+      "time": 2971.5,
+      "operation": "nodes.build",
+      "duration": 4.200000047683716,
+      "object": "tree instances #709",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "14",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 335,
+      "time": 2982.6999999284744,
+      "operation": "nodes.build",
+      "duration": 4.299999952316284,
+      "object": "trunk instances #710",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "72",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 338,
+      "time": 3002.100000023842,
+      "operation": "nodes.build",
+      "duration": 4,
+      "object": "grass instances #713",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "70",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 342,
+      "time": 3024.899999976158,
+      "operation": "nodes.build",
+      "duration": 4.399999976158142,
+      "object": "edible-plant instances #717",
+      "material": "MeshStandardNodeMaterial #29",
+      "geometry": "89",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 343,
+      "time": 3031.5,
+      "operation": "nodes.build",
+      "duration": 4.700000047683716,
+      "object": "tree instances #547",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "22",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 344,
+      "time": 3039.100000023842,
+      "operation": "nodes.build",
+      "duration": 4.200000047683716,
+      "object": "trunk instances #548",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "15",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 349,
+      "time": 3074.899999976158,
+      "operation": "nodes.build",
+      "duration": 7.799999952316284,
+      "object": "trunk instances #605",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "15",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 352,
+      "time": 3097.5,
+      "operation": "nodes.build",
+      "duration": 4.399999976158142,
+      "object": "bush instances #608",
+      "material": "MeshStandardNodeMaterial #26",
+      "geometry": "76",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 353,
+      "time": 3104.7999999523163,
+      "operation": "nodes.build",
+      "duration": 4.100000023841858,
+      "object": "tree instances #528",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "11",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 354,
+      "time": 3113.2999999523163,
+      "operation": "nodes.build",
+      "duration": 5.199999928474426,
+      "object": "trunk instances #529",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "15",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 357,
+      "time": 3134.7999999523163,
+      "operation": "nodes.build",
+      "duration": 4.899999976158142,
+      "object": "grass instances #532",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "53",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 358,
+      "time": 3143.1999999284744,
+      "operation": "nodes.build",
+      "duration": 4.5,
+      "object": "grass instances #533",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "70",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 359,
+      "time": 3154.5,
+      "operation": "nodes.build",
+      "duration": 4,
+      "object": "grass instances #534",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "71",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 363,
+      "time": 3182.2999999523163,
+      "operation": "nodes.build",
+      "duration": 6.699999928474426,
+      "object": "trunk instances #685",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "15",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 364,
+      "time": 3189.100000023842,
+      "operation": "nodes.build",
+      "duration": 4.200000047683716,
+      "object": "tree instances #686",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "11",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 368,
+      "time": 3214.1999999284744,
+      "operation": "nodes.build",
+      "duration": 4.399999976158142,
+      "object": "grass instances #690",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "53",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 373,
+      "time": 3251.399999976158,
+      "operation": "nodes.build",
+      "duration": 4.700000047683716,
+      "object": "tree instances #735",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "22",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 374,
+      "time": 3262.600000023842,
+      "operation": "nodes.build",
+      "duration": 6.800000071525574,
+      "object": "trunk instances #736",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "15",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 375,
+      "time": 3271.1999999284744,
+      "operation": "nodes.build",
+      "duration": 4.5,
+      "object": "rock instances #737",
+      "material": "MeshStandardNodeMaterial #25",
+      "geometry": "75",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 376,
+      "time": 3285.399999976158,
+      "operation": "nodes.build",
+      "duration": 8.399999976158142,
+      "object": "grass instances #738",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "70",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 377,
+      "time": 3294,
+      "operation": "nodes.build",
+      "duration": 5.300000071525574,
+      "object": "bush instances #739",
+      "material": "MeshStandardNodeMaterial #26",
+      "geometry": "76",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 378,
+      "time": 3302.6999999284744,
+      "operation": "nodes.build",
+      "duration": 4.899999976158142,
+      "object": "tree instances #669",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "22",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 379,
+      "time": 3310.2999999523163,
+      "operation": "nodes.build",
+      "duration": 4.600000023841858,
+      "object": "trunk instances #670",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "15",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 381,
+      "time": 3326.399999976158,
+      "operation": "nodes.build",
+      "duration": 4.100000023841858,
+      "object": "grass instances #672",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "70",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 383,
+      "time": 3340.2999999523163,
+      "operation": "nodes.build",
+      "duration": 4.5,
+      "object": "tree instances #766",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "22",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 384,
+      "time": 3348.399999976158,
+      "operation": "nodes.build",
+      "duration": 4.700000047683716,
+      "object": "trunk instances #767",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "15",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 386,
+      "time": 3361.2999999523163,
+      "operation": "nodes.build",
+      "duration": 4.5,
+      "object": "grass instances #769",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "70",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 388,
+      "time": 3375.399999976158,
+      "operation": "nodes.build",
+      "duration": 4.299999952316284,
+      "object": "tree instances #653",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "7",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 389,
+      "time": 3382.6999999284744,
+      "operation": "nodes.build",
+      "duration": 4.599999904632568,
+      "object": "trunk instances #654",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "15",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 390,
+      "time": 3394,
+      "operation": "nodes.build",
+      "duration": 8,
+      "object": "tree instances #655",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "11",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 391,
+      "time": 3404.2999999523163,
+      "operation": "nodes.build",
+      "duration": 4.5,
+      "object": "tree instances #656",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "14",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 393,
+      "time": 3419.600000023842,
+      "operation": "nodes.build",
+      "duration": 5.5,
+      "object": "grass instances #658",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "53",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 394,
+      "time": 3427.7999999523163,
+      "operation": "nodes.build",
+      "duration": 4.799999952316284,
+      "object": "grass instances #659",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "70",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 395,
+      "time": 3435.399999976158,
+      "operation": "nodes.build",
+      "duration": 4.799999952316284,
+      "object": "grass instances #660",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "71",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 396,
+      "time": 3442.5,
+      "operation": "nodes.build",
+      "duration": 4.200000047683716,
+      "object": "bush instances #661",
+      "material": "MeshStandardNodeMaterial #26",
+      "geometry": "76",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 397,
+      "time": 3449.6999999284744,
+      "operation": "nodes.build",
+      "duration": 4,
+      "object": "berries instances #662",
+      "material": "MeshStandardNodeMaterial #27",
+      "geometry": "87",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 398,
+      "time": 3457.2999999523163,
+      "operation": "nodes.build",
+      "duration": 4.899999976158142,
+      "object": "edible-plant instances #663",
+      "material": "MeshStandardNodeMaterial #29",
+      "geometry": "89",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 400,
+      "time": 3470.7999999523163,
+      "operation": "nodes.build",
+      "duration": 4.399999976158142,
+      "object": "trunk instances #778",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "15",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 402,
+      "time": 3483.6999999284744,
+      "operation": "nodes.build",
+      "duration": 4.299999952316284,
+      "object": "grass instances #780",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "64",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 403,
+      "time": 3490.1999999284744,
+      "operation": "nodes.build",
+      "duration": 4,
+      "object": "grass instances #781",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "70",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 404,
+      "time": 3502.399999976158,
+      "operation": "nodes.build",
+      "duration": 8.399999976158142,
+      "object": "bush instances #782",
+      "material": "MeshStandardNodeMaterial #26",
+      "geometry": "76",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 405,
+      "time": 3510.1999999284744,
+      "operation": "nodes.build",
+      "duration": 4.599999904632568,
+      "object": "tree instances #835",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "7",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 406,
+      "time": 3517.899999976158,
+      "operation": "nodes.build",
+      "duration": 4.799999952316284,
+      "object": "trunk instances #836",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "15",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 407,
+      "time": 3525.100000023842,
+      "operation": "nodes.build",
+      "duration": 4.700000047683716,
+      "object": "tree instances #837",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "11",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 408,
+      "time": 3532.100000023842,
+      "operation": "nodes.build",
+      "duration": 4.300000071525574,
+      "object": "tree instances #838",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "14",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 409,
+      "time": 3541.6999999284744,
+      "operation": "nodes.build",
+      "duration": 6.899999976158142,
+      "object": "trunk instances #839",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "72",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 411,
+      "time": 3555.899999976158,
+      "operation": "nodes.build",
+      "duration": 4.5,
+      "object": "grass instances #841",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "53",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 412,
+      "time": 3563.5,
+      "operation": "nodes.build",
+      "duration": 4.700000047683716,
+      "object": "grass instances #842",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "70",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 413,
+      "time": 3570.899999976158,
+      "operation": "nodes.build",
+      "duration": 4.799999952316284,
+      "object": "grass instances #843",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "71",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 414,
+      "time": 3578,
+      "operation": "nodes.build",
+      "duration": 4.300000071525574,
+      "object": "bush instances #844",
+      "material": "MeshStandardNodeMaterial #26",
+      "geometry": "76",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 415,
+      "time": 3584.600000023842,
+      "operation": "nodes.build",
+      "duration": 4.100000023841858,
+      "object": "berries instances #845",
+      "material": "MeshStandardNodeMaterial #27",
+      "geometry": "87",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 416,
+      "time": 3591.6999999284744,
+      "operation": "nodes.build",
+      "duration": 4.299999952316284,
+      "object": "edible-plant instances #846",
+      "material": "MeshStandardNodeMaterial #29",
+      "geometry": "89",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 417,
+      "time": 3599.2999999523163,
+      "operation": "nodes.build",
+      "duration": 4.699999928474426,
+      "object": "tree instances #724",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "22",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 418,
+      "time": 3612.1999999284744,
+      "operation": "nodes.build",
+      "duration": 9.5,
+      "object": "trunk instances #725",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "15",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 419,
+      "time": 3620.7999999523163,
+      "operation": "nodes.build",
+      "duration": 4.399999976158142,
+      "object": "rock instances #726",
+      "material": "MeshStandardNodeMaterial #25",
+      "geometry": "75",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 420,
+      "time": 3628.7999999523163,
+      "operation": "nodes.build",
+      "duration": 4.5,
+      "object": "grass instances #727",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "70",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 421,
+      "time": 3637,
+      "operation": "nodes.build",
+      "duration": 5,
+      "object": "bush instances #728",
+      "material": "MeshStandardNodeMaterial #26",
+      "geometry": "76",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 422,
+      "time": 3646.100000023842,
+      "operation": "nodes.build",
+      "duration": 4.600000023841858,
+      "object": "tree instances #797",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "22",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 423,
+      "time": 3653.899999976158,
+      "operation": "nodes.build",
+      "duration": 4.799999952316284,
+      "object": "trunk instances #798",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "15",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 425,
+      "time": 3666.600000023842,
+      "operation": "nodes.build",
+      "duration": 4.400000095367432,
+      "object": "grass instances #800",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "70",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 426,
+      "time": 3673.399999976158,
+      "operation": "nodes.build",
+      "duration": 4,
+      "object": "bush instances #801",
+      "material": "MeshStandardNodeMaterial #26",
+      "geometry": "76",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 427,
+      "time": 3681,
+      "operation": "nodes.build",
+      "duration": 4.800000071525574,
+      "object": "tree instances #808",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "22",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 428,
+      "time": 3688.5,
+      "operation": "nodes.build",
+      "duration": 4.800000071525574,
+      "object": "trunk instances #809",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "15",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 429,
+      "time": 3695.7999999523163,
+      "operation": "nodes.build",
+      "duration": 4.399999976158142,
+      "object": "rock instances #810",
+      "material": "MeshStandardNodeMaterial #25",
+      "geometry": "75",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 430,
+      "time": 3703.1999999284744,
+      "operation": "nodes.build",
+      "duration": 4.5,
+      "object": "grass instances #811",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "70",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 431,
+      "time": 3711.100000023842,
+      "operation": "nodes.build",
+      "duration": 4.700000047683716,
+      "object": "bush instances #812",
+      "material": "MeshStandardNodeMaterial #26",
+      "geometry": "76",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 432,
+      "time": 3719.5,
+      "operation": "nodes.build",
+      "duration": 5.100000023841858,
+      "object": "tree instances #746",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "7",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 433,
+      "time": 3731.399999976158,
+      "operation": "nodes.build",
+      "duration": 5.399999976158142,
+      "object": "trunk instances #747",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "15",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 434,
+      "time": 3741,
+      "operation": "nodes.build",
+      "duration": 5.300000071525574,
+      "object": "tree instances #748",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "11",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 435,
+      "time": 3750,
+      "operation": "nodes.build",
+      "duration": 5.399999976158142,
+      "object": "tree instances #749",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "14",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 436,
+      "time": 3760.2999999523163,
+      "operation": "nodes.build",
+      "duration": 6.699999928474426,
+      "object": "trunk instances #750",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "72",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 437,
+      "time": 3770.1999999284744,
+      "operation": "nodes.build",
+      "duration": 4.5,
+      "object": "rock instances #751",
+      "material": "MeshStandardNodeMaterial #25",
+      "geometry": "75",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 438,
+      "time": 3778.7999999523163,
+      "operation": "nodes.build",
+      "duration": 5,
+      "object": "grass instances #752",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "53",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 439,
+      "time": 3786.399999976158,
+      "operation": "nodes.build",
+      "duration": 4.600000023841858,
+      "object": "grass instances #753",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "70",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 442,
+      "time": 3806.399999976158,
+      "operation": "nodes.build",
+      "duration": 4.5,
+      "object": "berries instances #756",
+      "material": "MeshStandardNodeMaterial #27",
+      "geometry": "87",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 443,
+      "time": 3813.5,
+      "operation": "nodes.build",
+      "duration": 4.100000023841858,
+      "object": "edible-plant instances #757",
+      "material": "MeshStandardNodeMaterial #29",
+      "geometry": "89",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 444,
+      "time": 3822.6999999284744,
+      "operation": "nodes.build",
+      "duration": 4.099999904632568,
+      "object": "tree instances #853",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "22",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 447,
+      "time": 3844.1999999284744,
+      "operation": "nodes.build",
+      "duration": 6.899999976158142,
+      "object": "grass instances #856",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "70",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 448,
+      "time": 3851.600000023842,
+      "operation": "nodes.build",
+      "duration": 4.200000047683716,
+      "object": "bush instances #857",
+      "material": "MeshStandardNodeMaterial #26",
+      "geometry": "76",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 449,
+      "time": 3858.6999999284744,
+      "operation": "nodes.build",
+      "duration": 4.099999904632568,
+      "object": "tree instances #816",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "22",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 450,
+      "time": 3865.5,
+      "operation": "nodes.build",
+      "duration": 4.5,
+      "object": "trunk instances #817",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "15",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 452,
+      "time": 3878.399999976158,
+      "operation": "nodes.build",
+      "duration": 4.299999952316284,
+      "object": "grass instances #819",
+      "material": "MeshStandardNodeMaterial #22",
+      "geometry": "70",
+      "category": "Vegetation"
+    },
+    {
+      "frame": 453,
+      "time": 3885.7999999523163,
+      "operation": "nodes.build",
+      "duration": 4.799999952316284,
+      "object": "bush instances #820",
+      "material": "MeshStandardNodeMaterial #26",
+      "geometry": "76",
+      "category": "Vegetation"
+    }
+  ]
+}

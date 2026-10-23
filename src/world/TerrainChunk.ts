@@ -6,6 +6,7 @@ import { RiverSpringMeshes } from "./RiverSpringMeshes";
 import { inlandWaterGeometry } from "./SurfaceMaterials";
 import { VegetationModels, type VegetationModel } from "./VegetationModels";
 import { terrainGeometry } from "./TerrainGeometry";
+import { VegetationBatchPool } from "./VegetationBatchPool";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { FoodKind } from "../survival/SurvivalService";
 import * as THREE from "three/webgpu";
@@ -63,6 +64,7 @@ function berryGeometry(): THREE.BufferGeometry {
 
 /** Geometry/materials shared by every chunk; only instance buffers are chunk-local. */
 export class DetailResources {
+  readonly batches = new VegetationBatchPool();
   readonly vegetation = new VegetationModels();
   private fadeStart = uniform(180);
   private fadeEnd = uniform(256);
@@ -173,6 +175,7 @@ export class DetailResources {
       vegetationWeather(this.materials[kind]);
   }
   dispose(): void {
+    this.batches.dispose();
     this.vegetation.dispose();
     Object.values(this.geometries).forEach((g) => g.dispose());
     Object.values(this.materials).forEach((m) => m.dispose());
@@ -194,6 +197,15 @@ export class TerrainChunk {
   private waterMesh: THREE.Mesh | null = null;
   private geometry: THREE.BufferGeometry;
   private instances: THREE.InstancedMesh[] = [];
+  private batchesToBuild = new Map<
+    string,
+    {
+      kind: DetailKind | "trunk";
+      items: Detail[];
+      ids: string[];
+      models: (VegetationModel | undefined)[];
+    }
+  >();
   private instanceIds = new Map<THREE.Object3D, string[]>();
   private instanceAddresses = new Map<
     string,
@@ -207,7 +219,7 @@ export class TerrainChunk {
     z: number,
     size: number,
     material: THREE.Material,
-    resources: DetailResources,
+    private resources: DetailResources,
     seed = "alpine-2408",
     isRemoved: (id: string) => boolean = () => false,
     isFoodRemoved: (id: string) => boolean = () => false,
@@ -219,6 +231,8 @@ export class TerrainChunk {
     this.terrainMesh = new THREE.Mesh(this.geometry, material);
     this.group.add(this.terrainMesh);
     this.group.position.set(x * size, 0, z * size);
+    this.group.updateMatrix();
+    this.group.matrixAutoUpdate = false;
     this.springMeshes = new RiverSpringMeshes(
       this.group,
       data.riverSprings ?? [],
@@ -325,6 +339,15 @@ export class TerrainChunk {
         if (kind === "tree") this.addInstances("trunk", items, resources, ids);
       }
     }
+    for (const batch of this.batchesToBuild.values())
+      this.createInstances(
+        batch.kind,
+        batch.items,
+        resources,
+        batch.ids,
+        batch.models,
+      );
+    this.batchesToBuild.clear();
     for (const id of this.foodInstances.keys())
       if (isFoodRemoved(id)) this.setFoodRemoved(id, true);
     this.group.updateMatrixWorld(true);
@@ -336,15 +359,36 @@ export class TerrainChunk {
     ids: string[],
     model?: VegetationModel,
   ): void {
+    const geometry = model?.geometry ?? resources.geometries[kind],
+      material = model?.material ?? resources.materials[kind],
+      key = `${kind}:${geometry.id}:${material.uuid}`;
+    let batch = this.batchesToBuild.get(key);
+    if (!batch) {
+      batch = { kind, items: [], ids: [], models: [] };
+      this.batchesToBuild.set(key, batch);
+    }
+    for (let i = 0; i < items.length; i++) {
+      batch.items.push(items[i]);
+      batch.ids.push(ids[i]);
+      batch.models.push(model);
+    }
+  }
+  private createInstances(
+    kind: DetailKind | "trunk",
+    items: Detail[],
+    resources: DetailResources,
+    ids: string[],
+    models: (VegetationModel | undefined)[],
+  ): void {
+    const model = models[0];
     // Three's InstanceNode uses count-sized uniform arrays for <=1000 instances.
     // A different vegetation count then produces a new shader/pipeline per chunk.
     // >1000 selects instanced vertex attributes, keeping shader source independent
     // of population. Only mesh.count instances are actually submitted for drawing.
-    const capacity = Math.max(1024, items.length);
-    const mesh = new THREE.InstancedMesh(
+    const mesh = resources.batches.acquire(
       model?.geometry ?? resources.geometries[kind],
       model?.material ?? resources.materials[kind],
-      capacity,
+      items.length,
     );
     profileObject(
       mesh,
@@ -359,9 +403,10 @@ export class TerrainChunk {
       `${kind} instances`,
     );
     mesh.count = items.length;
-    const dummy = new THREE.Object3D(),
+    const dummy = this.dummy,
       color = new THREE.Color();
     items.forEach((d, i) => {
+      const model = models[i];
       dummy.position.set(d.x, d.y, d.z);
       dummy.rotation.set(0, d.rotation, kind === "rock" ? d.tint * 0.5 : 0);
       dummy.scale.set(d.scale, d.scale * (0.8 + d.tint * 0.4), d.scale);
@@ -375,6 +420,10 @@ export class TerrainChunk {
       if (model) color.copy(model.color).multiplyScalar(0.85 + d.tint * 0.3);
       mesh.setColorAt(i, color);
     });
+    mesh.instanceMatrix.addUpdateRange(0, items.length * 16);
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor!.addUpdateRange(0, items.length * 3);
+    mesh.instanceColor!.needsUpdate = true;
     mesh.computeBoundingSphere();
     if (kind !== "grass") {
       if (!["berries", "mushrooms", "edible-plant"].includes(kind)) {
@@ -452,7 +501,8 @@ export class TerrainChunk {
     this.group.removeFromParent();
     this.geometry.dispose();
     this.waterGeometry?.dispose();
-    this.instances.forEach((mesh) => mesh.dispose());
+    this.instances.forEach((mesh) => this.resources.batches.release(mesh));
+    this.instances.length = 0;
     this.foodInstances.clear();
     this.resourceInstances.clear();
     this.instanceAddresses.clear();

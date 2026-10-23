@@ -1,0 +1,234 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Dense forest batching A/B</title>
+  </head>
+  <body style="margin: 0; background: #111; color: white">
+    <canvas></canvas>
+    <pre
+      id="status"
+      style="
+        position: fixed;
+        top: 0;
+        left: 0;
+        background: #111d;
+        white-space: pre-wrap;
+        max-width: 600px;
+      "
+    ></pre>
+    <button id="capture" style="position: fixed; right: 12px; top: 12px">
+      Hide metrics
+    </button>
+    <script type="module">
+      import * as THREE from "three/webgpu";
+      import {
+        TerrainChunk,
+        DetailResources,
+      } from "/src/world/TerrainChunk.ts";
+      import { Sky } from "/src/world/Sky.ts";
+      import { createRenderer } from "/src/core/Renderer.ts";
+      import { RendererMetricsCollector } from "/src/profiling/RendererMetrics.ts";
+      import { seededRandom } from "/src/utils/SeededRandom.ts";
+      const renderer = await createRenderer(document.querySelector("canvas"));
+      renderer.setPixelRatio(1);
+      renderer.setSize(2560, 1305);
+      renderer.domElement.style = "width:100vw;height:100vh";
+      const camera = new THREE.PerspectiveCamera(65, 2560 / 1305, 0.1, 30000);
+      camera.position.set(180, 300, 620);
+      camera.lookAt(0, 30, 0);
+      const resources = new DetailResources();
+      resources.updateFade(10000, true);
+      const terrain = new THREE.MeshStandardNodeMaterial({
+          color: "#8a9a65",
+          roughness: 1,
+        }),
+        before = new THREE.Scene(),
+        after = new THREE.Scene(),
+        sky0 = new Sky(before),
+        sky1 = new Sky(after);
+      sky0.update(camera, 9);
+      sky1.update(camera, 9);
+      const species = ["pine", "oak", "birch", "autumn"],
+        chunks = [],
+        oldMeshes = [],
+        random = seededRandom("dense-forest-parity");
+      for (let z = -3; z <= 3; z++)
+        for (let x = -3; x <= 3; x++) {
+          const details = Array.from({ length: 36 }, (_, i) => ({
+            kind: "tree",
+            species: species[i % 4],
+            x: 14 + (i % 6) * 20,
+            y: 0,
+            z: 14 + Math.floor(i / 6) * 20,
+            scale: 0.9 + random() * 0.3,
+            rotation: random() * Math.PI * 2,
+            tint: random(),
+            spawnIndex: i,
+          }));
+          const data = {
+            positions: new Float32Array([
+              0, 0, 0, 128, 0, 0, 0, 0, 128, 128, 0, 128,
+            ]),
+            normals: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]),
+            colors: new Float32Array(12).fill(1),
+            indices: new Uint32Array([0, 2, 1, 1, 2, 3]),
+            gridResolution: 1,
+            details,
+          };
+          const chunk = new TerrainChunk(
+            data,
+            x,
+            z,
+            128,
+            terrain,
+            resources,
+            "dense",
+            () => false,
+            () => false,
+            2,
+          );
+          chunks.push(chunk);
+          after.add(chunk.group);
+          const root = new THREE.Group();
+          root.position.set(x * 128, 0, z * 128);
+          root.matrixAutoUpdate = false;
+          root.updateMatrix();
+          root.add(new THREE.Mesh(chunk.terrainMesh.geometry, terrain));
+          before.add(root);
+          // Reference: the original per-species leaf/trunk batches, using identical models and instance data.
+          for (const kind of species)
+            for (const part of ["leaves", "trunk"]) {
+              const selected = details.filter((d) => d.species === kind),
+                model = resources.vegetation.trees[kind][part],
+                mesh = new THREE.InstancedMesh(
+                  model.geometry,
+                  model.material,
+                  1024,
+                ),
+                dummy = new THREE.Object3D(),
+                color = new THREE.Color();
+              mesh.count = selected.length;
+              selected.forEach((d, i) => {
+                dummy.position.set(d.x, d.y, d.z);
+                dummy.rotation.set(0, d.rotation, 0);
+                dummy.scale.set(
+                  d.scale,
+                  d.scale * (0.8 + d.tint * 0.4),
+                  d.scale,
+                );
+                dummy.updateMatrix();
+                mesh.setMatrixAt(i, dummy.matrix);
+                color.copy(model.color).multiplyScalar(0.85 + d.tint * 0.3);
+                mesh.setColorAt(i, color);
+              });
+              mesh.computeBoundingSphere();
+              if (mesh.boundingSphere) mesh.boundingSphere.radius += 1;
+              root.add(mesh);
+              oldMeshes.push(mesh);
+            }
+        }
+      const status = document.querySelector("#status"),
+        collector = new RendererMetricsCollector(renderer);
+      document.querySelector("#capture").onclick = () =>
+        (status.hidden = !status.hidden);
+      // Warm both real render contexts before timing. No gameplay/streaming/profiler UI in this component test.
+      renderer.render(before, camera);
+      renderer.render(after, camera);
+      const target = renderer.getRenderTarget(),
+        buffer = renderer._frameBufferTarget;
+      if (buffer) renderer.setRenderTarget(buffer);
+      await renderer.compileAsync(before, camera);
+      await renderer.compileAsync(after, camera);
+      renderer.setRenderTarget(target);
+      let phase = 0,
+        warm = performance.now() + 3000,
+        last = performance.now(),
+        id = 0,
+        lastGpu = -1,
+        rows = [],
+        gpus = [],
+        reports = [];
+      const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length,
+        pct = (a, p) => [...a].sort((a, b) => a - b)[Math.floor(a.length * p)];
+      function frame(now) {
+        const dt = now - last;
+        last = now;
+        const merged = phase % 2 === 1,
+          scene = merged ? after : before;
+        collector.beforeRender(now, true, ++id);
+        renderer.info.reset();
+        const t = performance.now();
+        renderer.render(scene, camera);
+        const cpu = performance.now() - t;
+        collector.afterRender();
+        const m = collector.snapshot();
+        if (now > warm) {
+          rows.push({ dt, cpu, draws: m.draws, triangles: m.triangles });
+          if (m.gpuFrame !== lastGpu && m.gpu !== null) {
+            gpus.push(m.gpu);
+            lastGpu = m.gpuFrame;
+          }
+        }
+        status.textContent = JSON.stringify(
+          {
+            phase,
+            merged,
+            seconds: Math.round((now - warm) / 1000),
+            trees: 49 * 36,
+          },
+          null,
+          2,
+        );
+        if (now - warm > 8000) {
+          reports.push({
+            merged,
+            fps: 1000 / mean(rows.map((r) => r.dt)),
+            cpuSubmitMs: mean(rows.map((r) => r.cpu)),
+            gpuMs: gpus.length ? mean(gpus) : null,
+            draws: mean(rows.map((r) => r.draws)),
+            triangles: mean(rows.map((r) => r.triangles)),
+            p95: pct(
+              rows.map((r) => r.dt),
+              0.95,
+            ),
+            p99: pct(
+              rows.map((r) => r.dt),
+              0.99,
+            ),
+            over50: rows.filter((r) => r.dt > 50).length,
+          });
+          phase++;
+          warm = now + 2000;
+          rows = [];
+          gpus = [];
+          if (phase === 4) {
+            status.dataset.complete = "true";
+            status.textContent = JSON.stringify(
+              {
+                type: "synthetic dense forest; real game models and TerrainChunk; reference uses previous per-species grouping",
+                dimensions: [2560, 1305],
+                trees: 49 * 36,
+                chunks: 49,
+                backend: m.backend,
+                reports,
+              },
+              null,
+              2,
+            );
+            collector.dispose();
+            for (const c of chunks) c.dispose();
+            for (const m of oldMeshes) m.dispose();
+            resources.dispose();
+            terrain.dispose();
+            sky0.dispose();
+            sky1.dispose();
+            renderer.dispose();
+            return;
+          }
+        }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>

@@ -3,8 +3,10 @@ import { profiler } from "../profiling/PerformanceProfiler";
 
 /** Spread first-use TSL graph builds across frames before streamed vegetation is visible. */
 export class RenderPreparation {
-  private queue = new Set<THREE.InstancedMesh>();
-  private inFlight: THREE.InstancedMesh | null = null;
+  private queue = new Map<THREE.InstancedMesh, number>();
+  private inFlight: { mesh: THREE.InstancedMesh; lease: number } | null = null;
+  private prepared = new WeakMap<THREE.InstancedMesh, string>();
+  readonly stats = { compiled: 0, reused: 0 };
   private epoch = 0;
   private dead = false;
   private frustum = new THREE.Frustum();
@@ -25,10 +27,20 @@ export class RenderPreparation {
     root.traverse((object) => {
       const mesh = object as THREE.InstancedMesh;
       if (mesh.isInstancedMesh && mesh.visible && !this.queue.has(mesh)) {
+        if (this.prepared.get(mesh) === this.signature(mesh)) {
+          this.stats.reused++;
+          return;
+        }
         mesh.visible = false;
-        this.queue.add(mesh);
+        this.queue.set(mesh, Number(mesh.userData.vegetationLease ?? 0));
       }
     });
+  }
+  private signature(mesh: THREE.InstancedMesh): string {
+    const materials = Array.isArray(mesh.material)
+      ? mesh.material
+      : [mesh.material];
+    return `${mesh.geometry.id}:${materials.map((m) => `${m.uuid}/${m.version}`).join(",")}:${this.scene.fog?.constructor.name ?? "none"}:${this.scene.environment?.id ?? 0}`;
   }
   private attached(mesh: THREE.Object3D): boolean {
     let root: THREE.Object3D = mesh;
@@ -36,6 +48,8 @@ export class RenderPreparation {
     return root === this.scene;
   }
   update(): void {
+    profiler.setCounter("render.preparation.compiled", this.stats.compiled);
+    profiler.setCounter("render.preparation.reused", this.stats.reused);
     if (this.dead || !this.enabled || this.inFlight || !this.queue.size) return;
     this.camera.updateMatrixWorld();
     this.matrix.multiplyMatrices(
@@ -48,9 +62,18 @@ export class RenderPreparation {
     );
     let selected: THREE.InstancedMesh | null = null,
       best = Infinity;
-    for (const mesh of this.queue) {
-      if (!this.attached(mesh)) {
+    for (const [mesh, lease] of this.queue) {
+      if (
+        !this.attached(mesh) ||
+        Number(mesh.userData.vegetationLease ?? 0) !== lease
+      ) {
         this.queue.delete(mesh);
+        continue;
+      }
+      if (this.prepared.get(mesh) === this.signature(mesh)) {
+        this.queue.delete(mesh);
+        mesh.visible = true;
+        this.stats.reused++;
         continue;
       }
       mesh.getWorldPosition(this.position);
@@ -64,9 +87,12 @@ export class RenderPreparation {
     }
     if (!selected) return;
     const mesh = selected,
-      epoch = this.epoch;
+      epoch = this.epoch,
+      lease = this.queue.get(mesh)!,
+      signature = this.signature(mesh);
     this.queue.delete(mesh);
-    this.inFlight = mesh;
+    const job = { mesh, lease };
+    this.inFlight = job;
     const cameraMask = this.camera.layers.mask,
       meshMask = mesh.layers.mask,
       cull = mesh.frustumCulled,
@@ -107,6 +133,12 @@ export class RenderPreparation {
       this.renderer.setRenderTarget(target);
     }
     void promise
+      .then(() => {
+        if (epoch === this.epoch && !this.dead) {
+          this.prepared.set(mesh, signature);
+          this.stats.compiled++;
+        }
+      })
       .catch((error) => {
         if (epoch === this.epoch && !this.dead) {
           this.failures++;
@@ -118,16 +150,30 @@ export class RenderPreparation {
       })
       .finally(() => {
         if (epoch !== this.epoch || this.dead) return;
-        if (this.attached(mesh)) mesh.visible = true;
-        this.inFlight = null;
+        if (
+          this.attached(mesh) &&
+          Number(mesh.userData.vegetationLease ?? 0) === lease
+        )
+          mesh.visible = true;
+        if (this.inFlight === job) this.inFlight = null;
       });
   }
   clear(): void {
     this.epoch++;
-    for (const mesh of this.queue) if (this.attached(mesh)) mesh.visible = true;
+    for (const [mesh, lease] of this.queue)
+      if (
+        this.attached(mesh) &&
+        Number(mesh.userData.vegetationLease ?? 0) === lease
+      )
+        mesh.visible = true;
     this.queue.clear();
-    if (this.inFlight && this.attached(this.inFlight))
-      this.inFlight.visible = true;
+    if (
+      this.inFlight &&
+      this.attached(this.inFlight.mesh) &&
+      Number(this.inFlight.mesh.userData.vegetationLease ?? 0) ===
+        this.inFlight.lease
+    )
+      this.inFlight.mesh.visible = true;
     this.inFlight = null;
   }
   dispose(): void {

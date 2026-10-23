@@ -1,5 +1,6 @@
 import * as THREE from "three/webgpu";
 import { ChunkManager } from "./ChunkManager";
+import { DistantTerrain } from "./DistantTerrain";
 import { TerrainGenerator } from "./TerrainGenerator";
 import { Water } from "./Water";
 import { Sky } from "./Sky";
@@ -20,6 +21,9 @@ export class World {
   } | null = null;
   readonly fog: SceneFog;
   readonly chunks: ChunkManager;
+  readonly distant: DistantTerrain;
+  private coverageRevision = -1;
+  private coverage: string[] = [];
   generator: TerrainGenerator;
   private water: Water;
   private sky: Sky;
@@ -30,6 +34,8 @@ export class World {
     this.fog = new SceneFog(scene);
     this.generator = new TerrainGenerator(config);
     this.chunks = new ChunkManager(scene, config);
+    this.distant = new DistantTerrain(scene, config);
+    this.chunks.previousTerrain = (x, z) => this.distant.transitionData(x, z);
     this.water = new Water(scene);
     this.sky = new Sky(scene);
     this.applyAppearance();
@@ -37,10 +43,12 @@ export class World {
   regenerate(): void {
     this.generator = new TerrainGenerator(this.config);
     this.chunks.reset();
+    this.distant.reset();
     this.applyAppearance();
   }
   applyAppearance(): void {
     this.chunks.applyAppearance();
+    this.distant.applyAppearance();
     const distance = this.config.chunkSize * this.config.renderDistance;
     if (this.config.fog)
       this.fog.surface("#dbe6dd", distance * 0.62, distance * 0.96);
@@ -48,6 +56,22 @@ export class World {
   }
   update(camera: THREE.Camera, hour = 9): void {
     this.chunks.update(camera.position);
+    if (this.coverageRevision !== this.chunks.revision) {
+      this.coverageRevision = this.chunks.revision;
+      this.coverage = [
+        ...this.chunks.chunks.keys(),
+        ...this.chunks.distantChunks.keys(),
+      ];
+      this.distant.vegetation.setNearCoverage(
+        new Set(this.chunks.chunks.keys()),
+      );
+    }
+    this.distant.update(camera.position, this.coverage, this.coverageRevision);
+    this.distant.vegetation.update(
+      camera.position,
+      performance.now(),
+      this.distant.queued > 0 || this.chunks.queued > 0,
+    );
     this.water.update(camera, this.config.seaLevel);
     this.sky.update(camera, hour, this.atmosphere, this.underground);
     const surfaceWater = this.underground < 0.01;
@@ -60,6 +84,12 @@ export class World {
       distance = this.config.chunkSize * this.config.renderDistance;
     if (performance.now() - this.waterMetricsAt > 1000) {
       this.waterMetricsAt = performance.now();
+      for (const [prefix, pool] of [
+        ["vegetation.pool", this.chunks.detailResources.batches],
+        ["forest.pool", this.distant.vegetation.batches],
+      ] as const)
+        for (const [key, value] of Object.entries(pool.stats))
+          profiler.setCounter(`${prefix}.${key}`, value);
       let meshes = 0,
         triangles = 0;
       for (const c of [
@@ -121,6 +151,7 @@ export class World {
   }
   dispose(): void {
     this.chunks.dispose();
+    this.distant.dispose();
     this.water.dispose();
     this.sky.dispose();
   }

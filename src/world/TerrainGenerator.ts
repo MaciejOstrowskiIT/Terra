@@ -55,9 +55,16 @@ export class TerrainGenerator implements WorldGenerator {
     z: number,
     details = true,
     segments = this.config.resolution,
+    visualOnly = false,
   ): ChunkData {
     if (this.implementation instanceof ContinentalGenerator)
-      return this.implementation.generateChunk(x, z, details, segments);
+      return this.implementation.generateChunk(
+        x,
+        z,
+        details,
+        segments,
+        visualOnly,
+      );
     let generator = this.implementation;
     if (segments !== this.config.resolution) {
       let lod = this.legacyLODs.get(segments);

@@ -1,0 +1,26 @@
+{
+  "radius": 32,
+  "travel": true,
+  "seed": "alpine-2408",
+  "dimensions": [
+    1280,
+    720
+  ],
+  "backend": "WebGPU",
+  "complete": true,
+  "samples": 2484,
+  "streamMs": 3241.599999976158,
+  "fps": 165.5492315689855,
+  "p95": 6.100000000002183,
+  "p99": 11.700000000000728,
+  "over50ms": 2,
+  "drawCalls": 255.36352657004832,
+  "triangles": 603460.2906602254,
+  "nearChunks": 41,
+  "farChunks": 16,
+  "horizonPatches": 82,
+  "horizonLastGenerationMs": 11.799999952316284,
+  "workerGenerationMeanMs": 4.6350710894824205,
+  "workerGenerationMaxMs": 35.60000002384186,
+  "attachFrameMaxMs": 55.89999999999998
+}

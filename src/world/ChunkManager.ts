@@ -36,7 +36,10 @@ export class ChunkManager {
   private nearMaterial = new THREE.MeshBasicNodeMaterial({ color: "#bfad6c" });
   private farMaterial = new THREE.MeshBasicNodeMaterial({ color: "#668d9d" });
   prepareData: (data: ChunkData, x: number, z: number) => void = () => {};
+  previousTerrain: (x: number, z: number) => ChunkData | undefined = () =>
+    undefined;
   generationMs = 0;
+  revision = 0;
   filterDetail: (detail: Detail, x: number, z: number) => boolean = () => true;
   prepareDetails: (details: Detail[], x: number, z: number) => Detail[] = (
     details,
@@ -54,6 +57,7 @@ export class ChunkManager {
   private nextId = 0;
   private center = "";
   private activeMorphs = 0;
+  private retiring = new Set<string>();
   private workerRestarts = 0;
   private disposed = false;
   pinnedPosition: THREE.Vector3 | null = null;
@@ -224,11 +228,15 @@ export class ChunkManager {
     this.resources.updateFade(
       Math.max(
         64,
-        ((this.config.detailDistance ?? 3) - 1) * this.config.chunkSize,
+        ((this.config.detailDistance ?? 3) - 1) *
+          this.config.chunkSize *
+          (this.config.objectDetail ?? 1),
       ),
       this.config.generatorVersion === 2,
     );
     let morphs = 0;
+    const collisionRadius =
+      (this.config.simulationDistance ?? 160) > 192 ? 2 : 1;
     const focus = this.pinnedPosition ?? position;
     for (const chunk of this.chunks.values())
       if (chunk.morph.active) {
@@ -236,11 +244,11 @@ export class ChunkManager {
           Math.abs(
             Math.floor(chunk.group.position.x / this.config.chunkSize) -
               Math.floor(focus.x / this.config.chunkSize),
-          ) <= 1 &&
+          ) <= collisionRadius &&
           Math.abs(
             Math.floor(chunk.group.position.z / this.config.chunkSize) -
               Math.floor(focus.z / this.config.chunkSize),
-          ) <= 1;
+          ) <= collisionRadius;
         chunk.morph.update(force);
         morphs++;
       }
@@ -259,18 +267,24 @@ export class ChunkManager {
       pz = this.pinnedPosition ? Math.floor(this.pinnedPosition.z / size) : cz;
     const radius = Math.max(
         2,
-        Math.min(16, Math.round(this.config.renderDistance)),
+        Math.min(
+          Math.min(6, Math.round(this.config.detailDistance ?? 3) + 1),
+          Math.round(this.config.renderDistance),
+        ),
       ),
       detail = Math.min(
         radius,
         Math.max(2, Math.round(this.config.detailDistance ?? 3)),
       );
-    const center = `${cx},${cz}:${radius}:${detail}:${this.pinnedPosition ? `${px},${pz}` : ""}`;
+    const physicalRadius =
+      (this.config.simulationDistance ?? 160) > 192 ? 2 : 1;
+    const center = `${cx},${cz}:${radius}:${detail}:${physicalRadius}:${this.pinnedPosition ? `${px},${pz}` : ""}`;
     if (center === this.center) {
       this.attachNext(position);
       return;
     }
     this.center = center;
+    const previous = new Map(this.wanted);
     this.wanted.clear();
     for (let dz = -radius; dz <= radius; dz++)
       for (let dx = -radius; dx <= radius; dx++) {
@@ -278,31 +292,23 @@ export class ChunkManager {
         if (distance > radius * radius + 1) continue;
         this.wanted.set(
           `${cx + dx},${cz + dz}`,
-          distance <= detail * detail + 1 ? "near" : "far",
+          distance <=
+            (previous.get(`${cx + dx},${cz + dz}`) === "near"
+              ? (detail + 0.6) ** 2
+              : detail * detail) +
+              1
+            ? "near"
+            : "far",
         );
       }
-    // Collision, resources and spawn support always keep the player's complete 3×3 neighborhood.
-    if (this.pinnedPosition)
-      for (let dz = -1; dz <= 1; dz++)
-        for (let dx = -1; dx <= 1; dx++)
-          this.wanted.set(`${px + dx},${pz + dz}`, "near");
-    for (const [key, chunk] of this.chunks)
-      if (!this.wanted.has(key)) {
-        profiler.measure("chunks.unload", () => {
-          this.onRemoved(key);
-          chunk.dispose();
-          this.chunks.delete(key);
-        });
-        profiler.count("terrain.unloaded");
-      }
-    for (const [key, chunk] of this.distantChunks)
-      if (!this.wanted.has(key)) {
-        profiler.measure("chunks.unload", () => {
-          chunk.dispose();
-          this.distantChunks.delete(key);
-        });
-        profiler.count("terrain.unloaded");
-      }
+    // Camera-following clients and debug flight both retain the complete collision neighborhood.
+    for (let dz = -physicalRadius; dz <= physicalRadius; dz++)
+      for (let dx = -physicalRadius; dx <= physicalRadius; dx++)
+        this.wanted.set(`${px + dx},${pz + dz}`, "near");
+    for (const key of this.chunks.keys())
+      if (!this.wanted.has(key)) this.retiring.add(key);
+    for (const key of this.distantChunks.keys())
+      if (!this.wanted.has(key)) this.retiring.add(key);
     for (const [id, response] of this.ready)
       if (
         this.wanted.get(`${response.x},${response.z}`) !== response.detailLevel
@@ -353,6 +359,26 @@ export class ChunkManager {
     this.attachNext(position);
   }
   private attachNext(position: THREE.Vector3): void {
+    const retirementStarted = performance.now();
+    let retired = 0;
+    for (const key of this.retiring) {
+      this.retiring.delete(key);
+      if (this.wanted.has(key)) continue;
+      const full = this.chunks.get(key),
+        far = this.distantChunks.get(key);
+      if (full) {
+        this.onRemoved(key);
+        full.dispose();
+        this.chunks.delete(key);
+      }
+      if (far) {
+        far.dispose();
+        this.distantChunks.delete(key);
+      }
+      this.revision++;
+      profiler.count("terrain.unloaded");
+      if (++retired >= 2 || performance.now() - retirementStarted > 2) break;
+    }
     let next: [string, ChunkResponse] | undefined,
       priority = Infinity;
     for (const entry of this.ready) {
@@ -422,8 +448,10 @@ export class ChunkManager {
             focus = this.pinnedPosition ?? position,
             size = this.config.chunkSize;
           const physical =
-            Math.abs(response.x - Math.floor(focus.x / size)) <= 1 &&
-            Math.abs(response.z - Math.floor(focus.z / size)) <= 1;
+            Math.abs(response.x - Math.floor(focus.x / size)) <=
+              ((this.config.simulationDistance ?? 160) > 192 ? 2 : 1) &&
+            Math.abs(response.z - Math.floor(focus.z / size)) <=
+              ((this.config.simulationDistance ?? 160) > 192 ? 2 : 1);
           if (old && !physical && this.activeMorphs < 4) {
             chunk.morph.begin(old.data, response.data, size);
             this.activeMorphs++;
@@ -458,6 +486,13 @@ export class ChunkManager {
           this.distantChunks.set(key, chunk);
           this.scene.add(chunk.mesh);
           const full = this.chunks.get(key);
+          if (!full && this.activeMorphs < 4) {
+            const previous = this.previousTerrain(response.x, response.z);
+            if (previous) {
+              chunk.morph.begin(previous, response.data, this.config.chunkSize);
+              this.activeMorphs++;
+            }
+          }
           if (full) {
             if (this.activeMorphs < 4) {
               chunk.morph.begin(
@@ -474,7 +509,10 @@ export class ChunkManager {
         }
       }
     }
-    if (next) this.applyAppearance();
+    if (next) {
+      this.revision++;
+      this.applyAppearance();
+    }
     this.dispatch();
   }
   applyAppearance(): void {
@@ -580,6 +618,8 @@ export class ChunkManager {
     }
   }
   reset(): void {
+    this.revision++;
+    this.retiring.clear();
     profiler.clearTasks("terrain");
     this.epoch++;
     this.center = "";

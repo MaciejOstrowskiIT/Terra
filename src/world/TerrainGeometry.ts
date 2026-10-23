@@ -74,6 +74,8 @@ export class DistantTerrainChunk {
     this.morph = new TerrainMorph(this.geometry);
     this.mesh = new THREE.Mesh(this.geometry, material);
     this.mesh.position.set(x * size, 0, z * size);
+    this.mesh.updateMatrix();
+    this.mesh.matrixAutoUpdate = false;
     this.springMeshes = new RiverSpringMeshes(
       this.mesh,
       data.riverSprings ?? [],

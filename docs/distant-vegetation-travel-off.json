@@ -1,0 +1,85 @@
+{
+  "settings": {
+    "seed": "alpine-2408",
+    "generatorVersion": 2,
+    "biomeView": false,
+    "lodView": false,
+    "riverView": false,
+    "chunkSize": 128,
+    "resolution": 64,
+    "renderDistance": 32,
+    "detailDistance": 3,
+    "simulationDistance": 160,
+    "objectDetail": 1,
+    "adaptiveQuality": false,
+    "targetFPS": 60,
+    "renderScale": 1,
+    "heightScale": 210,
+    "seaLevel": 0,
+    "frequency": 0.0013,
+    "amplitude": 1,
+    "lacunarity": 2.04,
+    "persistence": 0.48,
+    "vegetationDensity": 1,
+    "wireframe": false,
+    "fog": true,
+    "waterVersion": 5
+  },
+  "position": [
+    937.032,
+    223.60596515789635,
+    292
+  ],
+  "rotation": [
+    -0.18,
+    -1.2,
+    0,
+    "YXZ"
+  ],
+  "dimensions": [
+    1280,
+    720
+  ],
+  "backend": "WebGPU",
+  "totalRunMs": 18306,
+  "travel": true,
+  "generation": {
+    "samples": 94,
+    "horizonMeanMs": 38.781914894885205,
+    "horizonMaxMs": 106.60000002384186,
+    "forestMeanMs": 2.3202127662110836,
+    "forestMaxMs": 7.800000071525574,
+    "attachMaxMs": 0.20000004768371582
+  },
+  "reports": [
+    {
+      "enabled": false,
+      "fps": 201.89192432302707,
+      "frameMeanMs": 4.953145121347202,
+      "p95": 4.299999999999272,
+      "p99": 50,
+      "over50ms": 17,
+      "cpuSubmitMs": 2.7547795945550617,
+      "worldUpdateMs": 0.08464586486788066,
+      "gpuMs": 0.12287999999999996,
+      "gpuSamples": 40,
+      "gpuReason": "Sampled GPU render-pass sum, asynchronous (4 Hz); not CPU submission time",
+      "draws": 209.20505200594354,
+      "triangles": 483996.466072313,
+      "near": 41,
+      "mid": 16,
+      "horizon": 82,
+      "lastGenerationMs": 49.39999997615814,
+      "forest": {
+        "patches": 0,
+        "clusters": 0,
+        "triangles": 0,
+        "quality": 1,
+        "updateMs": 0,
+        "attachMs": 0,
+        "bytes": 5548236,
+        "generationMs": 1.1999999284744263
+      }
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import type { AdaptiveResolution } from "../core/AdaptiveResolution";
+import type { DistantVegetation } from "../world/DistantVegetation";
 import GUI from "lil-gui";
 import type { WorldConfig } from "../world/types";
 import type { CameraController } from "../core/CameraController";
@@ -26,6 +27,7 @@ export class DebugPanel {
     appearance: () => void,
     streaming: () => void,
     quality?: AdaptiveResolution,
+    forest?: DistantVegetation,
   ) {
     this.gui = new GUI({ container, title: "World parameters", width: 320 });
     this.gui.domElement.querySelector(":scope > .title")?.remove();
@@ -125,7 +127,14 @@ export class DebugPanel {
     );
 
     createGenerationSection(this.gui, config, this.seedDraft, regenerate);
-    createRenderingSection(this.gui, config, appearance, streaming, quality);
+    createRenderingSection(
+      this.gui,
+      config,
+      appearance,
+      streaming,
+      quality,
+      forest,
+    );
     createCameraSection(this.gui, camera);
   }
 

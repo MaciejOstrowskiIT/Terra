@@ -79,6 +79,7 @@ export class ContinentalGenerator implements WorldGenerator {
     cz: number,
     includeDetails = true,
     segments = this.config.resolution,
+    visualOnly = false,
   ): ChunkData {
     this.regions.get(
       (cx + 0.5) * this.config.chunkSize,
@@ -86,11 +87,18 @@ export class ContinentalGenerator implements WorldGenerator {
       false,
     );
     const waterStarted = performance.now(),
-      preliminary = riverSurface(this, cx, cz, this.config.chunkSize / 2);
+      preliminary = riverSurface(
+        this,
+        cx,
+        cz,
+        visualOnly
+          ? Math.min(segments, this.config.chunkSize / 2)
+          : this.config.chunkSize / 2,
+      );
     const waterPositions = preliminary.positions;
     this.lastWaterGenerationMs = performance.now() - waterStarted;
     const n =
-        waterPositions.length || preliminary.hasChannel
+        !visualOnly && (waterPositions.length || preliminary.hasChannel)
           ? this.config.chunkSize / 2
           : segments,
       size = this.config.chunkSize,
@@ -145,7 +153,7 @@ export class ContinentalGenerator implements WorldGenerator {
           d = a + n + 1;
         indices.set([a, d, a + 1, a + 1, d, d + 1], (z * n + x) * 6);
       }
-    const springs = riverSprings(this, cx, cz);
+    const springs = visualOnly ? [] : riverSprings(this, cx, cz);
     return {
       positions,
       normals,

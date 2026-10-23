@@ -1,0 +1,75 @@
+{
+  "before": {
+    "radius": 8,
+    "seed": "alpine-2408",
+    "dimensions": [
+      1280,
+      720
+    ],
+    "backend": "WebGPU",
+    "complete": true,
+    "samples": 3559,
+    "streamMs": 2416.999999952316,
+    "fps": 237.19392719566002,
+    "p95": 4.299999999999272,
+    "p99": 4.30000000000291,
+    "over50ms": 1,
+    "drawCalls": 219.08148356279855,
+    "triangles": 414665.4079797696,
+    "nearChunks": 37,
+    "farChunks": 176,
+    "workerGenerationMeanMs": 7.065727701769188,
+    "workerGenerationMaxMs": 39,
+    "attachFrameMaxMs": 437.5
+  },
+  "afterSameSettings": {
+    "radius": 8,
+    "seed": "alpine-2408",
+    "dimensions": [
+      1280,
+      720
+    ],
+    "backend": "WebGPU",
+    "complete": true,
+    "samples": 3597,
+    "streamMs": 996.4999999761585,
+    "fps": 239.79520409591808,
+    "p95": 4.300000000000182,
+    "p99": 4.30000000000291,
+    "over50ms": 0,
+    "drawCalls": 181.75701973867112,
+    "triangles": 404767.2513205449,
+    "nearChunks": 37,
+    "farChunks": 20,
+    "horizonPatches": 16,
+    "horizonLastGenerationMs": 15.5,
+    "workerGenerationMeanMs": 9.2824561303122,
+    "workerGenerationMaxMs": 37.60000002384186,
+    "attachFrameMaxMs": 70.89999999999998
+  },
+  "after4km": {
+    "radius": 32,
+    "seed": "alpine-2408",
+    "dimensions": [
+      1280,
+      720
+    ],
+    "backend": "WebGPU",
+    "complete": true,
+    "samples": 3596,
+    "streamMs": 3330.5999999523165,
+    "fps": 239.72853876255814,
+    "p95": 4.299999999999272,
+    "p99": 4.300000000001091,
+    "over50ms": 0,
+    "drawCalls": 206.86012235817574,
+    "triangles": 462609.5867630701,
+    "nearChunks": 37,
+    "farChunks": 20,
+    "horizonPatches": 88,
+    "horizonLastGenerationMs": 25.799999952316284,
+    "workerGenerationMeanMs": 9.271929822470012,
+    "workerGenerationMaxMs": 36.89999997615814,
+    "attachFrameMaxMs": 66.80000000000001
+  }
+}

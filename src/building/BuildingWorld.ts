@@ -38,12 +38,14 @@ export class BuildingWorld {
     radius: number,
     now: number,
     dt: number,
+    simulationDistance = 160,
   ): void {
     if (this.seed !== this.service.seed) {
       this.seed = this.service.seed;
       this.clear();
     }
-    const key = `${Math.floor(camera.x / 128)},${Math.floor(camera.z / 128)}:${Math.floor(player.x / 128)},${Math.floor(player.z / 128)}:${radius}`;
+    const physicalRadius = simulationDistance > 192 ? 2 : 1;
+    const key = `${Math.floor(camera.x / 128)},${Math.floor(camera.z / 128)}:${Math.floor(player.x / 128)},${Math.floor(player.z / 128)}:${radius}:${physicalRadius}`;
     if (key !== this.center || this.revision !== this.service.revision) {
       this.center = key;
       this.revision = this.service.revision;
@@ -58,15 +60,15 @@ export class BuildingWorld {
           .map((p) => [p.id, p]),
       );
       const physical = this.service
-        .nearby(player.x, player.z, 190)
+        .nearby(player.x, player.z, physicalRadius * 128 + 62)
         .filter(
           (p) =>
             Math.abs(
               Math.floor(p.position[0] / 128) - Math.floor(player.x / 128),
-            ) <= 1 &&
+            ) <= physicalRadius &&
             Math.abs(
               Math.floor(p.position[2] / 128) - Math.floor(player.z / 128),
-            ) <= 1,
+            ) <= physicalRadius,
         );
       for (const p of physical) visuals.set(p.id, p);
       this.physics.reconcile(physical);

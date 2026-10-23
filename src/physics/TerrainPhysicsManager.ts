@@ -14,11 +14,24 @@ interface Entry {
 export class TerrainPhysicsManager {
   private entries = new Map<string, Entry>();
   private center = "";
+  private localRadius = 1;
+  /** Client opt-in; server updateMany retains its existing per-player safety neighborhoods. */
+  setLocalSimulationDistance(distance: number): void {
+    const radius = distance > 192 ? 2 : 1;
+    if (radius !== this.localRadius) {
+      this.localRadius = radius;
+      this.center = "";
+    }
+  }
   private focusX = 0;
   private focusZ = 0;
-  private focuses: readonly {x: number; z: number}[] = [{x: 0, z: 0}];
+  private focuses: readonly { x: number; z: number }[] = [{ x: 0, z: 0 }];
   private wanted(x: number, z: number): boolean {
-    return this.focuses.some(p => Math.abs(x - p.x) <= 1 && Math.abs(z - p.z) <= 1);
+    return this.focuses.some(
+      (p) =>
+        Math.abs(x - p.x) <= this.localRadius &&
+        Math.abs(z - p.z) <= this.localRadius,
+    );
   }
   private resourceColliders = new Map<
     string,
@@ -51,8 +64,7 @@ export class TerrainPhysicsManager {
     this.remove(key);
     const entry: Entry = { data, x, z, colliders: [] };
     this.entries.set(key, entry);
-    if (this.wanted(x, z))
-      this.activate(entry);
+    if (this.wanted(x, z)) this.activate(entry);
   }
   remove(key: string): void {
     const entry = this.entries.get(key);
@@ -66,16 +78,21 @@ export class TerrainPhysicsManager {
   /** Union of collision neighbourhoods; a second player must never unload the
    * first player's ground. The single-player adapter calls this with one focus. */
   updateMany(positions: readonly Pick<Vector3, "x" | "z">[]): void {
-    const focuses = positions.map(p => ({x: Math.floor(p.x / this.config.chunkSize), z: Math.floor(p.z / this.config.chunkSize)}));
-    const key = focuses.map(p => `${p.x},${p.z}`).sort().join(";");
+    const focuses = positions.map((p) => ({
+      x: Math.floor(p.x / this.config.chunkSize),
+      z: Math.floor(p.z / this.config.chunkSize),
+    }));
+    const key = focuses
+      .map((p) => `${p.x},${p.z}`)
+      .sort()
+      .join(";");
     if (key === this.center) return;
     this.center = key;
     this.focuses = focuses;
     this.focusX = focuses[0]?.x ?? 0;
     this.focusZ = focuses[0]?.z ?? 0;
     for (const entry of this.entries.values()) {
-      if (this.wanted(entry.x, entry.z))
-        this.activate(entry);
+      if (this.wanted(entry.x, entry.z)) this.activate(entry);
       else this.deactivate(entry);
     }
   }

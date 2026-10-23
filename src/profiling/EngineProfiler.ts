@@ -49,7 +49,12 @@ export interface ProfilerBindings {
   store: WorldMutationStore;
   physicsDebug: { enabled: boolean };
   zones: { target: object; method: string; name: string }[];
-  preparation?: { pending: number; failures: number; enabled: boolean };
+  preparation?: {
+    pending: number;
+    failures: number;
+    enabled: boolean;
+    stats?: { compiled: number; reused: number };
+  };
 }
 export class EngineProfiler {
   readonly rendererDiagnostics: RendererDiagnostics;
@@ -527,6 +532,7 @@ export class EngineProfiler {
       heap,
       queued:
         b.world.chunks.queued +
+        b.world.distant.queued +
         b.underground.streaming.queued +
         (b.preparation?.pending ?? 0),
     });
@@ -537,7 +543,7 @@ export class EngineProfiler {
         heap,
         geometryBytes: this.inspector.geometryBytes,
         textures: r.textures,
-        chunks: b.world.chunks.loadedCount,
+        chunks: b.world.chunks.loadedCount + b.world.distant.patches.size,
       });
       this.chunkView.update();
     }
@@ -560,7 +566,7 @@ export class EngineProfiler {
     data.draws = r.draws;
     data.triangles = r.triangles;
     data.objects = this.inspector.rows.length;
-    data.chunks = b.world.chunks.loadedCount;
+    data.chunks = b.world.chunks.loadedCount + b.world.distant.patches.size;
     data.queued = this.sample.queued;
     data.heap = heap;
     profiler.finishFrame(data);
@@ -619,6 +625,7 @@ export class EngineProfiler {
             pending: b.preparation.pending,
             failures: b.preparation.failures,
             enabled: b.preparation.enabled,
+            ...b.preparation.stats,
           }
         : null,
       quality: {

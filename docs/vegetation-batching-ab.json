@@ -1,0 +1,56 @@
+{
+  "type": "synthetic dense forest; real game models and TerrainChunk; reference uses previous per-species grouping",
+  "dimensions": [
+    2560,
+    1305
+  ],
+  "trees": 1764,
+  "chunks": 49,
+  "backend": "WebGPU",
+  "reports": [
+    {
+      "merged": false,
+      "fps": 220.50923265285724,
+      "cpuSubmitMs": 3.5877620397816297,
+      "gpuMs": 0.2124955151515152,
+      "draws": 437,
+      "triangles": 203005,
+      "p95": 8.300000000000182,
+      "p99": 8.400000000001455,
+      "over50": 0
+    },
+    {
+      "merged": true,
+      "fps": 239.2380380980951,
+      "cpuSubmitMs": 1.8250261224424826,
+      "gpuMs": 0.19660799999999998,
+      "draws": 245,
+      "triangles": 204733,
+      "p95": 4.299999999999272,
+      "p99": 4.399999999999636,
+      "over50": 0
+    },
+    {
+      "merged": false,
+      "fps": 229.4913940727224,
+      "cpuSubmitMs": 3.2881808273802657,
+      "gpuMs": 0.21448145454545464,
+      "draws": 437,
+      "triangles": 203005,
+      "p95": 4.400000000001455,
+      "p99": 8.400000000001455,
+      "over50": 0
+    },
+    {
+      "merged": true,
+      "fps": 239.74400639983986,
+      "cpuSubmitMs": 1.804431700731343,
+      "gpuMs": 0.2085236363636364,
+      "draws": 245,
+      "triangles": 204733,
+      "p95": 4.30000000000291,
+      "p99": 4.30000000000291,
+      "over50": 0
+    }
+  ]
+}

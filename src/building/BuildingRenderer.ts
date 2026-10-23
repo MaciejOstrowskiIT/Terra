@@ -236,6 +236,13 @@ export class BuildingRenderer {
     changed.clear();
     for (const door of this.doors.values())
       if (Math.abs(door.progress - door.target) > 0.001) {
+        if (
+          Math.hypot(
+            door.record.position[0] - player.x,
+            door.record.position[2] - player.z,
+          ) > 96
+        )
+          continue;
         const progress = THREE.MathUtils.clamp(
           door.progress + Math.sign(door.target - door.progress) * dt * 4,
           0,
@@ -254,6 +261,12 @@ export class BuildingRenderer {
     for (const mesh of changed) mesh.instanceMatrix.needsUpdate = true;
     for (let i = 0; i < this.fires.length; i++) {
       const p = this.fires[i];
+      if (Math.hypot(p.position[0] - player.x, p.position[2] - player.z) > 96) {
+        this.dummy.scale.setScalar(0);
+        this.dummy.updateMatrix();
+        this.flames.setMatrixAt(i, this.dummy.matrix);
+        continue;
+      }
       this.dummy.position.set(
         p.position[0],
         p.position[1] + 0.48,

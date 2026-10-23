@@ -56,6 +56,46 @@ const settle = async () => {
   await Promise.resolve();
 };
 describe("streamed vegetation preparation", () => {
+  it("reuses a prepared mesh after a lease change, recompiling only after a source change", async () => {
+    const f = fixture(),
+      mesh = f.meshes[0];
+    f.queue.enqueue(mesh);
+    f.queue.update();
+    await settle();
+    await settle();
+    expect(f.calls()).toBe(1);
+    mesh.userData.vegetationLease = 2;
+    f.queue.enqueue(mesh);
+    f.queue.update();
+    expect(f.calls()).toBe(1);
+    expect(mesh.visible).toBe(true);
+    (mesh.material as THREE.Material).needsUpdate = true;
+    f.queue.enqueue(mesh);
+    f.queue.update();
+    await settle();
+    await settle();
+    expect(f.calls()).toBe(2);
+    f.queue.dispose();
+  });
+  it("does not reveal a newly leased mesh through an obsolete compilation callback", async () => {
+    let finish!: () => void;
+    const f = fixture(() => new Promise<void>((resolve) => (finish = resolve))),
+      mesh = f.meshes[0];
+    mesh.userData.vegetationLease = 1;
+    f.queue.enqueue(mesh);
+    f.queue.update();
+    mesh.userData.vegetationLease = 3;
+    mesh.visible = true;
+    f.queue.enqueue(mesh);
+    finish();
+    await settle();
+    await settle();
+    expect(mesh.visible).toBe(false);
+    f.queue.update();
+    expect(mesh.visible).toBe(true);
+    expect(f.calls()).toBe(1);
+    f.queue.dispose();
+  });
   it("prepares at most one mesh per frame and restores scene/camera/light state", async () => {
     let f: ReturnType<typeof fixture>;
     f = fixture(async () => {
