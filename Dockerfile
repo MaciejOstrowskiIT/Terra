@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:24-alpine AS build
+FROM node:25-alpine AS build
 ARG VITE_GAME_SERVER_URL
 ENV VITE_GAME_SERVER_URL=$VITE_GAME_SERVER_URL
 WORKDIR /app
@@ -28,7 +28,7 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
 ENTRYPOINT ["nginx"]
 CMD ["-g", "daemon off;"]
 
-FROM node:24-alpine AS server-build
+FROM node:25-alpine AS server-build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
@@ -39,7 +39,7 @@ COPY tsconfig.json ./
 RUN npx tsc --noEmit -p server/tsconfig.json && node scripts/build-server.mjs
 RUN npm prune --omit=dev --no-audit --no-fund
 
-FROM node:24-alpine AS game-server
+FROM node:25-alpine AS game-server
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=server-build --chown=node:node /app/node_modules ./node_modules
