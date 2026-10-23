@@ -223,6 +223,7 @@ export class Engine {
       this.physics,
       this.config,
       (id) => this.mutations.isRemoved(id),
+      { activationBudgetMs: 1 },
     );
     this.world.chunks.onAdded = (key, data, x, z) =>
       this.terrainPhysics.add(key, data, x, z);

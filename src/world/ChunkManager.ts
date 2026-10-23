@@ -6,6 +6,7 @@ import type { RiverSpring } from "./RiverSprings";
 import * as THREE from "three/webgpu";
 import { DetailResources, TerrainChunk } from "./TerrainChunk";
 import { DistantTerrainChunk } from "./TerrainGeometry";
+import { RegionalVegetationBatches } from "./RegionalVegetationBatches";
 import type {
   ChunkData,
   ChunkRequest,
@@ -27,6 +28,11 @@ interface Slot {
 }
 const token = (key: string, level: DetailLevel) => `${level}:${key}`;
 export class ChunkManager {
+  readonly regional: RegionalVegetationBatches;
+  /** Soft CPU budget; an indivisible terrain/collider call can exceed it. */
+  workBudgetMs = 3;
+  private detailQueue = new Map<TerrainChunk, { x: number; z: number }>();
+  private refreshQueue = new Set<string>();
   /** Only full-detail chunks enter gameplay targeting and the physics adapter. */
   readonly chunks = new Map<string, TerrainChunk>();
   readonly distantChunks = new Map<string, DistantTerrainChunk>();
@@ -81,6 +87,11 @@ export class ChunkManager {
     private scene: THREE.Scene,
     private config: WorldConfig,
   ) {
+    this.regional = new RegionalVegetationBatches(
+      scene,
+      config.chunkSize,
+      (root) => this.prepareDecorations(root),
+    );
     this.biomeMaterial.colorNode = attribute("biomeColor", "vec3");
     this.resources.updateFade(
       Math.max(64, ((config.detailDistance ?? 3) - 1) * config.chunkSize),
@@ -180,6 +191,9 @@ export class ChunkManager {
     return (
       this.queue.length +
       this.ready.size +
+      this.detailQueue.size +
+      this.refreshQueue.size +
+      this.regional.pending +
       this.slots.filter((s) => s.job).length
     );
   }
@@ -360,6 +374,8 @@ export class ChunkManager {
   }
   private attachNext(position: THREE.Vector3): void {
     const retirementStarted = performance.now();
+    const deadline = retirementStarted + this.workBudgetMs;
+    let didAttach = false;
     let retired = 0;
     for (const key of this.retiring) {
       this.retiring.delete(key);
@@ -401,7 +417,17 @@ export class ChunkManager {
       }
     }
     // One CPU mesh construction/GPU upload per frame, with near terrain ahead of the horizon.
-    if (next) {
+    const focus = this.pinnedPosition ?? position,
+      physicalRadius = (this.config.simulationDistance ?? 160) > 192 ? 2 : 1;
+    const urgent =
+      next &&
+      next[1].detailLevel === "near" &&
+      Math.abs(next[1].x - Math.floor(focus.x / this.config.chunkSize)) <=
+        physicalRadius &&
+      Math.abs(next[1].z - Math.floor(focus.z / this.config.chunkSize)) <=
+        physicalRadius;
+    if (next && (performance.now() < deadline || urgent)) {
+      didAttach = true;
       const [id, response] = next,
         key = `${response.x},${response.z}`,
         level = response.detailLevel ?? "near";
@@ -436,6 +462,7 @@ export class ChunkManager {
                 this.isFoodRemoved,
                 this.config.generatorVersion ?? 1,
                 this.waterMaterial,
+                true,
               ),
           );
           this.prepareGeometry(
@@ -459,7 +486,7 @@ export class ChunkManager {
           this.chunks.set(key, chunk);
           this.scene.add(chunk.group);
           this.onAdded(key, response.data, response.x, response.z);
-          this.prepareDecorations(chunk.group);
+          this.detailQueue.set(chunk, { x: response.x, z: response.z });
           this.distantChunks.get(key)?.dispose();
           this.distantChunks.delete(key);
         } else {
@@ -509,10 +536,37 @@ export class ChunkManager {
         }
       }
     }
-    if (next) {
+    if (didAttach) {
       this.revision++;
       this.applyAppearance();
     }
+    if (this.refreshQueue.size && performance.now() < deadline) {
+      const key = this.refreshQueue.values().next().value!;
+      this.refreshQueue.delete(key);
+      this.refreshDetailsNow(new Set([key]));
+      this.revision++;
+    }
+    for (const [chunk, at] of this.detailQueue) {
+      if (this.chunks.get(`${at.x},${at.z}`) !== chunk) {
+        this.detailQueue.delete(chunk);
+        continue;
+      }
+      if (performance.now() >= deadline) break;
+      chunk.advanceDetails(deadline);
+      if (!chunk.detailsPending) {
+        this.detailQueue.delete(chunk);
+        this.regional.add(chunk, at.x, at.z);
+        this.prepareDecorations(chunk.group);
+      }
+    }
+    this.regional.update(deadline);
+    profiler.setCounter(
+      "streaming.cpuMs",
+      performance.now() - retirementStarted,
+    );
+    profiler.setCounter("streaming.detailJobs", this.detailQueue.size);
+    profiler.setCounter("streaming.refreshJobs", this.refreshQueue.size);
+    profiler.setCounter("streaming.budgetMs", this.workBudgetMs);
     this.dispatch();
   }
   applyAppearance(): void {
@@ -533,6 +587,10 @@ export class ChunkManager {
     for (const chunk of this.distantChunks.values()) chunk.mesh.material = far;
   }
   refreshDetails(keys: ReadonlySet<string>): void {
+    for (const key of keys)
+      if (this.chunks.has(key)) this.refreshQueue.add(key);
+  }
+  private refreshDetailsNow(keys: ReadonlySet<string>): void {
     for (const key of keys) {
       const old = this.chunks.get(key);
       if (!old) continue;
@@ -554,12 +612,13 @@ export class ChunkManager {
         this.isFoodRemoved,
         this.config.generatorVersion ?? 1,
         this.waterMaterial,
+        true,
       );
       this.prepareGeometry(chunk.terrainMesh.geometry, data, x, z);
       this.chunks.set(key, chunk);
       this.scene.add(chunk.group);
       this.onAdded(key, data, x, z);
-      this.prepareDecorations(chunk.group);
+      this.detailQueue.set(chunk, { x, z });
     }
     this.applyAppearance();
   }
@@ -618,6 +677,8 @@ export class ChunkManager {
     }
   }
   reset(): void {
+    this.detailQueue.clear();
+    this.refreshQueue.clear();
     this.revision++;
     this.retiring.clear();
     profiler.clearTasks("terrain");
@@ -636,11 +697,14 @@ export class ChunkManager {
     this.chunks.clear();
     for (const chunk of this.distantChunks.values()) chunk.dispose();
     this.distantChunks.clear();
+    this.regional.clear();
     for (const slot of this.slots) slot.worker.terminate();
     this.slots = [];
     this.startWorkers();
   }
   dispose(): void {
+    this.detailQueue.clear();
+    this.refreshQueue.clear();
     profiler.clearTasks("terrain");
     this.disposed = true;
     for (const slot of this.slots) slot.worker.terminate();
@@ -659,6 +723,7 @@ export class ChunkManager {
     this.biomeMaterial.dispose();
     this.nearMaterial.dispose();
     this.farMaterial.dispose();
+    this.regional.dispose();
     this.resources.dispose();
   }
 }

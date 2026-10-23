@@ -1,0 +1,33 @@
+{
+  "creationMs": 12.693899999999985,
+  "queriesPerRound": 1200,
+  "instances": 1024,
+  "meshes": 2,
+  "rounds": [
+    {
+      "ms": 12.18870000000004,
+      "checksum": 408096,
+      "candidates": 29272
+    },
+    {
+      "ms": 7.707400000000007,
+      "checksum": 408096,
+      "candidates": 29272
+    },
+    {
+      "ms": 7.351499999999987,
+      "checksum": 408096,
+      "candidates": 29272
+    },
+    {
+      "ms": 5.781199999999899,
+      "checksum": 408096,
+      "candidates": 29272
+    },
+    {
+      "ms": 6.049499999999966,
+      "checksum": 408096,
+      "candidates": 29272
+    }
+  ]
+}

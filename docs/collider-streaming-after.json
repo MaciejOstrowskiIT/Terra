@@ -1,0 +1,69 @@
+{
+  "note": "Actual Rapier creation/removal, 15 generated chunks, initial 3x3 then two chunk crossings. CPU microbenchmark, not gameplay FPS. Generation excluded. First round discarded.",
+  "staged": true,
+  "seed": "alpine-asasd",
+  "resolution": 64,
+  "details": 334,
+  "rounds": [
+    {
+      "maxAddMs": 0.039099999999962165,
+      "maxUpdateMs": 2.113399999999956,
+      "totalAddMs": 0.07399999999984175,
+      "totalUpdateMs": 75.5472000000002,
+      "updates": 66,
+      "initialColliders": 280,
+      "finalColliders": 144,
+      "stepMs": 0.5928000000000111,
+      "steadyPhysicsMeanMs": 0.06938083333333225,
+      "finalPlayerY": -72.72465515136719
+    },
+    {
+      "maxAddMs": 0.02070000000003347,
+      "maxUpdateMs": 5.313499999999976,
+      "totalAddMs": 0.045799999999758256,
+      "totalUpdateMs": 67.54820000000097,
+      "updates": 59,
+      "initialColliders": 280,
+      "finalColliders": 144,
+      "stepMs": 0.22469999999998436,
+      "steadyPhysicsMeanMs": 0.06297000000000139,
+      "finalPlayerY": -72.72465515136719
+    },
+    {
+      "maxAddMs": 0.01710000000002765,
+      "maxUpdateMs": 1.5925999999999476,
+      "totalAddMs": 0.037400000000161526,
+      "totalUpdateMs": 49.61270000000013,
+      "updates": 46,
+      "initialColliders": 280,
+      "finalColliders": 144,
+      "stepMs": 0.26149999999984175,
+      "steadyPhysicsMeanMs": 0.043347499999994925,
+      "finalPlayerY": -72.72465515136719
+    },
+    {
+      "maxAddMs": 0.012499999999818101,
+      "maxUpdateMs": 1.4165000000000418,
+      "totalAddMs": 0.030899999999746797,
+      "totalUpdateMs": 53.42990000000009,
+      "updates": 49,
+      "initialColliders": 280,
+      "finalColliders": 144,
+      "stepMs": 0.3488999999999578,
+      "steadyPhysicsMeanMs": 0.05892166666666488,
+      "finalPlayerY": -72.72465515136719
+    },
+    {
+      "maxAddMs": 0.013699999999971624,
+      "maxUpdateMs": 1.3291999999999007,
+      "totalAddMs": 0.030100000000174987,
+      "totalUpdateMs": 53.42479999999978,
+      "updates": 51,
+      "initialColliders": 280,
+      "finalColliders": 144,
+      "stepMs": 0.31189999999992324,
+      "steadyPhysicsMeanMs": 0.0863258333333268,
+      "finalPlayerY": -72.72465515136719
+    }
+  ]
+}

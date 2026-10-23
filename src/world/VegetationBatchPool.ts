@@ -86,6 +86,8 @@ export class VegetationBatchPool {
     mesh.quaternion.identity();
     mesh.scale.set(1, 1, 1);
     mesh.matrixAutoUpdate = false;
+    // A previous world-anchored chunk may have frozen this pooled object.
+    mesh.matrixWorldAutoUpdate = true;
     mesh.updateMatrix();
     mesh.matrixWorldNeedsUpdate = true;
     mesh.boundingBox = null;

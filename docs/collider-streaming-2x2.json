@@ -1,0 +1,59 @@
+{
+  "note": "Actual Rapier creation/removal, 15 generated chunks, initial 3x3 then two chunk crossings. CPU microbenchmark, not gameplay FPS. Generation excluded. First round discarded.",
+  "staged": true,
+  "seed": "alpine-asasd",
+  "resolution": 64,
+  "details": 334,
+  "rounds": [
+    {
+      "maxAddMs": 0.03550000000018372,
+      "maxUpdateMs": 2.659599999999955,
+      "totalAddMs": 0.0717000000004191,
+      "totalUpdateMs": 84.41529999999966,
+      "updates": 60,
+      "initialColliders": 172,
+      "finalColliders": 36,
+      "stepMs": 0.3872000000001208
+    },
+    {
+      "maxAddMs": 0.06739999999990687,
+      "maxUpdateMs": 3.560600000000022,
+      "totalAddMs": 0.11849999999958527,
+      "totalUpdateMs": 79.30669999999964,
+      "updates": 58,
+      "initialColliders": 172,
+      "finalColliders": 36,
+      "stepMs": 1.1531999999999698
+    },
+    {
+      "maxAddMs": 0.023099999999885767,
+      "maxUpdateMs": 2.5401999999999134,
+      "totalAddMs": 0.04989999999997963,
+      "totalUpdateMs": 73.86809999999946,
+      "updates": 53,
+      "initialColliders": 172,
+      "finalColliders": 36,
+      "stepMs": 0.25309999999990396
+    },
+    {
+      "maxAddMs": 0.01630000000000109,
+      "maxUpdateMs": 2.9642999999998665,
+      "totalAddMs": 0.03920000000016444,
+      "totalUpdateMs": 85.34949999999958,
+      "updates": 60,
+      "initialColliders": 172,
+      "finalColliders": 36,
+      "stepMs": 0.33159999999998035
+    },
+    {
+      "maxAddMs": 0.018000000000029104,
+      "maxUpdateMs": 2.9201000000000477,
+      "totalAddMs": 0.04039999999986321,
+      "totalUpdateMs": 60.03160000000025,
+      "updates": 45,
+      "initialColliders": 172,
+      "finalColliders": 36,
+      "stepMs": 0.39079999999989923
+    }
+  ]
+}

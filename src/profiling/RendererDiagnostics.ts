@@ -208,6 +208,12 @@ export class RendererDiagnostics {
           return { ...this.objectInfo(this.current), bytes: array?.byteLength };
         },
       );
+    this.wrap(backend, "updateBinding", "uniforms.upload", (_receiver, args) => {
+      const buffer = this.probe(args[0])?.buffer as
+        | { byteLength?: number }
+        | undefined;
+      return { bytes: buffer?.byteLength };
+    });
   }
   snapshot(): Record<string, unknown> {
     const renderer = this.renderer as unknown as Probe,

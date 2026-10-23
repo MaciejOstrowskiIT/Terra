@@ -1,0 +1,22 @@
+{
+  "seed": "benek1",
+  "position": [
+    -196,
+    49,
+    -833
+  ],
+  "depth": "log",
+  "backend": "WebGPU",
+  "frames": 2175,
+  "cpuMs": 2.710712644259135,
+  "matrixMs": 0.08,
+  "worldMs": 0.05448275927839608,
+  "gpuMs": 0.32768000000000014,
+  "samples": 40,
+  "p99Ms": 12.400000000001455,
+  "draws": 166,
+  "triangles": 427341,
+  "chunks": 57,
+  "middle": 32,
+  "horizon": 82
+}

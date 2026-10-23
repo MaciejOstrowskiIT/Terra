@@ -1,0 +1,42 @@
+{
+  "note": "Actual CPU-tab UI refresh, 100 zone rows, 7200 retained frames. Synthetic telemetry, no game rendering. DOM construction and format included; deferred browser layout/paint excluded.",
+  "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36",
+  "samples": [
+    {
+      "label": "before-0",
+      "meanMs": 14.637499991804361,
+      "medianMs": 14.399999976158142,
+      "p95Ms": 16.09999990463257,
+      "maxMs": 24.5,
+      "rows": 100
+    },
+    {
+      "label": "after-0",
+      "meanMs": 1.456250000745058,
+      "medianMs": 1.399999976158142,
+      "p95Ms": 2.5,
+      "maxMs": 3.399999976158142,
+      "rows": 100
+    },
+    {
+      "label": "before-1",
+      "meanMs": 16.965625002980232,
+      "medianMs": 16.200000047683716,
+      "p95Ms": 25,
+      "maxMs": 29.100000023841858,
+      "rows": 100
+    },
+    {
+      "label": "after-1",
+      "meanMs": 1.7625000141561031,
+      "medianMs": 1.7000000476837158,
+      "p95Ms": 2.399999976158142,
+      "maxMs": 4.399999976158142,
+      "rows": 100
+    }
+  ],
+  "checks": [
+    "Stable rows, search/filter restore, timeline spike selection, tab re-entry passed",
+    "Stable rows, search/filter restore, timeline spike selection, tab re-entry passed"
+  ]
+}

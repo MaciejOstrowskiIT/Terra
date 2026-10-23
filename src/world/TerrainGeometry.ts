@@ -1,4 +1,5 @@
 import { TerrainMorph } from "./TerrainMorph";
+import { freezeWorldTransforms } from "./StaticWorldTransforms";
 import { RiverSpringMeshes } from "./RiverSpringMeshes";
 import { inlandWaterGeometry } from "./SurfaceMaterials";
 import * as THREE from "three/webgpu";
@@ -88,6 +89,7 @@ export class DistantTerrainChunk {
     );
     if (this.waterGeometry && waterMaterial)
       this.mesh.add(new THREE.Mesh(this.waterGeometry, waterMaterial));
+    freezeWorldTransforms(this.mesh);
   }
   dispose(): void {
     this.springMeshes.dispose();

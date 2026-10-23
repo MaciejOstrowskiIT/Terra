@@ -1,0 +1,68 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Horizon sector A/B</title></head>
+<body style="margin:0;background:#123;color:white"><canvas></canvas><pre id="status" style="position:fixed;top:0;left:0;background:#123e;max-width:800px;white-space:pre-wrap"></pre>
+<script type="module">
+import * as THREE from 'three/webgpu';
+import { time } from 'three/tsl';
+import { createRenderer } from '/src/core/Renderer.ts';
+import { World } from '/src/world/World.ts';
+import { defaultConfig } from '/src/world/types.ts';
+import { RenderPreparation } from '/src/core/RenderPreparation.ts';
+import { RendererMetricsCollector } from '/src/profiling/RendererMetrics.ts';
+const status=document.querySelector('#status'), errors=[];
+let phase='startup';
+window.addEventListener('unhandledrejection',event=>errors.push(String(event.reason)));
+try {
+ const renderer=await createRenderer(document.querySelector('canvas'));
+ renderer.backend.device?.addEventListener('uncapturederror',event=>errors.push(event.error.message));
+ renderer.setPixelRatio(1);renderer.setSize(1920,1080);
+ const config={...defaultConfig,seed:'benek1',generatorVersion:2,waterVersion:5,renderDistance:32,detailDistance:4,adaptiveQuality:false};
+ const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(62,1920/1080,0.06,24000);
+ camera.position.set(-196,49,-833);camera.lookAt(250,0,-640);
+ const base=camera.quaternion.clone(),yaw=new THREE.Quaternion();
+ const world=new World(scene,config);world.distant.vegetation.adaptive=false;
+ const prep=new RenderPreparation(renderer,scene,camera);world.chunks.prepareDecorations=root=>prep.enqueue(root);
+ const yieldTask=()=>new Promise(resolve=>{const c=new MessageChannel();c.port1.onmessage=()=>{c.port1.close();c.port2.close();resolve();};c.port2.postMessage(0);});
+ const flushGPU=async()=>{if(renderer.backend.device)await renderer.backend.device.queue.onSubmittedWorkDone();};
+ let stable=0,steps=0;const started=performance.now();
+ while(stable<40){
+   world.update(camera,12);prep.update();renderer.info.reset();renderer.render(scene,camera);
+   stable=(!world.chunks.queued&&!world.distant.queued&&!prep.pending)?stable+1:0;
+   if(++steps%32===0){status.textContent=`Preparing: ${steps}, ${world.chunks.queued+world.distant.queued+prep.pending} queued`;await flushGPU();}
+   if(performance.now()-started>120000)throw Error('Startup did not settle');await yieldTask();
+ }
+ const pose=(sweep,i)=>{camera.quaternion.copy(base);if(sweep)camera.quaternion.multiply(yaw.setFromAxisAngle(THREE.Object3D.DEFAULT_UP,Math.sin(i/255*Math.PI*2)*0.6));camera.updateMatrixWorld();};
+ const reports=[],collector=new RendererMetricsCollector(renderer);let timerFrame=0;
+ for(let pass=0;pass<8;pass++){
+   phase=`CPU phase ${pass}`;
+   const batched=Math.floor(pass/2)%2===1,sweep=pass%2===1;world.distant.batches.setEnabled(batched);
+   status.textContent=`Measuring ${pass+1}/8 · sectors ${batched}`;const rows=[];
+   for(let i=-64;i<256;i++){
+     pose(sweep,i<0?(i+64)*255/63:i);
+     const start=performance.now();world.update(camera,12);prep.update();const update=performance.now()-start;
+     renderer.info.reset();const begin=performance.now();renderer.render(scene,camera);const cpu=performance.now()-begin;
+     if(i>=0)rows.push({cpu,update,draws:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles});
+     if(i%32===31)await yieldTask();
+   }
+   await flushGPU();const gpu=[];
+   if(collector.supported)for(let sample=0;sample<16;sample++){
+     pose(sweep,sample*255/15);world.update(camera,12);renderer.info.reset();
+     collector.beforeRender(++timerFrame*251,true,timerFrame);renderer.render(scene,camera);collector.afterRender();
+     await flushGPU();await yieldTask();
+     for(let tries=0;tries<100&&collector.snapshot().gpuFrame!==timerFrame;tries++)await yieldTask();
+     const value=collector.snapshot();if(value.gpuFrame===timerFrame&&value.gpu!==null)gpu.push(value.gpu);
+   }
+   const mean=key=>rows.reduce((s,r)=>s+r[key],0)/rows.length,sorted=rows.map(r=>r.cpu).sort((a,b)=>a-b);
+   reports.push({batched,sweep,cpuMeanMs:mean('cpu'),cpuMedianMs:sorted[128],cpuP95Ms:sorted[243],worldMeanMs:mean('update'),draws:mean('draws'),triangles:mean('triangles'),gpuSamples:gpu,gpuMeanMs:gpu.length?gpu.reduce((a,b)=>a+b,0)/gpu.length:null});
+ }
+ collector.dispose();time.onRenderUpdate(()=>123);pose(false,0);
+ const target=new THREE.RenderTarget(640,360),pixels=[];
+ for(const enabled of [false,true]){
+   world.distant.batches.setEnabled(enabled);renderer.setRenderTarget(target);
+   for(let i=0;i<3;i++){world.update(camera,12);world.distant.clock.value=1000;world.distant.vegetation.clock.value=1000;renderer.render(scene,camera);}
+   pixels.push(await renderer.readRenderTargetPixelsAsync(target,0,0,640,360));
+ }
+ renderer.setRenderTarget(null);target.dispose();let maxDifference=0,differentChannels=0;
+ for(let i=0;i<pixels[0].length;i++){const d=Math.abs(pixels[0][i]-pixels[1][i]);maxDifference=Math.max(maxDifference,d);if(d)differentChannels++;}
+ status.textContent=JSON.stringify({note:'Actual World, same meshes/camera/config. CPU submission throughput, not gameplay FPS. GPU samples are real render-pass timestamps; sampling clock advances to request each query. GPU readback is outside CPU timing.',backend:renderer.backend.isWebGPUBackend?'WebGPU':'WebGL',size:[1920,1080],position:camera.position.toArray(),seed:config.seed,near:world.chunks.chunks.size,middle:world.chunks.distantChunks.size,horizon:world.distant.patches.size,sectors:world.distant.batches.stats,preparationFailures:prep.failures,errors,pixelParity:{maxDifference,differentChannels,channels:pixels[0].length},reports},null,2);
+}catch(error){status.textContent=JSON.stringify({error:String(error),phase,stack:error.stack,errors});}
+</script></body></html>

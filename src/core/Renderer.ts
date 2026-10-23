@@ -6,6 +6,10 @@ export async function createRenderer(
   const renderer = new THREE.WebGPURenderer({
     canvas,
     antialias: true,
+    // First-person near plane (6 cm) + 24 km far plane loses coastal depth
+    // precision with a conventional buffer. Use the same depth mapping for
+    // terrain, ocean and props; changing only the water material cannot fix it.
+    logarithmicDepthBuffer: true,
     forceWebGL:
       new URLSearchParams(location.search).get("renderer") === "webgl",
   });

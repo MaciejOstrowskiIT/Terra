@@ -3,9 +3,10 @@ import type { SkillsStore } from "./SkillsStore";
 
 interface SkillsPanelProps {
   store: SkillsStore;
+  onClose?: () => void;
 }
 
-export function SkillsPanel({ store }: SkillsPanelProps) {
+export function SkillsPanel({ store, onClose }: SkillsPanelProps) {
   const snapshot = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
@@ -21,7 +22,7 @@ export function SkillsPanel({ store }: SkillsPanelProps) {
 
   return (
     <section
-      className="w-full max-w-5xl min-w-0 rounded-xl border border-white/15 bg-slate-950/95 p-6 text-white shadow-2xl"
+      className="relative w-full max-w-5xl min-w-0 rounded-xl border border-white/15 bg-slate-950/95 p-6 text-white shadow-2xl"
       style={{
         width: "min(1024px, calc(100vw - 32px))",
         maxWidth: "1024px",
@@ -29,6 +30,14 @@ export function SkillsPanel({ store }: SkillsPanelProps) {
       }}
     >
       <header className="mb-6">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close skills"
+          className="absolute right-5 top-5 rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-sm text-white hover:bg-white/20"
+        >
+          ✕
+        </button>
         <span className="text-xs uppercase tracking-widest text-emerald-400">
           Terra / Your Journey
         </span>

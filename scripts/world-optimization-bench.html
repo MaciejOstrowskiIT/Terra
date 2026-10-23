@@ -1,0 +1,146 @@
+<!doctype html>
+<html>
+  <head>
+    <title>benek1 coastline check</title>
+  </head>
+  <body style="margin: 0; color: white; background: #123">
+    <canvas></canvas>
+    <pre
+      id="status"
+      style="
+        position: fixed;
+        left: 12px;
+        top: 0;
+        background: #123d;
+        padding: 8px;
+      "
+    ></pre>
+    <script type="module">
+      import * as THREE from "three/webgpu";
+      import { World } from "/src/world/World.ts";
+      import { defaultConfig } from "/src/world/types.ts";
+      import { RenderPreparation } from "/src/core/RenderPreparation.ts";
+      import { RendererMetricsCollector } from "/src/profiling/RendererMetrics.ts";
+      const q = new URLSearchParams(location.search),
+        log = q.get("depth") === "log";
+      const renderer = new THREE.WebGPURenderer({
+        canvas: document.querySelector("canvas"),
+        antialias: true,
+        logarithmicDepthBuffer: log,
+        forceWebGL: q.get("renderer") === "webgl",
+      });
+      renderer.setPixelRatio(1);
+      renderer.setSize(1920, 1080);
+      renderer.info.autoReset = false;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      await renderer.init();
+      const config = {
+        ...defaultConfig,
+        seed: "benek1",
+        generatorVersion: 2,
+        waterVersion: 5,
+        renderDistance: 32,
+        detailDistance: 4,
+        adaptiveQuality: false,
+      };
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color("#b4c4bf");
+      scene.add(new THREE.HemisphereLight("#d1e3f0", "#5b5734", 2));
+      const light = new THREE.DirectionalLight("#fff2df", 2);
+      light.position.set(100, 200, -100);
+      scene.add(light);
+      const camera = new THREE.PerspectiveCamera(62, 1920 / 1080, 0.06, 24000);
+      camera.position.set(-196, 49, -833);
+      camera.lookAt(250, 0, -640);
+      const world = new World(scene, config);
+      world.distant.vegetation.adaptive = false;
+      const preparation = new RenderPreparation(renderer, scene, camera);
+      world.chunks.prepareDecorations = (root) => preparation.enqueue(root);
+      const metrics = new RendererMetricsCollector(renderer),
+        status = document.querySelector("#status");
+      let matrixMs = 0,
+        matrixTotal = 0,
+        worldTotal = 0;
+      const updateMatrices = scene.updateMatrixWorld;
+      scene.updateMatrixWorld = function (force) {
+        const t = performance.now();
+        updateMatrices.call(this, force);
+        matrixMs += performance.now() - t;
+      };
+      let stable = 0,
+        measuring = 0,
+        frame = 0,
+        frames = 0,
+        cpu = 0,
+        gpu = 0,
+        samples = 0,
+        lastGPU = -1,
+        draws = 0,
+        triangles = 0,
+        previous,
+        intervals = [];
+      renderer.setAnimationLoop((now) => {
+        const worldStart = performance.now();
+        world.update(camera, 12);
+        const worldMs = performance.now() - worldStart;
+        preparation.update();
+        const ready =
+          !world.chunks.queued && !world.distant.queued && !preparation.pending;
+        if (ready) {
+          stable ||= now;
+          if (now - stable > 3000) measuring ||= now;
+        } else if (!measuring) stable = 0;
+        renderer.info.reset();
+        metrics.beforeRender(now, true, frame++);
+        const begin = performance.now();
+        matrixMs = 0;
+        renderer.render(scene, camera);
+        const elapsed = performance.now() - begin;
+        metrics.afterRender();
+        const m = metrics.snapshot();
+        if (measuring) {
+          frames++;
+          cpu += elapsed;
+          matrixTotal += matrixMs;
+          worldTotal += worldMs;
+          draws += m.draws;
+          triangles += m.triangles;
+          if (previous) intervals.push(now - previous);
+          if (m.gpu !== null && m.gpuFrame !== lastGPU) {
+            gpu += m.gpu;
+            samples++;
+            lastGPU = m.gpuFrame;
+          }
+        }
+        previous = now;
+        if (measuring && now - measuring >= 10000) {
+          renderer.setAnimationLoop(null);
+          intervals.sort((a, b) => a - b);
+          status.textContent = JSON.stringify(
+            {
+              seed: "benek1",
+              position: [-196, 49, -833],
+              depth: log ? "log" : "standard",
+              backend: m.backend,
+              frames,
+              cpuMs: cpu / frames,
+              matrixMs: matrixTotal / frames,
+              worldMs: worldTotal / frames,
+              gpuMs: samples ? gpu / samples : null,
+              samples,
+              p99Ms: intervals[Math.floor(intervals.length * 0.99)],
+              draws: draws / frames,
+              triangles: triangles / frames,
+              chunks: world.chunks.chunks.size,
+              middle: world.chunks.distantChunks.size,
+              horizon: world.distant.patches.size,
+            },
+            null,
+            2,
+          );
+        } else
+          status.textContent = `benek1 · ${log ? "log" : "standard"} · chunks ${world.chunks.chunks.size} · queue ${world.chunks.queued + world.distant.queued + preparation.pending} · sample ${measuring ? ((now - measuring) / 1000).toFixed(1) : "warming"}\n${JSON.stringify({terrain:world.chunks.diagnostics,details:[...world.chunks.chunks.values()].filter(c=>c.detailsPending).length,regional:world.chunks.regional.stats,regionPending:world.chunks.regional.pending,preparing:preparation.pending,failures:preparation.failures,horizon:world.distant.queued})}`;
+      });
+    </script>
+  </body>
+</html>

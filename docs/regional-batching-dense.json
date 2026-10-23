@@ -1,0 +1,52 @@
+{
+  "type": "Fixed render-call batches; CPU throughput, not FPS; per-chunk versus regional 2x2; identical models/transforms/colors",
+  "dimensions": [
+    2560,
+    1305
+  ],
+  "trees": 1764,
+  "chunks": 49,
+  "backend": "WebGPU",
+  "reports": [
+    {
+      "merged": false,
+      "samples": 512,
+      "cpuSubmitMs": 2.9644531263038516,
+      "cpuP95": 5.199999928474426,
+      "gpuMs": 0.20597028571428572,
+      "gpuSamples": 7,
+      "draws": 245,
+      "triangles": 204733
+    },
+    {
+      "merged": true,
+      "samples": 512,
+      "cpuSubmitMs": 0.5367187506053597,
+      "cpuP95": 1.100000023841858,
+      "gpuMs": 0.196608,
+      "gpuSamples": 5,
+      "draws": 114,
+      "triangles": 205633
+    },
+    {
+      "merged": false,
+      "samples": 512,
+      "cpuSubmitMs": 1.4119140629190952,
+      "cpuP95": 2.899999976158142,
+      "gpuMs": 0.19660799999999998,
+      "gpuSamples": 5,
+      "draws": 245,
+      "triangles": 204733
+    },
+    {
+      "merged": true,
+      "samples": 512,
+      "cpuSubmitMs": 0.48027343791909516,
+      "cpuP95": 0.8999999761581421,
+      "gpuMs": 0.131072,
+      "gpuSamples": 4,
+      "draws": 114,
+      "triangles": 205633
+    }
+  ]
+}

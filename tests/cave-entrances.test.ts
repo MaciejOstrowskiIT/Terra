@@ -281,9 +281,13 @@ describe("terrain-aware cave entrances", () => {
         expect(Math.abs(field.ground(x, z, y + 2) - y)).toBeLessThan(0.4);
       }
   });
-  it.each(["rocky_mound", "hillside"] as const)(
-    "walks a real player capsule through a %s entrance and back out",
-    async (kind) => {
+  it.each(
+    (["rocky_mound", "hillside"] as const).flatMap((kind) =>
+      [false, true].map((staged) => ({ kind, staged })),
+    ),
+  )(
+    "walks a real player capsule through a $kind entrance and back out (staged=$staged)",
+    async ({ kind, staged }) => {
       const testTerrain = new TerrainGenerator(config),
         network = generateCaveNetwork(
           new TerrainGenerator({ ...config, caveEntranceVersion: 1 }),
@@ -305,7 +309,12 @@ describe("terrain-aware cave entrances", () => {
             }
           : data;
       const physics = await PhysicsWorld.create(),
-        tp = new TerrainPhysicsManager(physics, config),
+        tp = new TerrainPhysicsManager(
+          physics,
+          config,
+          () => false,
+          staged ? { activationBudgetMs: 1 } : undefined,
+        ),
         e = contents.network.entrances[0],
         player = new PlayerController(physics, tp),
         shell = physics.world.createCollider(
@@ -320,6 +329,7 @@ describe("terrain-aware cave entrances", () => {
         [sx, sz] = entranceWorld(e, -10),
         idle = { x: 0, z: 0, sprint: false, crouch: false, jump: false };
       try {
+        if (staged) tp.update({ x: sx, z: sz });
         for (
           let z = Math.floor(sz / 128) - 1;
           z <= Math.floor(sz / 128) + 1;
@@ -347,6 +357,14 @@ describe("terrain-aware cave entrances", () => {
             );
             tp.add(`${x},${z}`, c, x, z);
           }
+        if (staged) {
+          let jobs = 0;
+          while (tp.diagnostics.queued) {
+            tp.update({ x: sx, z: sz });
+            if (++jobs > 10000)
+              throw Error("Cave surface collision did not settle");
+          }
+        }
         player.teleport(sx, testTerrain.height(sx, sz) + 1, sz);
         const route = [
           [-4, 0],
@@ -365,6 +383,7 @@ describe("terrain-aware cave entrances", () => {
             Math.hypot(x - player.position.x, z - player.position.z) > 0.8 &&
             steps++ < 650
           ) {
+            if (staged) tp.update(player.position);
             const dx = x - player.position.x,
               dz = z - player.position.z,
               length = Math.hypot(dx, dz);

@@ -1,0 +1,130 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Ocean depth stability</title>
+  </head>
+  <body style="margin: 0; background: #123; color: white">
+    <canvas></canvas>
+    <pre
+      id="status"
+      style="
+        position: fixed;
+        top: 0;
+        left: 8px;
+        background: #123d;
+        padding: 8px;
+      "
+    ></pre>
+    <script type="module">
+      import * as THREE from "three/webgpu";
+      import { Water } from "/src/world/Water.ts";
+      import { RendererMetricsCollector } from "/src/profiling/RendererMetrics.ts";
+      const query = new URLSearchParams(location.search),
+        log = query.get("depth") === "log";
+      const renderer = new THREE.WebGPURenderer({
+        canvas: document.querySelector("canvas"),
+        antialias: true,
+        logarithmicDepthBuffer: log,
+        forceWebGL: query.get("renderer") === "webgl",
+      });
+      renderer.setPixelRatio(1);
+      renderer.setSize(1920, 1080);
+      renderer.info.autoReset = false;
+      await renderer.init();
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color("#bed0cf");
+      scene.add(new THREE.HemisphereLight("#ffffff", "#655c40", 2));
+      const light = new THREE.DirectionalLight("#fff1d5", 3);
+      light.position.set(100, 300, 200);
+      scene.add(light);
+      const sea = 4,
+        water = new Water(scene),
+        ground = new THREE.PlaneGeometry(2500, 5000, 40, 80);
+      ground.rotateX(-Math.PI / 2);
+      ground.translate(0, 0, 2000);
+      const positions = ground.attributes.position;
+      for (let i = 0; i < positions.count; i++) {
+        const x = positions.getX(i),
+          z = positions.getZ(i);
+        positions.setY(i, sea + (700 + Math.sin(x * 0.003) * 100 - z) * 0.008);
+      }
+      ground.computeVertexNormals();
+      scene.add(
+        new THREE.Mesh(
+          ground,
+          new THREE.MeshStandardMaterial({ color: "#b6b08b", roughness: 1 }),
+        ),
+      );
+      const camera = new THREE.PerspectiveCamera(55, 1920 / 1080, 0.06, 24000),
+        metrics = new RendererMetricsCollector(renderer),
+        status = document.querySelector("#status");
+      let started,
+        previous,
+        frame = 0,
+        frames = 0,
+        cpu = 0,
+        gpu = 0,
+        samples = 0,
+        lastGPU = -1,
+        draws = 0,
+        triangles = 0,
+        intervals = [];
+      renderer.setAnimationLoop((now) => {
+        started ??= now;
+        previous ??= now;
+        const t = (now - started) / 1000;
+        camera.position.set(
+          Math.sin(t * 0.7) * 0.35,
+          10 + Math.sin(t * 0.6) * 0.05,
+          0,
+        );
+        camera.lookAt(0, 4, 1400);
+        water.update(camera, sea);
+        renderer.info.reset();
+        metrics.beforeRender(now, true, frame++);
+        const before = performance.now();
+        renderer.render(scene, camera);
+        const elapsed = performance.now() - before;
+        metrics.afterRender();
+        const m = metrics.snapshot();
+        if (t >= 3 && t < 15) {
+          frames++;
+          cpu += elapsed;
+          draws += m.draws;
+          triangles += m.triangles;
+          intervals.push(now - previous);
+          if (m.gpu !== null && m.gpuFrame !== lastGPU) {
+            gpu += m.gpu;
+            samples++;
+            lastGPU = m.gpuFrame;
+          }
+        }
+        previous = now;
+        if (t >= 15) {
+          renderer.setAnimationLoop(null);
+          intervals.sort((a, b) => a - b);
+          status.textContent = JSON.stringify(
+            {
+              depth: log ? "log" : "standard",
+              backend: m.backend,
+              frames,
+              cpuMs: cpu / frames,
+              gpuMs: samples ? gpu / samples : null,
+              samples,
+              p99Ms: intervals[Math.floor(intervals.length * 0.99)],
+              draws: draws / frames,
+              triangles: triangles / frames,
+              width: 1920,
+              height: 1080,
+              near: 0.06,
+              far: 24000,
+            },
+            null,
+            2,
+          );
+        } else
+          status.textContent = `Ocean depth ${log ? "log" : "standard"} · ${t.toFixed(1)} / 15 s`;
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,82 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Telemetry refresh benchmark</title></head>
+<body><pre id="result">Running telemetry UI benchmark…</pre><script type="module">
+import { PerformanceDevToolsUI } from '/src/profiling/PerformanceDevToolsUI.ts';
+import { PerformanceProfiler } from '/src/profiling/PerformanceProfiler.ts';
+// For an A/B run, create this temporary baseline from the pre-change Git revision
+// beside the current module. Without it this page measures the current UI only.
+const query = new URLSearchParams(location.search);
+const baselineModule = ['/src/profiling', 'TelemetryLegacy.bench.ts'].join('/');
+const Legacy = query.has('baseline')
+  ? (await import(/* @vite-ignore */ baselineModule)).PerformanceDevToolsUI
+  : null;
+const core = new PerformanceProfiler(() => 30000);
+core.enabled = core.detailed = true;
+core.recording = false;
+for (let id = 0; id < 7200; id++) core.frames.push({
+  id, time: id * 4.1667, interval: id % 163 === 0 ? 45 : 4.1667, cpu: 2,
+  gpu: null, gpuFrame: null, draws: 146, triangles: 521825, objects: 300,
+  chunks: 171, queued: 0, heap: null, zones: {}, counters: {},
+});
+// Use actual profiler distributions with a fixed zone population.
+core.recording = true;
+for (let i = 0; i < 100; i++) {
+  const zone = core.begin(`benchmark.zone.${i}`);
+  core.end(zone);
+}
+core.recording = false;
+const host = {
+  core, panel: true, hud: true, simulationActive: false,
+  render: { snapshot: () => ({ backend: 'synthetic telemetry / no GPU render', gpu: null, draws:146, triangles:521825 }) },
+  inspector: { rows: [] }, comparison: { phase:'idle', progress:'idle' },
+  isolation: { hidden: new Set() },
+};
+const samples = [];
+const checks = [];
+async function run(UI, label) {
+  const ui = new UI(host);
+  ui.sync();
+  document.querySelector('button[data-tab="CPU"]').click();
+  for (let i = 0; i < 8; i++) ui.update();
+  const durations = [];
+  for (let i = 0; i < 32; i++) {
+    const start = performance.now(); ui.update(); durations.push(performance.now()-start);
+    // Yield outside measured synchronous update to avoid one giant blocking task.
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  durations.sort((a,b) => a-b);
+  const result = {
+    label, meanMs: durations.reduce((a,b)=>a+b,0)/durations.length,
+    medianMs:durations[16], p95Ms:durations[30], maxMs:durations[31],
+    rows:document.querySelectorAll('#performance-devtools tbody tr').length,
+  };
+  if (UI === PerformanceDevToolsUI) {
+    const root = document.querySelector('#performance-devtools');
+    const first = root.querySelector('tbody tr');
+    ui.update();
+    if (root.querySelector('tbody tr') !== first) throw Error('CPU row identity changed');
+    const search = root.querySelector('input[aria-label="Search profiler"]');
+    search.value = 'zone.99'; search.dispatchEvent(new Event('input', {bubbles:true}));
+    if (root.querySelectorAll('tbody tr').length !== 1) throw Error('CPU filter failed');
+    search.value = ''; search.dispatchEvent(new Event('input', {bubbles:true}));
+    if (root.querySelectorAll('tbody tr').length !== 100) throw Error('CPU filter clear failed');
+    root.querySelector('[data-tab="Timeline"]').click();
+    const canvas = root.querySelector('canvas'), rect = canvas.getBoundingClientRect();
+    canvas.dispatchEvent(new MouseEvent('click', {
+      clientX:rect.left + (27.5/1200)*rect.width, clientY:rect.top+10, bubbles:true,
+    }));
+    if (!root.querySelector('main').textContent.includes('Captured frame 163')) throw Error('Timeline did not select worst frame in pixel column');
+    root.querySelector('[data-tab="CPU"]').click();
+    if (root.querySelectorAll('tbody tr').length !== 100) throw Error('CPU tab re-entry failed');
+    checks.push('Stable rows, search/filter restore, timeline spike selection, tab re-entry passed');
+  }
+  ui.dispose(); return result;
+}
+for (let pair = 0; pair < 2; pair++) {
+  if (Legacy) samples.push(await run(Legacy, `before-${pair}`));
+  samples.push(await run(PerformanceDevToolsUI, `after-${pair}`));
+}
+document.querySelector('#result').textContent = JSON.stringify({
+  note:'Actual CPU-tab UI refresh, 100 zone rows, 7200 retained frames. Synthetic telemetry, no game rendering. DOM construction and format included; deferred browser layout/paint excluded.',
+  browser:navigator.userAgent, samples, checks,
+},null,2);
+</script></body></html>

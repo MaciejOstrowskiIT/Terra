@@ -1,0 +1,134 @@
+{
+  "note": "Real World renderer CPU submission throughput, no gameplay FPS claim. GPU completion and task yields outside timing. Detailed probes add overhead; nested operation times overlap and include warmup.",
+  "backend": "WebGPU",
+  "size": [
+    1920,
+    1080
+  ],
+  "seed": "benek1",
+  "position": [
+    -196,
+    49,
+    -833
+  ],
+  "chunks": 57,
+  "middle": 32,
+  "horizon": 82,
+  "regional": {
+    "batches": 107,
+    "sources": 348,
+    "instances": 10550,
+    "rebuildMs": 0,
+    "rebuilt": 111
+  },
+  "startupSteps": 706,
+  "preparationFailures": 0,
+  "reports": [
+    {
+      "sweep": false,
+      "detailed": false,
+      "cpuMeanMs": 1.0515624973922968,
+      "cpuMedianMs": 0.8999999761581421,
+      "cpuP95Ms": 2,
+      "draws": 146,
+      "triangles": 521825,
+      "operations": null
+    },
+    {
+      "sweep": true,
+      "detailed": false,
+      "cpuMeanMs": 1.989062495995313,
+      "cpuMedianMs": 1.7000000476837158,
+      "cpuP95Ms": 4.899999976158142,
+      "draws": 153.23046875,
+      "triangles": 571147.53125,
+      "operations": null
+    },
+    {
+      "sweep": false,
+      "detailed": true,
+      "cpuMeanMs": 1.758593752514571,
+      "cpuMedianMs": 1.600000023841858,
+      "cpuP95Ms": 2.9000000953674316,
+      "draws": 146,
+      "triangles": 521825,
+      "operations": {
+        "project/cull": {
+          "ms": 185.40000534057617,
+          "calls": 160992
+        },
+        "material monitor": {
+          "ms": 9.09999966621399,
+          "calls": 42048
+        },
+        "geometry": {
+          "ms": 57.600000500679016,
+          "calls": 42048
+        },
+        "node updates": {
+          "ms": 76.39999902248383,
+          "calls": 42048
+        },
+        "uniform upload": {
+          "ms": 13.199999570846558,
+          "calls": 12284
+        },
+        "bindings": {
+          "ms": 80.99999964237213,
+          "calls": 42048
+        },
+        "pipeline": {
+          "ms": 20.600000500679016,
+          "calls": 42048
+        },
+        "backend draw": {
+          "ms": 77.0000022649765,
+          "calls": 42048
+        }
+      }
+    },
+    {
+      "sweep": true,
+      "detailed": true,
+      "cpuMeanMs": 2.508593750651926,
+      "cpuMedianMs": 2.4000000953674316,
+      "cpuP95Ms": 3.899999976158142,
+      "draws": 153.23046875,
+      "triangles": 571147.53125,
+      "operations": {
+        "project/cull": {
+          "ms": 212.99999856948853,
+          "calls": 160992
+        },
+        "material monitor": {
+          "ms": 9.600000262260437,
+          "calls": 43899
+        },
+        "geometry": {
+          "ms": 76.39999949932098,
+          "calls": 43899
+        },
+        "node updates": {
+          "ms": 90.60000121593475,
+          "calls": 43899
+        },
+        "bindings": {
+          "ms": 165.09999752044678,
+          "calls": 43899
+        },
+        "pipeline": {
+          "ms": 23.000000953674316,
+          "calls": 43899
+        },
+        "backend draw": {
+          "ms": 92.20000338554382,
+          "calls": 43899
+        },
+        "uniform upload": {
+          "ms": 58.799999952316284,
+          "calls": 59819
+        }
+      }
+    }
+  ]
+}

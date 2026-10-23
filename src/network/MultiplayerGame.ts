@@ -131,6 +131,7 @@ export class MultiplayerGame {
       this.physics,
       welcome.config,
       (id) => store.isRemoved(id),
+      { activationBudgetMs: 1 },
     );
     this.world.chunks.onAdded = (key, data, x, z) =>
       this.terrain.add(key, data, x, z);

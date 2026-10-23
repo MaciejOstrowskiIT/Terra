@@ -1,4 +1,5 @@
 import * as THREE from "three/webgpu";
+import { waterSky } from "./WaterSurfaceDetail";
 import {
   cameraPosition,
   mix,
@@ -61,6 +62,8 @@ export class Sky {
     }
     this.sun.intensity *= 1 - underground;
     this.hemi.intensity *= 1 - underground * 0.99;
+    waterSky.horizon.value.copy(this.horizon).multiplyScalar(1 - underground);
+    waterSky.zenith.value.copy(this.top.value).multiplyScalar(1 - underground);
   }
   dispose(): void {
     this.mesh.removeFromParent();

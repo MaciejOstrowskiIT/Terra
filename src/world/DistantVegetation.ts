@@ -1,10 +1,12 @@
 import * as THREE from "three/webgpu";
+import { freezeWorldTransforms } from "./StaticWorldTransforms";
 import {
   attribute,
   cameraPosition,
   modelWorldMatrix,
   positionLocal,
   uniform,
+  renderGroup,
   vec3,
   vec4,
 } from "three/tsl";
@@ -46,10 +48,10 @@ export class DistantVegetation {
   readonly batches = new VegetationBatchPool(16, 16);
   readonly material = new THREE.MeshLambertNodeMaterial({ vertexColors: true });
   private geometry = forestGeometry();
-  private clock = uniform(0);
-  private density = uniform(1);
-  private reach = uniform(4096);
-  private nearEnd = uniform(256);
+  private clock = uniform(0).setGroup(renderGroup);
+  private density = uniform(1).setGroup(renderGroup);
+  private reach = uniform(4096).setGroup(renderGroup);
+  private nearEnd = uniform(256).setGroup(renderGroup);
   private last = 0;
   private nextScan = 0;
   private lastX = Infinity;
@@ -176,6 +178,7 @@ export class DistantVegetation {
     this.patches.set(key, { mesh, count: data.clusters, x, z, bytes });
     this.maskLegacy(this.patches.get(key)!);
     this.scene.add(mesh);
+    freezeWorldTransforms(mesh);
     this.stats.bytes += bytes;
     this.nextScan = 0;
     this.stats.attachMs = performance.now() - started;
