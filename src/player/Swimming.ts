@@ -16,15 +16,40 @@ export const swimmingConfig = {
   sprintDrain: 12,
   currentResponse: 2,
 };
-export interface SwimmingMotion {active:boolean;wading:boolean;submerged:boolean;flowX:number;flowZ:number;vy:number}
+export interface SwimmingMotion {
+  active: boolean;
+  wading: boolean;
+  submerged: boolean;
+  flowX: number;
+  flowZ: number;
+  vy: number;
+}
 /** A mode of the existing KCC, sharing its capsule, collisions, stamina and fixed step. */
 export class Swimming {
-  motion():SwimmingMotion {return {active:this.active,wading:this.wading,submerged:this.submerged,flowX:this.flowX,flowZ:this.flowZ,vy:this.vy};}
-  restoreMotion(s:SwimmingMotion):void {
-    this.active=s.active;this.wading=s.wading;this.submerged=s.submerged;
-    this.flowX=s.flowX;this.flowZ=s.flowZ;this.vy=s.vy;
-    if(s.active){this.p.controller.disableAutostep();this.p.controller.disableSnapToGround();}
-    else {this.p.controller.enableAutostep(.3,.2,false);this.p.controller.enableSnapToGround(.25);}
+  motion(): SwimmingMotion {
+    return {
+      active: this.active,
+      wading: this.wading,
+      submerged: this.submerged,
+      flowX: this.flowX,
+      flowZ: this.flowZ,
+      vy: this.vy,
+    };
+  }
+  restoreMotion(s: SwimmingMotion): void {
+    this.active = s.active;
+    this.wading = s.wading;
+    this.submerged = s.submerged;
+    this.flowX = s.flowX;
+    this.flowZ = s.flowZ;
+    this.vy = s.vy;
+    if (s.active) {
+      this.p.controller.disableAutostep();
+      this.p.controller.disableSnapToGround();
+    } else {
+      this.p.controller.enableAutostep(0.3, 0.2, false);
+      this.p.controller.enableSnapToGround(0.25);
+    }
   }
   water?: WaterVolumeSystem;
   active = false;
@@ -89,7 +114,8 @@ export class Swimming {
     p.sprinting = sprint;
     const speed =
       (sprint ? c.sprintSpeed : this.submerged ? c.diveSpeed : c.speed) *
-      p.combatSpeedMultiplier;
+      p.combatSpeedMultiplier *
+      p.stats.movementMultiplier;
     const x = input.x / Math.max(1, len),
       z = input.z / Math.max(1, len),
       forward = this.submerged ? Math.cos(pitch) : 1;

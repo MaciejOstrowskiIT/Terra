@@ -3,7 +3,8 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import { isolationFeatures } from "./IsolationController";
 import { distribution } from "./RingBuffer";
 import type { FrameSample } from "./PerformanceProfiler";
-import { networkDiagnostics } from "../network/NetworkDiagnostics";
+import { networkReport } from "../network/NetworkDiagnostics";
+import { progressionReport } from "../progression/ProgressionDiagnostics";
 const tabs = [
   "Overview",
   "Timeline",
@@ -17,6 +18,7 @@ const tabs = [
   "Memory",
   "Recording",
   "Network",
+  "Progression",
 ] as const;
 const esc = (v: unknown) =>
   String(v ?? "")
@@ -267,16 +269,10 @@ export class PerformanceDevToolsUI {
       .join(
         "",
       )}</div><button data-action="reset-isolation">Restore all visuals</button><p>Postprocessing / POI decorations: N/A — no corresponding manager. Rain/snow use one mixed particle batch. AI toggle pauses navigation and movement simulation separately.</p></details>`;
-    if(this.tab === "Network") {
-      const d=networkDiagnostics;
-      this.body.innerHTML=table(["Network metric","Observed value"],[
-        ["Connection",esc(d.state)],["RTT / jitter",`${n(d.rtt)} / ${n(d.jitter)} ms`],
-        ["Incoming / outgoing payload",`${n(d.incomingBytesPerSecond,0)} / ${n(d.outgoingBytesPerSecond,0)} B/s`],
-        ["Incoming / outgoing messages",`${n(d.incomingMessagesPerSecond,1)} / ${n(d.outgoingMessagesPerSecond,1)} per second`],
-        ["Schema snapshots",`${n(d.snapshotsPerSecond,1)} Hz`],["Visible entities",d.entities],
-        ["Interpolation delay",`${d.interpolation} ms`],["Prediction error",`${n(d.predictionError,3)} m`],
-        ["Reconciliations",d.reconciliations],["Server tick",ms(d.tickMs)],["Server catch-up overruns",d.overruns],
-      ])+"<p>Encoded Colyseus payload sizes after joining, excluding WebSocket/TLS/TCP framing. Hardware packet loss, transport packet counts and one-way latency are unavailable. Single-player has no remote connection. Multiplayer also has a Network panel in its HUD.</p>";
+    if (this.tab === "Progression") {
+      this.body.innerHTML = `<pre>${esc(progressionReport())}</pre><p>XP is awarded by committed domain actions. Event history is bounded to 64 entries. K opens the progression panel; development builds expose local-only testing controls there.</p>`;
+    } else if (this.tab === "Network") {
+      this.body.innerHTML = `<pre>${esc(networkReport())}</pre><p>Encoded Colyseus payloads exclude WebSocket/TLS/TCP framing. Schema timing includes encoding and enqueue; DB latency is N/A on ephemeral storage. Network simulation is available only in development multiplayer. WebSocket/TCP is reliable and ordered; simulated input omission is application-message loss, not UDP packet loss.</p>`;
     } else if (this.tab === "Overview") {
       const warnings: string[] = [];
       if (s.max > p.thresholds.severe)

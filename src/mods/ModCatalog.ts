@@ -31,8 +31,18 @@ import { conditions, weatherDefinitions } from "../weather/WeatherState";
 import { freezeDefinition } from "./DefinitionRegistry";
 import { checkedJson } from "./ModSession";
 import type { DefinitionKind, ModCatalog } from "./ModTypes";
+import {
+  skillRegistry,
+  perkRegistry,
+  progressionModifiers,
+  validateProgressionDefinitions,
+  attributeKeys,
+} from "../progression/ProgressionRegistry";
 
 export const definitionKinds: DefinitionKind[] = [
+  "skills",
+  "perks",
+  "progressionModifiers",
   "items",
   "recipes",
   "weapons",
@@ -58,6 +68,9 @@ const toRecord = <T extends { id: string }>(all: T[]): Record<string, T> =>
 const builtinCooking = structuredClone(COOKING_RECIPES);
 export function captureCatalog(): ModCatalog {
   return {
+    skills: toRecord(skillRegistry.all()),
+    perks: toRecord(perkRegistry.all()),
+    progressionModifiers: toRecord(progressionModifiers.all()),
     fish: toRecord(fishRegistry.all()),
     rods: toRecord(rodRegistry.all()),
     baits: toRecord(baitRegistry.all()),
@@ -95,6 +108,9 @@ export function captureCatalog(): ModCatalog {
   };
 }
 export function commitCatalog(catalog: ModCatalog): void {
+  skillRegistry.replaceAll(Object.values(catalog.skills));
+  perkRegistry.replaceAll(Object.values(catalog.perks));
+  progressionModifiers.replaceAll(Object.values(catalog.progressionModifiers));
   fishRegistry.replaceAll(Object.values(catalog.fish));
   rodRegistry.replaceAll(Object.values(catalog.rods));
   baitRegistry.replaceAll(Object.values(catalog.baits));
@@ -149,6 +165,11 @@ const damageKeys = ["blunt", "slashing", "piercing"];
 
 /** Validate the final graph of references before any live definition is changed. */
 export function validateCatalog(c: ModCatalog): void {
+  validateProgressionDefinitions(
+    Object.values(c.skills),
+    Object.values(c.perks),
+    Object.values(c.progressionModifiers),
+  );
   for (const d of Object.values(c.fish)) {
     const error = "Invalid fish " + d.id;
     assert(
@@ -268,6 +289,7 @@ export function validateCatalog(c: ModCatalog): void {
         "category",
         "maxStack",
         "weight",
+        "attributes",
         "armor",
         "durability",
         "miningTier",
@@ -304,6 +326,19 @@ export function validateCatalog(c: ModCatalog): void {
         `${error}: durability requires maxStack 1`,
       );
     if (d.cooldown !== undefined) assert(number(d.cooldown, 0.05, 60), error);
+    if (d.attributes !== undefined)
+      assert(
+        Object.entries(d.attributes).every(
+          ([key, value]) =>
+            attributeKeys.includes(key as (typeof attributeKeys)[number]) &&
+            number(
+              value,
+              0,
+              ["health", "stamina", "oxygen"].includes(key) ? 1000 : 2,
+            ),
+        ),
+        `${error}: invalid attribute bonus`,
+      );
     if (d.meleeDamage !== undefined) assert(number(d.meleeDamage), error);
     if (d.miningTier !== undefined) assert(integer(d.miningTier, 0, 10), error);
     if (d.damage)

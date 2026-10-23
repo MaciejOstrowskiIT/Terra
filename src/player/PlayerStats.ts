@@ -14,6 +14,12 @@ export class PlayerStats {
   bodyTemperature = 37;
   wetness = 0;
   oxygen = 100;
+  maxOxygen = 100;
+  movementMultiplier = 1;
+  damageMultiplier = 1;
+  armorBonus = 0;
+  harvestingMultiplier = 1;
+  craftingMultiplier = 1;
   staminaRecovery = 1;
   pendingJumpHunger = 0;
   private delay = 0;
@@ -56,7 +62,7 @@ export class PlayerStats {
     }
   }
   reset(): void {
-    this.oxygen = 100;
+    this.oxygen = this.maxOxygen;
     this.health = this.config.maxHealth;
     this.stamina = this.config.maxStamina;
     this.hunger = 100;

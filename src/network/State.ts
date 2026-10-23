@@ -12,6 +12,7 @@ export class NetworkPlayer extends schema({
   health: t.float32(),
   stamina: t.float32(),
   equipment: t.string(),
+  teleport: t.uint32(),
 }) {}
 export class NetworkAnimal extends schema({
   x: t.float64(),
@@ -21,6 +22,7 @@ export class NetworkAnimal extends schema({
   speed: t.float32(),
   state: t.string(),
   health: t.float32(),
+  tick: t.uint32(),
 }) {}
 export class NetworkProjectile extends schema({
   x: t.float64(),

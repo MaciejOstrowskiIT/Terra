@@ -66,6 +66,13 @@ export class FishingWorld {
       () => store.seed,
     );
     this.service.onChange = () => store.survival.onChange(true);
+    this.service.onCatch = (sequence) =>
+      store.progression.award(
+        "fishing",
+        45,
+        `cast:${sequence}`,
+        store.survival.state.realElapsed,
+      );
     this.hud.id = "fishing-status";
     this.hud.setAttribute("role", "status");
     document.body.append(this.hud);
@@ -124,7 +131,9 @@ export class FishingWorld {
       return;
     }
     if (this.rodUid !== item.uid) {
-      this.service.cancel("Hold LMB to cast · bait may be lost on bites; line on snaps");
+      this.service.cancel(
+        "Hold LMB to cast · bait may be lost on bites; line on snaps",
+      );
       this.rodUid = item.uid;
       this.held = false;
       this.hide();

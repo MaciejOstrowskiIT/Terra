@@ -17,13 +17,23 @@ export class LadderClimbing {
   hint = "";
   paused = false;
   isValid: (id: string) => boolean = () => true;
+  nearby: () => readonly LadderTarget[] = () => [];
+  isTargetCollider: (id: string, handle: number) => boolean = () => false;
+  reattachDelay = 0;
   private phase: "align" | "climb" | "top" | "bottom" = "align";
-  get movementPhase(): "align" | "climb" | "top" | "bottom" { return this.phase; }
+  get movementPhase(): "align" | "climb" | "top" | "bottom" {
+    return this.phase;
+  }
   /** Restore server climbing state without replaying the interaction/range gate. */
-  restore(target: LadderTarget | null, phase: "align" | "climb" | "top" | "bottom" = "align"): void {
+  restore(
+    target: LadderTarget | null,
+    phase: "align" | "climb" | "top" | "bottom" = "align",
+    cooldown = 0,
+  ): void {
     if (!target && this.target) this.release();
     this.target = target;
     this.phase = phase;
+    this.reattachDelay = Math.max(0, cooldown);
   }
   private delta = { x: 0, y: 0, z: 0 };
   private next = { x: 0, y: 0, z: 0 };
@@ -61,7 +71,7 @@ export class LadderClimbing {
     p.grounded = false;
     this.target = target;
     this.phase = "align";
-    this.hint = "W up · S down · Space release";
+    this.hint = "Look up / down + W to climb · S reverse · Space release";
     return true;
   }
   release(jump = false): void {
@@ -69,6 +79,7 @@ export class LadderClimbing {
     const t = this.target,
       p = this.player;
     this.target = null;
+    this.reattachDelay = 0.6;
     this.hint = "";
     p.controller.enableAutostep(0.3, 0.2, false);
     p.controller.enableSnapToGround(0.25);
@@ -119,7 +130,67 @@ export class LadderClimbing {
     }
     return true;
   }
-  step(dt: number, input: MovementInput): boolean {
+  private autoAttach(input: MovementInput, yaw: number, pitch: number): void {
+    if (
+      this.reattachDelay > 0 ||
+      this.paused ||
+      input.jump ||
+      input.crouch ||
+      this.player.swimming.active ||
+      Math.abs(input.z) < 0.1 ||
+      Math.abs(pitch) < 0.1
+    )
+      return;
+    const p = this.player,
+      pos = p.body.translation(),
+      direction = -Math.sign(input.z) * Math.sign(pitch);
+    let nearest: LadderTarget | undefined,
+      best = 0.95;
+    for (const target of this.nearby()) {
+      const axis = worldPoint(
+        target.definition.offset,
+        target.origin,
+        target.yaw,
+      );
+      const dx = axis[0] - pos.x,
+        dz = axis[2] - pos.z,
+        distance = Math.hypot(dx, dz),
+        feet = pos.y - p.height / 2;
+      if (
+        distance >= best ||
+        (direction > 0 && feet >= axis[1] + target.definition.height - 0.2) ||
+        (direction < 0 && feet <= axis[1] + 0.1)
+      )
+        continue;
+      const approach =
+        (dx * Math.sin(yaw) + dz * Math.cos(yaw)) * Math.sign(input.z);
+      if (distance > 0.25 && approach / distance < 0.2) continue;
+      if (distance > 0.1) {
+        const hit = p.physics.world.castRay(
+          new RAPIER.Ray(pos, { x: dx / distance, y: 0, z: dz / distance }),
+          distance,
+          true,
+          undefined,
+          PLAYER_QUERY,
+          p.collider,
+          p.body,
+        );
+        if (
+          hit &&
+          hit.timeOfImpact < distance - 0.05 &&
+          !this.isTargetCollider(target.id, hit.collider.handle)
+        )
+          continue;
+      }
+      if (!this.isValid(target.id)) continue;
+      nearest = target;
+      best = distance;
+    }
+    if (nearest) this.begin(nearest);
+  }
+  step(dt: number, input: MovementInput, yaw = 0, pitch = 0): boolean {
+    if (!this.paused) this.reattachDelay = Math.max(0, this.reattachDelay - dt);
+    if (!this.target) this.autoAttach(input, yaw, pitch);
     const t = this.target,
       p = this.player;
     if (!t) return false;
@@ -142,7 +213,8 @@ export class LadderClimbing {
       pos = p.body.translation(),
       feet = pos.y - p.height / 2,
       axis = worldPoint(c.offset, t.origin, t.yaw),
-      direction = -Math.sign(input.z);
+      direction =
+        Math.abs(pitch) < 0.1 ? 0 : -Math.sign(input.z) * Math.sign(pitch);
     p.sprinting = false;
     p.verticalVelocity = 0;
     p.grounded = false;
@@ -219,7 +291,7 @@ export class LadderClimbing {
     this.hint =
       Math.abs(this.delta.y) > 0.001 && Math.abs(movement.y) < 0.001
         ? "Blocked by a floor or hatch. Open it or reverse direction."
-        : "W up · S down · Space release";
+        : "Look up / down + W to climb · S reverse · Space release";
     p.stats.step(dt, false);
     profiler.setCounter("buildings.climbingMs", performance.now() - start);
     return true;

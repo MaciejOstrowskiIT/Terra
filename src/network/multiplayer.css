@@ -149,6 +149,15 @@
   margin: 10px 0 0;
 }
 .multiplayer-hud pre {
+  max-height: min(65vh, 620px);
+  max-width: min(85vw, 650px);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.multiplayer-hud pre {
   font-size: 14px;
   white-space: pre-wrap;
   margin: 12px 0 0;

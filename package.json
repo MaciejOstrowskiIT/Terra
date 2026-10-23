@@ -15,6 +15,10 @@
     "multiplayer:logs": "docker compose --env-file .docker-local/stage20.env logs --follow game-server",
     "server:dev": "npm run build:server && node --watch dist-server/index.mjs",
     "test:multiplayer": "npm run build:server && vitest run tests/multiplayer.test.ts tests/postgres.test.ts",
+    "test:network": "node scripts/test-network-stage21.mjs",
+    "test:progression": "node scripts/test-network-stage21.mjs tests/progression.test.ts tests/progression-network.test.ts tests/progression-server-mods.test.ts tests/postgres.test.ts",
+    "load:network": "node scripts/build-network-load.mjs && node scripts/network-load.mjs --spawn=.docker-local/stage21-load-server/index.mjs",
+    "load:network:postgres": "node scripts/load-network-stage21.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "test": "vitest run"
   },

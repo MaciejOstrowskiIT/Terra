@@ -15,12 +15,21 @@ function canonical(v: unknown): unknown {
     );
   return v;
 }
-export async function contentManifest(): Promise<string> {
+export async function contentManifest(legacyWorld = false): Promise<string> {
+  const definitions = captureCatalog();
+  // Additive character progression does not regenerate the existing world. The
+  // full handshake hash still verifies all skills/perks on every connection.
+  const {
+    skills: _s,
+    perks: _p,
+    progressionModifiers: _m,
+    ...worldDefinitions
+  } = definitions;
   const bytes = new TextEncoder().encode(
     JSON.stringify(
       canonical({
         revision: SIMULATION_REVISION,
-        definitions: captureCatalog(),
+        definitions: legacyWorld ? worldDefinitions : definitions,
         mods: modSession.profile(),
       }),
     ),

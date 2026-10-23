@@ -29,6 +29,7 @@ export class PostgresDatabase implements Database {
   readonly pool: Pool;
   private lock?: PoolClient;
   queryMs = 0;
+  private playerHashes = new Map<string, string>();
   constructor(url: string) {
     this.pool = new Pool({
       connectionString: url,
@@ -117,6 +118,8 @@ export class PostgresDatabase implements Database {
       "SELECT player_id,state FROM terra_players WHERE world_id=$1",
       [world],
     );
+    for (const p of players.rows)
+      this.playerHashes.set(`${world}:${p.player_id}`, JSON.stringify(p.state));
     return {
       version: 1,
       world: r.rows[0].snapshot,
@@ -128,18 +131,29 @@ export class PostgresDatabase implements Database {
   async save(world: string, metadata: unknown, s: Snapshot): Promise<void> {
     const start = performance.now(),
       c = await this.pool.connect();
+    const changed: Record<string, unknown> = {},
+      hashes = new Map<string, string>();
+    for (const [id, state] of Object.entries(s.players)) {
+      const key = `${world}:${id}`,
+        hash = JSON.stringify(state);
+      if (this.playerHashes.get(key) !== hash) {
+        changed[id] = state;
+        hashes.set(key, hash);
+      }
+    }
     try {
       await c.query("BEGIN");
       await c.query(
         "INSERT INTO terra_worlds(id,metadata,snapshot) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET snapshot=$3,updated_at=now()",
         [world, metadata, s.world],
       );
-      for (const [id, state] of Object.entries(s.players))
+      if (Object.keys(changed).length)
         await c.query(
-          "INSERT INTO terra_players(world_id,player_id,state) VALUES($1,$2,$3) ON CONFLICT(world_id,player_id) DO UPDATE SET state=$3",
-          [world, id, state],
+          "INSERT INTO terra_players(world_id,player_id,state) SELECT $1,key::uuid,value FROM jsonb_each($2::jsonb) ON CONFLICT(world_id,player_id) DO UPDATE SET state=EXCLUDED.state WHERE terra_players.state IS DISTINCT FROM EXCLUDED.state",
+          [world, changed],
         );
       await c.query("COMMIT");
+      for (const [key, hash] of hashes) this.playerHashes.set(key, hash);
     } catch (e) {
       await c.query("ROLLBACK");
       throw e;

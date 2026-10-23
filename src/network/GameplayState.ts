@@ -24,11 +24,20 @@ export type WorldFeedback =
   | { kind: "combat"; result: DamageResult; health: number }
   | { kind: "miss"; attacker: string; point: Vec3; blocked: boolean };
 export interface PlayerGameplay {
+  testTools?: { authorized: boolean; freeBuild: boolean };
+  progression?: import("../progression/ProgressionService").ProgressionState;
+  progressionTelemetry?: import("../progression/ProgressionService").ProgressionTelemetry;
   inventory: InventoryState;
   crafting: CraftingState;
   survival: SurvivalState;
   selectedSlot: number;
   actionSeq: number;
+  nextAttack?: number;
+  receipts?: {
+    seq: number;
+    fingerprint: string;
+    result: import("./Protocol").ActionResult;
+  }[];
   water: { castSequence: number; catches: number };
   environment?: {
     temperature: number;

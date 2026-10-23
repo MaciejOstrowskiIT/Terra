@@ -3,6 +3,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Vec3 } from "../building/BuildingRegistry";
 import type { HitboxSystem, CombatHit } from "./HitboxSystem";
 import type { DamageEvent } from "./CombatTypes";
+import { arrowSurvivesShot } from "./ArrowRecovery";
 interface Projectile {
   live: boolean;
   position: THREE.Vector3;
@@ -10,6 +11,7 @@ interface Projectile {
   velocity: THREE.Vector3;
   age: number;
   event: DamageEvent;
+  recoverable: boolean;
 }
 export class ProjectileSystem {
   readonly config = { capacity: 24, lifetime: 10, gravity: 9.81 };
@@ -24,6 +26,7 @@ export class ProjectileSystem {
   private up = new THREE.Vector3(0, 1, 0);
   private direction = new THREE.Vector3();
   onImpact: (hit: CombatHit, event: DamageEvent) => void = () => {};
+  onRecover: (position: Vec3, item: string, direction: Vec3) => void = () => {};
   constructor(
     scene: THREE.Scene,
     private hitboxes: HitboxSystem,
@@ -52,6 +55,7 @@ export class ProjectileSystem {
         velocity: new THREE.Vector3(),
         age: 0,
         event: {} as DamageEvent,
+        recoverable: false,
       });
   }
   get available(): boolean {
@@ -89,6 +93,7 @@ export class ProjectileSystem {
     p.velocity.set(...velocity);
     p.age = 0;
     p.event = event;
+    p.recoverable = arrowSurvivesShot();
     return true;
   }
   step(dt: number): void {
@@ -115,6 +120,19 @@ export class ProjectileSystem {
           position: hit.point,
           projectile: true,
         });
+        if (p.recoverable) {
+          // Keep the pickup on the incoming side of walls and terrain.
+          this.direction.copy(p.velocity).normalize().multiplyScalar(-0.02);
+          this.onRecover(
+            [
+              hit.point[0] + this.direction.x,
+              hit.point[1] + this.direction.y,
+              hit.point[2] + this.direction.z,
+            ],
+            p.event.weaponId,
+            [p.velocity.x, p.velocity.y, p.velocity.z],
+          );
+        }
       }
     }
   }

@@ -1,5 +1,9 @@
+import { TouchState } from "./TouchState";
+import { TouchControls } from "../ui/TouchControls";
 /** One input owner shared by first-person and debug flight. */
 export class InputManager {
+  readonly touch = new TouchState();
+  private readonly touchControls: TouchControls;
   private held = new Set<string>();
   private pressed = new Set<string>();
   private abort = new AbortController();
@@ -19,6 +23,7 @@ export class InputManager {
   invertX = false;
   invertY = false;
   onToggleInventory: () => void = () => {};
+  onToggleSkills: () => void = () => {};
   onToggleBuilding: () => void = () => {};
   onSecondary: () => void = () => {};
   onCloseInventory: () => boolean = () => false;
@@ -44,6 +49,7 @@ export class InputManager {
       if (invY !== null) this.invertY = invY === "true" || invY === "1";
     } catch {}
     canvas.tabIndex = 0;
+    this.touchControls = new TouchControls(this, canvas);
     const opts = { signal: this.abort.signal };
     document.addEventListener(
       "keydown",
@@ -60,6 +66,11 @@ export class InputManager {
         if (e.code === "Tab") {
           e.preventDefault();
           if (!e.repeat) this.onToggleInventory();
+          return;
+        }
+        if (e.code === "KeyK" && !this.editing(e.target)) {
+          e.preventDefault();
+          if (!e.repeat) this.onToggleSkills();
           return;
         }
         if (this.suspended) return;
@@ -167,7 +178,7 @@ export class InputManager {
         // that has already resumed through the mouse-drag fallback.
         if (this.locked) this.drag = false;
         this.clear();
-        this.onActiveChange(this.active);
+        this.activeChanged(this.active);
         this.updateHint();
       },
       opts,
@@ -259,10 +270,11 @@ export class InputManager {
     return !this.suspended && (this.locked || this.drag);
   }
   down(code: string): boolean {
-    return this.held.has(code);
+    return this.held.has(code) || this.touch.held.has(code);
   }
   consume(code: string): boolean {
-    const value = this.pressed.has(code);
+    const value = this.pressed.has(code) || this.touch.pressed.has(code);
+    this.touch.pressed.delete(code);
     this.pressed.delete(code);
     return value;
   }
@@ -275,10 +287,18 @@ export class InputManager {
     this.dy = 0;
     return value;
   }
+  touchLook(x: number, y: number): void {
+    this.dx += this.invertX ? -x : x;
+    this.dy += this.invertY ? -y : y;
+  }
   consumeWheel(): number {
     const value = this.wheel;
     this.wheel = 0;
     return value;
+  }
+  private activeChanged(active: boolean): void {
+    document.body.classList.toggle("touch-playing", active);
+    this.onActiveChange(active);
   }
   private updateHint(): void {
     const hint = document.getElementById("look-hint");
@@ -292,10 +312,17 @@ export class InputManager {
     this.requestedLock = false;
     this.drag = true;
     this.clear();
-    this.onActiveChange(true);
+    this.activeChanged(true);
     this.updateHint();
   }
   lock(retryCapture = false): void {
+    if (this.touchControls.enabled) {
+      if (!this.suspended && !this.externalOverlay && !this.active) {
+        this.drag = true;
+        this.activeChanged(true);
+      }
+      return;
+    }
     if (
       (!retryCapture && this.active) ||
       this.locked ||
@@ -323,7 +350,7 @@ export class InputManager {
     this.drag = true;
     this.clear();
     this.focusGame();
-    this.onActiveChange(true);
+    this.activeChanged(true);
     this.updateHint();
     // Request capture after Escape is released, so its browser default action
     // cannot immediately cancel the new capture and reopen the overview.
@@ -332,6 +359,7 @@ export class InputManager {
   }
   clear(): void {
     const attacking = this.held.has("Mouse0");
+    this.touchControls.reset();
     this.held.clear();
     this.pressed.clear();
     this.dx = 0;
@@ -346,10 +374,11 @@ export class InputManager {
     this.drag = false;
     this.clear();
     if (this.locked) document.exitPointerLock();
-    this.onActiveChange(false);
+    this.activeChanged(false);
   }
   dispose(): void {
     this.release();
+    this.touchControls.dispose();
     this.abort.abort();
   }
 }

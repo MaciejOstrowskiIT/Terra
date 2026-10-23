@@ -1,0 +1,535 @@
+{
+  "measuredOn": "2026-10-21",
+  "system": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "node": "v24.14.0",
+    "cpu": "AMD Ryzen 9 9900X 12-Core Processor            ",
+    "logicalCPUs": 24
+  },
+  "comparison": [
+    {
+      "players": 2,
+      "beforeBytesPerSecond": 12903.176935968706,
+      "afterBytesPerSecond": 6930.799919974167,
+      "reductionPercent": 46.28609718081156
+    },
+    {
+      "players": 4,
+      "beforeBytesPerSecond": 12245.151492833666,
+      "afterBytesPerSecond": 7601.17230300062,
+      "reductionPercent": 37.925044802842024
+    },
+    {
+      "players": 8,
+      "beforeBytesPerSecond": 14216.375462129257,
+      "afterBytesPerSecond": 9556.344138211896,
+      "reductionPercent": 32.779320835547246
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "clustered",
+      "players": 8,
+      "seconds": 40.0092906,
+      "simulationHz": 29.993033668035093,
+      "cpuOneCorePercent": 6.795921545282285,
+      "incomingBytesPerSecond": 9246.233673535815,
+      "outgoingBytesPerSecond": 1748.6126084924883,
+      "firstClient": {
+        "incomingBytesPerSecond": 9246.352395960752,
+        "outgoingBytesPerSecond": 1748.1939557308722,
+        "messagesPerSecond": 30.467923367778983,
+        "schemaPatchBytes": {
+          "count": 517,
+          "p50": 318,
+          "p95": 352,
+          "p99": 370
+        },
+        "rttMs": {
+          "count": 39,
+          "p50": 0.5254999999961001,
+          "p95": 2.3875000000007276,
+          "p99": 3.0846000000019558
+        },
+        "receivedTickSamplesMs": {
+          "count": 39,
+          "p50": 1.101199999997334,
+          "p95": 1.505299999998897,
+          "p99": 1.6522000000040862
+        },
+        "inputBacklog": 2
+      },
+      "tick": {
+        "count": 1200,
+        "p50": 1.111400000001595,
+        "p95": 1.5498000000006869,
+        "p99": 1.8142000000007101,
+        "max": 2.083700000002864,
+        "average": 1.119360750000022
+      },
+      "serialization": {
+        "count": 519,
+        "p50": 0.14179999999760184,
+        "p95": 0.23370000000068103,
+        "p99": 0.3269000000000233,
+        "max": 0.45720000000073924,
+        "average": 0.1524770712908943
+      },
+      "database": {
+        "count": 14,
+        "p50": 10.091500000000451,
+        "p95": 17.47570000000269,
+        "p99": 17.47570000000269,
+        "max": 17.47570000000269,
+        "average": 10.288614285714175
+      },
+      "overrunsDuringSample": 0,
+      "droppedStepsDuringSample": 0,
+      "rssStart": 219488256,
+      "rssEnd": 211456000,
+      "memorySamples": [
+        {
+          "seconds": 5.010413000000001,
+          "rss": 182554624,
+          "heap": 51064232,
+          "queuedBytes": 0,
+          "tick": 315
+        },
+        {
+          "seconds": 10.0181362,
+          "rss": 182722560,
+          "heap": 59675344,
+          "queuedBytes": 0,
+          "tick": 464
+        },
+        {
+          "seconds": 15.0208047,
+          "rss": 191590400,
+          "heap": 61249536,
+          "queuedBytes": 0,
+          "tick": 615
+        },
+        {
+          "seconds": 20.023674200000002,
+          "rss": 207020032,
+          "heap": 42382736,
+          "queuedBytes": 0,
+          "tick": 765
+        },
+        {
+          "seconds": 25.034069000000002,
+          "rss": 208318464,
+          "heap": 54576064,
+          "queuedBytes": 0,
+          "tick": 915
+        },
+        {
+          "seconds": 30.0463102,
+          "rss": 210829312,
+          "heap": 70442952,
+          "queuedBytes": 0,
+          "tick": 1065
+        },
+        {
+          "seconds": 35.057044499999996,
+          "rss": 211279872,
+          "heap": 61197608,
+          "queuedBytes": 0,
+          "tick": 1216
+        }
+      ],
+      "decodeErrors": 0,
+      "queueMax": 0,
+      "lastInputBacklogs": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "name": "spread",
+      "players": 8,
+      "seconds": 39.9996121,
+      "simulationHz": 30.025291170261124,
+      "cpuOneCorePercent": 11.79511438312173,
+      "incomingBytesPerSecond": 5633.176502729136,
+      "outgoingBytesPerSecond": 1781.239148566643,
+      "firstClient": {
+        "incomingBytesPerSecond": 5755.055809653714,
+        "outgoingBytesPerSecond": 1781.792278930625,
+        "messagesPerSecond": 30.42529504929874,
+        "schemaPatchBytes": {
+          "count": 520,
+          "p50": 45,
+          "p95": 79,
+          "p99": 97
+        },
+        "rttMs": {
+          "count": 39,
+          "p50": 0.4808999999986554,
+          "p95": 5.593899999999849,
+          "p99": 7.211699999999837
+        },
+        "receivedTickSamplesMs": {
+          "count": 38,
+          "p50": 1.7357999999949243,
+          "p95": 3.8562999999994645,
+          "p99": 5.446800000001531
+        },
+        "inputBacklog": 1
+      },
+      "tick": {
+        "count": 1201,
+        "p50": 1.9411000000000058,
+        "p95": 3.905800000000454,
+        "p99": 4.677100000000792,
+        "max": 12.992099999999482,
+        "average": 2.098858118234782
+      },
+      "serialization": {
+        "count": 525,
+        "p50": 0.15319999999701395,
+        "p95": 0.22119999999995343,
+        "p99": 0.32879999999931897,
+        "max": 0.403600000001461,
+        "average": 0.15979390476209768
+      },
+      "database": {
+        "count": 14,
+        "p50": 10.223699999998644,
+        "p95": 30.88930000000255,
+        "p99": 30.88930000000255,
+        "max": 30.88930000000255,
+        "average": 11.720814285714498
+      },
+      "overrunsDuringSample": 0,
+      "droppedStepsDuringSample": 0,
+      "rssStart": 501395456,
+      "rssEnd": 385171456,
+      "memorySamples": [
+        {
+          "seconds": 5.0082089000000005,
+          "rss": 319414272,
+          "heap": 69083352,
+          "queuedBytes": 0,
+          "tick": 302
+        },
+        {
+          "seconds": 10.0241818,
+          "rss": 327335936,
+          "heap": 58601264,
+          "queuedBytes": 0,
+          "tick": 452
+        },
+        {
+          "seconds": 15.0304591,
+          "rss": 341614592,
+          "heap": 41395712,
+          "queuedBytes": 0,
+          "tick": 603
+        },
+        {
+          "seconds": 20.0459532,
+          "rss": 338731008,
+          "heap": 60369024,
+          "queuedBytes": 0,
+          "tick": 753
+        },
+        {
+          "seconds": 25.0561268,
+          "rss": 337469440,
+          "heap": 62325776,
+          "queuedBytes": 0,
+          "tick": 904
+        },
+        {
+          "seconds": 30.0697509,
+          "rss": 338649088,
+          "heap": 41257832,
+          "queuedBytes": 0,
+          "tick": 1055
+        },
+        {
+          "seconds": 35.0707889,
+          "rss": 339091456,
+          "heap": 51721776,
+          "queuedBytes": 0,
+          "tick": 1204
+        }
+      ],
+      "decodeErrors": 0,
+      "queueMax": 0,
+      "lastInputBacklogs": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "base",
+      "players": 8,
+      "seconds": 40.0014424,
+      "simulationHz": 29.9989182390083,
+      "cpuOneCorePercent": 7.849716939207172,
+      "incomingBytesPerSecond": 9242.83857824087,
+      "outgoingBytesPerSecond": 1738.7185518090216,
+      "firstClient": {
+        "incomingBytesPerSecond": 9247.741526440555,
+        "outgoingBytesPerSecond": 1738.8122984285185,
+        "messagesPerSecond": 30.473901111125933,
+        "schemaPatchBytes": {
+          "count": 516,
+          "p50": 318,
+          "p95": 352,
+          "p99": 370
+        },
+        "rttMs": {
+          "count": 39,
+          "p50": 1.080999999998312,
+          "p95": 3.4884000000020023,
+          "p99": 4.745700000000397
+        },
+        "receivedTickSamplesMs": {
+          "count": 40,
+          "p50": 1.2588000000005195,
+          "p95": 1.7305000000014843,
+          "p99": 1.9711999999999534
+        },
+        "inputBacklog": 2
+      },
+      "tick": {
+        "count": 1200,
+        "p50": 1.3073999999996886,
+        "p95": 1.914600000000064,
+        "p99": 2.1667000000015832,
+        "max": 2.9879000000000815,
+        "average": 1.33619575000006
+      },
+      "serialization": {
+        "count": 520,
+        "p50": 0.13999999999941792,
+        "p95": 0.2312000000001717,
+        "p99": 0.29830000000220025,
+        "max": 0.38180000000284053,
+        "average": 0.14808730769240566
+      },
+      "database": {
+        "count": 14,
+        "p50": 10.433999999997468,
+        "p95": 25.831500000000233,
+        "p99": 25.831500000000233,
+        "max": 25.831500000000233,
+        "average": 11.223899999999828
+      },
+      "overrunsDuringSample": 0,
+      "droppedStepsDuringSample": 0,
+      "rssStart": 221687808,
+      "rssEnd": 213446656,
+      "memorySamples": [
+        {
+          "seconds": 5.004082,
+          "rss": 206352384,
+          "heap": 45639936,
+          "queuedBytes": 0,
+          "tick": 318
+        },
+        {
+          "seconds": 10.0083845,
+          "rss": 208277504,
+          "heap": 61339352,
+          "queuedBytes": 0,
+          "tick": 468
+        },
+        {
+          "seconds": 15.0143583,
+          "rss": 210980864,
+          "heap": 53508264,
+          "queuedBytes": 0,
+          "tick": 619
+        },
+        {
+          "seconds": 20.0234465,
+          "rss": 211292160,
+          "heap": 46272448,
+          "queuedBytes": 0,
+          "tick": 768
+        },
+        {
+          "seconds": 25.0254081,
+          "rss": 211279872,
+          "heap": 49747928,
+          "queuedBytes": 0,
+          "tick": 919
+        },
+        {
+          "seconds": 30.031436399999997,
+          "rss": 212058112,
+          "heap": 49821288,
+          "queuedBytes": 0,
+          "tick": 1068
+        },
+        {
+          "seconds": 35.044190300000004,
+          "rss": 213626880,
+          "heap": 55937568,
+          "queuedBytes": 0,
+          "tick": 1219
+        }
+      ],
+      "decodeErrors": 0,
+      "queueMax": 0,
+      "lastInputBacklogs": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "name": "moving",
+      "players": 8,
+      "seconds": 40.0035266,
+      "simulationHz": 29.99735528317146,
+      "cpuOneCorePercent": 8.786725318362306,
+      "incomingBytesPerSecond": 13894.14377281427,
+      "outgoingBytesPerSecond": 1761.5853148307178,
+      "firstClient": {
+        "incomingBytesPerSecond": 13981.567315117662,
+        "outgoingBytesPerSecond": 1762.1446405177687,
+        "messagesPerSecond": 30.797284757389363,
+        "schemaPatchBytes": {
+          "count": 517,
+          "p50": 422,
+          "p95": 509,
+          "p99": 3286
+        },
+        "rttMs": {
+          "count": 39,
+          "p50": 0.39769999999953143,
+          "p95": 2.511199999999917,
+          "p99": 2.9065000000009604
+        },
+        "receivedTickSamplesMs": {
+          "count": 39,
+          "p50": 1.09769999999844,
+          "p95": 1.7114999999994325,
+          "p99": 2.3994000000002416
+        },
+        "inputBacklog": 1
+      },
+      "tick": {
+        "count": 1200,
+        "p50": 1.1755000000011933,
+        "p95": 1.7028000000000247,
+        "p99": 2.0090000000000146,
+        "max": 2.514000000002852,
+        "average": 1.2045105833333583
+      },
+      "serialization": {
+        "count": 519,
+        "p50": 0.14719999999942956,
+        "p95": 0.31599999999889405,
+        "p99": 0.42330000000220025,
+        "max": 0.6520000000000437,
+        "average": 0.17109267822746851
+      },
+      "database": {
+        "count": 5,
+        "p50": 13.712399999996705,
+        "p95": 15.378600000000006,
+        "p99": 15.378600000000006,
+        "max": 15.378600000000006,
+        "average": 12.170199999999022
+      },
+      "overrunsDuringSample": 0,
+      "droppedStepsDuringSample": 0,
+      "rssStart": 218185728,
+      "rssEnd": 233410560,
+      "memorySamples": [
+        {
+          "seconds": 5.006150299999999,
+          "rss": 182005760,
+          "heap": 54384912,
+          "queuedBytes": 0,
+          "tick": 316
+        },
+        {
+          "seconds": 10.0192877,
+          "rss": 182665216,
+          "heap": 43853680,
+          "queuedBytes": 0,
+          "tick": 466
+        },
+        {
+          "seconds": 15.0293851,
+          "rss": 196116480,
+          "heap": 39541944,
+          "queuedBytes": 0,
+          "tick": 616
+        },
+        {
+          "seconds": 20.040613899999997,
+          "rss": 207699968,
+          "heap": 61604152,
+          "queuedBytes": 0,
+          "tick": 766
+        },
+        {
+          "seconds": 25.043313199999996,
+          "rss": 233598976,
+          "heap": 62547440,
+          "queuedBytes": 0,
+          "tick": 917
+        },
+        {
+          "seconds": 30.050173299999994,
+          "rss": 235347968,
+          "heap": 48077432,
+          "queuedBytes": 0,
+          "tick": 1067
+        },
+        {
+          "seconds": 35.064462999999996,
+          "rss": 238784512,
+          "heap": 64143320,
+          "queuedBytes": 0,
+          "tick": 1217
+        }
+      ],
+      "decodeErrors": 0,
+      "queueMax": 0,
+      "lastInputBacklogs": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "notes": [
+    "Comparison: 12-second stationary same-storage memory adapter cohorts, first client. PG tables are separate final 40-second eight-client samples with fresh timing windows after warmup.",
+    "Headless clients; no browser rendering/prediction loop. CPU is dedicated server process time as percentage of one core. Shared local development host, not an isolated benchmark machine.",
+    "Loopback RTT is not an Internet latency target. Bytes exclude TCP/TLS/WebSocket framing.",
+    "Final samples use PostgreSQL 17 in disposable Docker containers. Timing p50/p95/p99 is the bounded server window reset before each sample. No schema decode errors were accepted.",
+    "Memory growth alone is not a leak diagnosis. A short sample does not establish long-duration stability."
+  ]
+}

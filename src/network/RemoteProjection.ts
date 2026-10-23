@@ -9,6 +9,7 @@ import type { MultiplayerSession } from "./MultiplayerSession";
 /** Read model for existing UI/renderers. Every UI mutation dispatches an intent;
  * this repository never reads or writes IndexedDB, and grants stay server-side. */
 export class RemoteProjection {
+  testAuthorized = false;
   readonly store: WorldMutationStore;
   constructor(private session: MultiplayerSession) {
     const repository: MutationRepository = {
@@ -129,12 +130,19 @@ export class RemoteProjection {
     s.grantDeveloperLoadout = () => {
       s.notice = "Developer grants are disabled on shared servers";
     };
+    s.progression.unlock = (perk) => request({ type: "unlockPerk", perk });
+    s.progression.award = () => 0;
     this.session.onGameplay = (p) => this.player(p);
     if (this.session.gameplay) this.player(this.session.gameplay);
   }
   player(p: PlayerGameplay): void {
     const s = this.store;
     s.inventory.restore(p.inventory);
+    s.selectedSlot = p.selectedSlot;
+    this.testAuthorized = p.testTools?.authorized ?? false;
+    s.buildings.freeBuild = p.testTools?.freeBuild ?? false;
+    s.progression.restore(p.progression, p.progressionTelemetry);
+    s.refreshAttributes();
     s.survival.restore(p.survival, s.seed);
     s.crafting.restore(p.crafting);
     s.selectedSlot = p.selectedSlot;

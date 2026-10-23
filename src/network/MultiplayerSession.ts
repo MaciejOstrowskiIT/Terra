@@ -15,22 +15,44 @@ import type {
   NearbyWorld,
   WorldFeedback,
 } from "./GameplayState";
-import { networkDiagnostics as diagnostics } from "./NetworkDiagnostics";
+import {
+  networkDiagnostics as diagnostics,
+  payloadCategory,
+} from "./NetworkDiagnostics";
 import { DEFAULT_GUEST_PROFILE, guestCredentialKey } from "./GuestProfiles";
+import {
+  ClientRegionCache,
+  type WorldDelta,
+  type WorldContext,
+} from "./WorldReplication";
+import { MessageScheduler } from "./MessageScheduler";
 export class MultiplayerSession {
   room?: Room<unknown, NetworkWorld>;
   welcome?: WorldWelcome;
+  serverMods: unknown = [];
   self?: SelfState;
   gameplay?: PlayerGameplay;
   nearby?: NearbyWorld;
   onGameplay: (s: PlayerGameplay) => void = () => {};
   onNearby: (s: NearbyWorld) => void = () => {};
   onFeedback: (event: WorldFeedback) => void = () => {};
+  onAnimalCatalog: (animals: NearbyWorld["animals"]) => void = () => {};
+  private regions = new ClientRegionCache();
+  private context?: WorldContext;
+  private catalog: NearbyWorld["animals"] = [];
+  private lastFeedback = 0;
+  private resyncAt = 0;
+  private incomingSchedule = new MessageScheduler(import.meta.env.DEV);
+  private outgoingSchedule = new MessageScheduler(import.meta.env.DEV);
   onAction: (r: ActionResult) => void = () => {};
   private actionSeq = 0;
   private pending = new Map<
     number,
-    { resolve: (r: ActionResult) => void; timer: ReturnType<typeof setTimeout> }
+    {
+      resolve: (r: ActionResult) => void;
+      timer: ReturnType<typeof setTimeout>;
+      command: GameCommand;
+    }
   >();
   state = "Disconnected";
   onSelf: (s: SelfState) => void = () => {};
@@ -41,8 +63,9 @@ export class MultiplayerSession {
   incoming = 0;
   outgoing = 0;
   snapshots = 0;
-  serverMetrics: Record<string, number> = {};
-  simulation = { latencyMs: 0, jitterMs: 0, inputLossPercent: 0 };
+  private patches = 0;
+  serverMetrics: Record<string, number | null> = {};
+  simulation = this.outgoingSchedule.settings;
   private ping?: ReturnType<typeof setInterval>;
   private closed = false;
   constructor(
@@ -56,6 +79,7 @@ export class MultiplayerSession {
   }
   async connect(name: string): Promise<WorldWelcome> {
     this.status("Connecting");
+    diagnostics.endpoint = this.endpoint;
     const base = new URL(this.endpoint);
     if (
       !["http:", "https:"].includes(base.protocol) ||
@@ -91,7 +115,9 @@ export class MultiplayerSession {
       roomId: string;
       content: string;
       parts?: Record<string, string>;
+      mods?: unknown;
     };
+    this.serverMods = info.mods ?? [];
     if (info.content !== content) {
       const parts = await contentParts(),
         different = Object.keys(parts).filter(
@@ -141,13 +167,32 @@ export class MultiplayerSession {
       if (joinTimer) clearTimeout(joinTimer);
     });
     this.room = room;
+    room.reconnection.minUptime = 0;
+    diagnostics.roomId = room.roomId;
     // Public SDK transport hooks observe encoded application payloads. These
     // counts intentionally exclude TCP/TLS/WebSocket framing and handshakes.
     const receive = room.connection.events.onmessage;
     room.connection.events.onmessage = (event: { data: ArrayBuffer }) => {
       diagnostics.inBytes += event.data.byteLength;
       diagnostics.inMessages++;
-      return receive?.(event);
+      const bytes = new Uint8Array(event.data),
+        category = payloadCategory(bytes);
+      diagnostics.incomingCategories[category] =
+        (diagnostics.incomingCategories[category] ?? 0) + bytes.byteLength;
+      if (category === "schemaPatch") {
+        this.patches++;
+        diagnostics.lastPatchBytes = bytes.byteLength;
+        diagnostics.maxPatchBytes = Math.max(
+          diagnostics.maxPatchBytes,
+          bytes.byteLength,
+        );
+      }
+      Object.assign(this.incomingSchedule.settings, this.simulation, {
+        inputLossPercent: 0,
+      });
+      this.incomingSchedule.schedule(() => {
+        if (!this.closed) receive?.(event);
+      });
     };
     const send = room.connection.send.bind(room.connection);
     room.connection.send = (data) => {
@@ -157,6 +202,8 @@ export class MultiplayerSession {
     };
     room.onStateChange((s) => {
       this.snapshots++;
+      diagnostics.lastSnapshotAt = performance.now();
+      diagnostics.simulationTick = s.tick;
       this.onSnapshot(s);
     });
     room.onMessage<SelfState>("self", (s) => {
@@ -166,15 +213,40 @@ export class MultiplayerSession {
     });
     room.onMessage<PlayerGameplay>("gameplay", (s) => {
       this.gameplay = s;
-      this.actionSeq = Math.max(this.actionSeq, s.actionSeq);
+      // Once no requests are in flight, canonical state also closes sequence
+      // gaps left by rate/queue rejections without inventing new identities.
+      this.actionSeq = this.pending.size
+        ? Math.max(this.actionSeq, s.actionSeq)
+        : s.actionSeq;
       this.onGameplay(s);
     });
     room.onMessage<NearbyWorld>("nearby", (s) => {
       this.nearby = s;
       this.onNearby(s);
     });
-    room.onMessage<WorldFeedback>("feedback", (event) =>
-      this.onFeedback(event),
+    room.onMessage<WorldDelta>("worldDelta", (packet) => {
+      if (!this.regions.apply(packet) && performance.now() > this.resyncAt) {
+        this.resyncAt = performance.now() + 2000;
+        room.send("resync");
+      }
+      this.projectWorld();
+    });
+    room.onMessage<WorldContext>("context", (context) => {
+      this.context = context;
+      this.projectWorld();
+    });
+    room.onMessage<NearbyWorld["animals"]>("animalCatalog", (catalog) => {
+      this.catalog = catalog;
+      this.onAnimalCatalog(catalog);
+      if (this.nearby) this.nearby.animals = catalog;
+    });
+    room.onMessage<{ id: number; event: WorldFeedback }>(
+      "feedback",
+      (packet) => {
+        if (packet.id <= this.lastFeedback) return;
+        this.lastFeedback = packet.id;
+        this.onFeedback(packet.event);
+      },
     );
     room.onMessage<NearbyWorld["fishing"]>("fishing", (s) => {
       if (this.nearby) this.nearby.fishing = s;
@@ -188,18 +260,41 @@ export class MultiplayerSession {
       }
       this.onAction(r);
     });
-    room.onMessage<Record<string, number>>("serverMetrics", (s) => {
+    room.onMessage<Record<string, number | null>>("serverMetrics", (s) => {
       this.serverMetrics = s;
+      Object.assign(diagnostics, {
+        tickMs: s.tickMs ?? 0,
+        overruns: s.overruns ?? 0,
+        aoiRegions: s.aoiRegions ?? 0,
+        serverPlayers: s.players ?? 0,
+        serverEntities: s.entities ?? 0,
+        sharedViews: s.sharedViews ?? 0,
+        serializationMs: s.serializationMs ?? null,
+        databaseMs: s.databaseMs ?? null,
+        queuedBytes: s.queuedBytes ?? 0,
+      });
     });
     room.onMessage<number>("pong", (sent) => {
       const next = performance.now() - sent;
       this.jitter += (Math.abs(next - this.rtt) - this.jitter) * 0.2;
       this.rtt = next;
     });
-    room.onDrop(() => this.status("Reconnecting"));
-    room.onReconnect(() => this.status("Connected"));
+    room.onDrop(() => {
+      this.incomingSchedule.clear();
+      this.outgoingSchedule.clear();
+      this.status("Reconnecting");
+    });
+    room.onReconnect(() => {
+      diagnostics.reconnects++;
+      this.status("Connected");
+      for (const [seq, p] of this.pending)
+        room.send("action", { seq, command: p.command });
+      room.send("resync");
+    });
     room.onLeave(() => {
       this.status("Disconnected");
+      this.incomingSchedule.clear();
+      this.outgoingSchedule.clear();
       if (this.ping) clearInterval(this.ping);
     });
     room.onError((_code, message) =>
@@ -230,7 +325,8 @@ export class MultiplayerSession {
       bytesOut: diagnostics.outBytes,
       msgIn: diagnostics.inMessages,
       msgOut: diagnostics.outMessages,
-      snapshots: this.snapshots,
+      snapshots: this.patches,
+      categories: { ...diagnostics.incomingCategories },
     };
     this.ping = setInterval(() => {
       const now = performance.now(),
@@ -243,21 +339,53 @@ export class MultiplayerSession {
         (diagnostics.inMessages - previous.msgIn) / dt;
       diagnostics.outgoingMessagesPerSecond =
         (diagnostics.outMessages - previous.msgOut) / dt;
-      diagnostics.snapshotsPerSecond =
-        (this.snapshots - previous.snapshots) / dt;
+      diagnostics.snapshotsPerSecond = (this.patches - previous.snapshots) / dt;
+      diagnostics.categories = Object.fromEntries(
+        Object.entries(diagnostics.incomingCategories).map(([key, value]) => [
+          key,
+          (value - (previous.categories[key] ?? 0)) / dt,
+        ]),
+      );
       previous = {
         time: now,
         bytesIn: diagnostics.inBytes,
         bytesOut: diagnostics.outBytes,
         msgIn: diagnostics.inMessages,
         msgOut: diagnostics.outMessages,
-        snapshots: this.snapshots,
+        snapshots: this.patches,
+        categories: { ...diagnostics.incomingCategories },
       };
       diagnostics.rtt = this.rtt;
       diagnostics.jitter = this.jitter;
-      room.send("ping", now);
+      if (this.state === "Connected")
+        this.outgoingSchedule.schedule(() => {
+          if (this.state === "Connected") room.send("ping", now);
+        });
     }, 1000);
     return welcome;
+  }
+  async authenticateTestTools(
+    key: string,
+  ): Promise<{ ok: boolean; error?: string }> {
+    const room = this.room;
+    if (!room || this.state !== "Connected")
+      return { ok: false, error: "Connect to the server first" };
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        off();
+        resolve({ ok: false, error: "Server did not confirm test access" });
+      }, 6000);
+      const off = room.onMessage<{ ok: boolean; error?: string }>(
+        "testToolsAuthResult",
+        (result) => {
+          clearTimeout(timer);
+          off();
+          resolve(result);
+        },
+      );
+      // Ephemeral authentication message: never put the key in command receipts, saves or browser storage.
+      room.send("testToolsAuth", key);
+    });
   }
   input(value: MoveInput): void {
     if (this.state !== "Connected") return;
@@ -267,18 +395,7 @@ export class MultiplayerSession {
         this.outgoing++;
       }
     };
-    if (!import.meta.env.DEV) {
-      send();
-      return;
-    }
-    const sample = (Math.sin(value.seq * 12.9898) * 43758.5453) % 1;
-    if (Math.abs(sample) * 100 < this.simulation.inputLossPercent) return;
-    const delay = Math.max(
-      0,
-      this.simulation.latencyMs + sample * this.simulation.jitterMs,
-    );
-    if (delay) setTimeout(send, delay);
-    else send();
+    this.outgoingSchedule.schedule(send, true);
   }
   command(command: GameCommand): Promise<ActionResult> {
     if (this.state !== "Connected" || !this.gameplay || this.pending.size >= 8)
@@ -298,12 +415,17 @@ export class MultiplayerSession {
             "Confirmation timed out; reconnect to check authoritative state",
         });
       }, 15000);
-      this.pending.set(seq, { resolve, timer });
-      this.room!.send("action", { seq, command });
+      this.pending.set(seq, { resolve, timer, command });
+      this.outgoingSchedule.schedule(() => {
+        if (this.state === "Connected")
+          this.room!.send("action", { seq, command });
+      });
     });
   }
   async disconnect(): Promise<void> {
     this.closed = true;
+    this.incomingSchedule.clear();
+    this.outgoingSchedule.clear();
     if (this.ping) clearInterval(this.ping);
     for (const [seq, p] of this.pending) {
       clearTimeout(p.timer);
@@ -312,5 +434,13 @@ export class MultiplayerSession {
     this.pending.clear();
     await this.room?.leave();
     this.status("Disconnected");
+  }
+  private projectWorld(): void {
+    if (!this.context) return;
+    this.nearby = this.regions.project(this.context, this.catalog);
+    this.onNearby(this.nearby);
+  }
+  get weatherIntensity(): number | undefined {
+    return this.context?.weather.settings.intensity;
   }
 }

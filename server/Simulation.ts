@@ -20,6 +20,7 @@ export interface ServerPlayer {
   queue: MoveInput[];
   seq: number;
   lastReceived: number;
+  teleport: number;
 }
 export class Simulation {
   readonly players = new Map<string, ServerPlayer>();
@@ -32,6 +33,7 @@ export class Simulation {
   tick = 0;
   elapsed = 0;
   physicsMs = 0;
+  movementMs = 0;
   private constructor(
     readonly config: ServerConfig,
     readonly physics: PhysicsWorld,
@@ -104,6 +106,7 @@ export class Simulation {
       queue: [],
       seq: 0,
       lastReceived: 0,
+      teleport: 1,
     };
     p.controller.position.set(at.x, raw?.y ?? 1000, at.z);
     p.controller.swimming.water = this.water;
@@ -125,6 +128,13 @@ export class Simulation {
       p.controller.ladder.isValid = (id) =>
         this.domain.buildings.isSupported(id) &&
         this.domain.buildingPhysics.active.has(id);
+      p.controller.ladder.nearby = () =>
+        this.domain.buildingPhysics.nearbyLadders(
+          p.controller.position.x,
+          p.controller.position.z,
+        );
+      p.controller.ladder.isTargetCollider = (id, handle) =>
+        this.domain.buildingPhysics.colliderOwners.get(handle) === id;
       this.domain.reconcileBuildings();
       return p;
     } catch (e) {
@@ -169,7 +179,10 @@ export class Simulation {
       inputs.set(p, p.input);
     }
     this.physics.world.timestep = dt / 2;
+    this.movementMs = 0;
+    this.physicsMs = 0;
     for (let sub = 0; sub < 2; sub++) {
+      const movementStart = performance.now();
       for (const [p, input] of inputs)
         p.controller.step(
           dt / 2,
@@ -177,10 +190,32 @@ export class Simulation {
           input.yaw,
           input.pitch,
         );
+      this.movementMs += performance.now() - movementStart;
+      const physicsStart = performance.now();
       this.physics.world.step();
-      for (const p of this.players.values()) p.controller.afterStep();
+      this.physicsMs += performance.now() - physicsStart;
+      for (const p of this.players.values()) {
+        const c = p.controller,
+          x = c.position.x,
+          z = c.position.z;
+        c.afterStep();
+        const player = this.domain.players.get(p.id);
+        const input = inputs.get(p)!;
+        if (
+          player &&
+          !player.survival.dead &&
+          (input.x || input.z || input.ascend || input.dive) &&
+          (c.grounded || c.swimming.active)
+        )
+          player.progression.travel(
+            Math.hypot(c.position.x - x, c.position.z - z),
+            c.swimming.active,
+            c.sprinting,
+            dt / 2,
+            this.elapsed + (sub * dt) / 2,
+          );
+      }
     }
-    this.physicsMs = performance.now() - start;
     this.domain.step(dt);
   }
   self(p: ServerPlayer): SelfState {
@@ -195,6 +230,7 @@ export class Simulation {
       tick: this.tick,
       state: c.state,
       health: c.stats.health,
+      attributes: this.domain.players.get(p.id)?.attributes,
       stamina: c.stats.stamina,
       equipment:
         this.domain.players
@@ -202,6 +238,7 @@ export class Simulation {
           ?.inventory.get(30 + this.domain.players.get(p.id)!.selectedSlot)
           ?.itemId ?? "hands",
       name: p.name,
+      teleport: p.teleport,
       ...c.movementSnapshot(),
     };
   }
@@ -213,6 +250,7 @@ export class Simulation {
       gameplay: this.domain.snapshotPlayer(id),
     });
     this.domain.players.delete(id);
+    this.domain.combat.removePlayer(id);
     this.players.delete(id);
     p.controller.dispose();
   }

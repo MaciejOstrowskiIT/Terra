@@ -28,6 +28,8 @@ export class RemotePlayers {
   constructor(
     private scene: THREE.Scene,
     private selfId: string,
+    private tickRate = 30,
+    private interpolationMs = 120,
   ) {}
   snapshot(state: NetworkWorld): void {
     const visible = new Set<string>();
@@ -66,7 +68,12 @@ export class RemotePlayers {
         avatar = {
           root,
           limbs,
-          buffer: new InterpolationBuffer(),
+          buffer: new InterpolationBuffer(
+            this.interpolationMs,
+            this.tickRate,
+            80,
+            6,
+          ),
           hand,
           equipment: "",
         };
@@ -94,7 +101,8 @@ export class RemotePlayers {
         p.z,
       );
       a.root.rotation.set(p.health <= 0 ? Math.PI / 2 : 0, p.yaw, 0);
-      a.root.scale.y = p.state === "Crouching" ? 0.65 : 1;
+      a.root.scale.y +=
+        ((p.state === "Crouching" ? 0.65 : 1) - a.root.scale.y) * 0.25;
       const active = [
           "Walking",
           "Sprinting",
@@ -106,21 +114,34 @@ export class RemotePlayers {
         swim = ["Swimming", "Diving"].includes(p.state),
         rate = p.state === "Sprinting" ? 14 : 8;
       a.limbs.forEach((m, i) => {
-        m.rotation.x = active
+        const target = active
           ? Math.sin((now / 1000) * rate + (i % 2) * Math.PI) *
             (0.55 + (swim ? 0.6 : 0))
           : 0;
+        m.rotation.x += (target - m.rotation.x) * 0.3;
       });
       a.hand.visible = p.equipment !== "hands" && p.health > 0;
       a.hand.scale.set(p.equipment.includes("axe") ? 0.25 : 0.08, 0.6, 0.08);
     }
   }
   dispose(): void {
-    for (const a of this.avatars.values()) this.scene.remove(a.root);
-    this.avatars.clear();
+    this.reset();
     this.geometry.dispose();
     this.skin.dispose();
     this.cloth.dispose();
     this.leather.dispose();
+  }
+  get buffered(): number {
+    return [...this.avatars.values()].reduce((n, a) => n + a.buffer.size, 0);
+  }
+  get corrections(): number {
+    return [...this.avatars.values()].reduce(
+      (n, a) => n + a.buffer.corrections,
+      0,
+    );
+  }
+  reset(): void {
+    for (const a of this.avatars.values()) this.scene.remove(a.root);
+    this.avatars.clear();
   }
 }

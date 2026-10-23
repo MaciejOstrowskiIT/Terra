@@ -1,0 +1,295 @@
+.progression-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: #12251fd9;
+  backdrop-filter: blur(8px);
+  padding: 3vh 3vw;
+  overflow: auto;
+  color: #263b31;
+  font-size: 16px;
+}
+.progression-screen[hidden],
+.progression-toast[hidden] {
+  display: none;
+}
+.progression-shell {
+  max-width: 1560px;
+  margin: auto;
+  background: #f1f0e5;
+  border: 1px solid #a4b6a2;
+  border-radius: 20px;
+  box-shadow: 0 30px 100px #0005;
+  overflow: hidden;
+}
+.progression-shell header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 30px 36px;
+  border-bottom: 1px solid #d3d8c9;
+}
+.progression-eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  font-weight: 700;
+}
+.progression-shell h1 {
+  font-size: clamp(24px, 2.5vw, 38px);
+  margin: 10px 0;
+}
+.progression-shell h2 {
+  font-size: 21px;
+  margin: 0 0 18px;
+}
+.progression-shell h2 small {
+  display: block;
+  color: #728271;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  margin-top: 5px;
+}
+.progression-shell p {
+  line-height: 1.55;
+}
+.progression-shell button,
+.progression-launcher {
+  font: inherit;
+  border: 1px solid #bbc7b5;
+  border-radius: 8px;
+  padding: 10px 14px;
+  background: #e4e8db;
+  color: #294334;
+  cursor: pointer;
+}
+.progression-shell button:hover:not(:disabled) {
+  border-color: #527b5c;
+  background: #d7e1ca;
+}
+.progression-shell button:focus-visible {
+  outline: 3px solid #b49441;
+  outline-offset: 2px;
+}
+.progression-shell button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.progression-layout {
+  display: grid;
+  grid-template-columns: minmax(340px, 1.3fr) minmax(280px, 1fr) minmax(
+      250px,
+      0.85fr
+    );
+  gap: 28px;
+  padding: 28px 36px;
+}
+.skill-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.skill-card {
+  text-align: left;
+  min-width: 0;
+}
+.skill-card.selected {
+  background: #d3dfc5;
+  border-color: #5d8059;
+  box-shadow: inset 3px 0 #587c51;
+}
+.skill-card span {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-weight: 600;
+}
+.skill-card strong {
+  font-size: 20px;
+}
+.skill-card small {
+  font-size: 12px;
+  color: #61725e;
+}
+.skill-card progress {
+  width: 100%;
+  height: 7px;
+  margin: 10px 0 4px;
+  accent-color: #638d55;
+}
+.perk-node {
+  background: #e7e8dc;
+  border: 1px solid #c9d1bd;
+  border-left: 4px solid #bac4ad;
+  border-radius: 10px;
+  padding: 16px;
+  margin: 14px 0;
+}
+.perk-node.unlocked {
+  border-left-color: #638d55;
+}
+.perk-node h3 {
+  margin: 6px 0;
+  font-size: 20px;
+}
+.perk-node h3 span {
+  float: right;
+  color: #6b7c5f;
+  font-size: 16px;
+}
+.perk-node p {
+  font-size: 14px;
+  margin: 8px 0;
+}
+.perk-node .perk-path {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: #708265;
+}
+.perk-node .perk-effect {
+  font-weight: 600;
+  color: #527547;
+}
+.perk-node button {
+  width: 100%;
+}
+.perk-dependencies {
+  display: grid;
+  gap: 8px;
+}
+.progression-shell aside {
+  border-left: 1px solid #d3d8c9;
+  padding-left: 24px;
+}
+.progression-shell dl {
+  margin: 0 0 24px;
+}
+.progression-shell dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid #d8ddcf;
+  padding: 8px 0;
+}
+.progression-shell dt {
+  text-transform: capitalize;
+}
+.progression-shell dd {
+  font-weight: 700;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.progression-equipment {
+  display: grid;
+  gap: 12px;
+}
+.progression-equipment div {
+  display: grid;
+  gap: 3px;
+}
+.progression-equipment span,
+.progression-equipment small {
+  font-size: 12px;
+  color: #73836c;
+}
+.progression-note {
+  font-size: 13px;
+  color: #73836c;
+}
+.progression-shell footer {
+  padding: 18px 36px;
+  background: #e3e7da;
+  font-size: 13px;
+}
+.progression-toast {
+  position: fixed;
+  z-index: 150;
+  top: 110px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 16px 26px;
+  background: #293f32f0;
+  color: #f0edce;
+  border: 1px solid #97ab78;
+  border-radius: 10px;
+  pointer-events: none;
+  font-size: 18px;
+  box-shadow: 0 8px 30px #0003;
+}
+.progression-launcher {
+  position: fixed;
+  z-index: 25;
+  right: 22px;
+  bottom: 22px;
+  background: #263e32e8;
+  color: #edeed8;
+  font-size: 15px;
+}
+.progression-shell details pre {
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+@media (max-width: 1100px) {
+  .progression-layout {
+    grid-template-columns: 1fr 1fr;
+  }
+  .progression-shell aside {
+    grid-column: 1/-1;
+    border-left: 0;
+    padding-left: 0;
+  }
+  .progression-shell aside dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 24px;
+  }
+}
+@media (max-width: 650px) {
+  .progression-screen {
+    padding: 0;
+  }
+  .progression-shell {
+    border-radius: 0;
+  }
+  .progression-layout {
+    grid-template-columns: 1fr;
+    padding: 20px;
+  }
+  .progression-shell header {
+    padding: 20px;
+    align-items: flex-start;
+  }
+  .progression-shell header button {
+    white-space: nowrap;
+  }
+  .progression-shell aside {
+    grid-column: auto;
+  }
+  .progression-toast {
+    font-size: 15px;
+    width: 85%;
+  }
+  .progression-launcher {
+    bottom: 94px;
+    right: 10px;
+  }
+}
+.skill-card progress {
+  appearance: none;
+  background: #c5ceb9;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.skill-card progress::-webkit-progress-bar {
+  background: #c5ceb9;
+}
+.skill-card progress::-webkit-progress-value {
+  background: #638d55;
+}
+.skill-card progress::-moz-progress-bar {
+  background: #638d55;
+}
+.skill-card strong {
+  white-space: nowrap;
+}

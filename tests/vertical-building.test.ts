@@ -32,7 +32,7 @@ import {
   type BuildingType,
   type Vec3,
 } from "../src/building/BuildingRegistry";
-import { snapPlacement } from "../src/building/BuildingSnapping";
+import { snapPlacement, worldPoint } from "../src/building/BuildingSnapping";
 import type {
   PlacedBuilding,
   BuildingPlacement,
@@ -62,6 +62,14 @@ async function fixture(opening: BuildingType = "hatch-frame", yaw = 0) {
   const player = new PlayerController(physics, { hasSupport: () => true });
   player.teleport(20, 0.1, 20);
   const buildings = new BuildingPhysics(physics, service);
+  const autoClimbing = () => {
+    player.ladder.nearby = () =>
+      buildings.nearbyLadders(player.position.x, player.position.z);
+    player.ladder.isValid = (id) =>
+      service.isSupported(id) && buildings.active.has(id);
+    player.ladder.isTargetCollider = (id, handle) =>
+      buildings.colliderOwners.get(handle) === id;
+  };
   cleanup.push(() => {
     buildings.clear();
     player.dispose();
@@ -99,11 +107,11 @@ async function fixture(opening: BuildingType = "hatch-frame", yaw = 0) {
       opening === "stair-opening" ? "edge-1-wall" : "edge-0-wall",
     ),
     frame = attach(opening, wall, "top", opening === "stair-opening" ? 1 : 0);
-  const run = (n: number, input = idle) => {
+  const run = (n: number, input = idle, pitch = 0.3, viewYaw = 0) => {
     for (let i = 0; i < n; i++)
       physics.advance(
         FIXED_DT,
-        (dt) => player.step(dt, input, 0),
+        (dt) => player.step(dt, input, viewYaw, pitch),
         () => player.afterStep(),
       );
   };
@@ -131,11 +139,63 @@ async function fixture(opening: BuildingType = "hatch-frame", yaw = 0) {
     wall,
     frame,
     run,
+    autoClimbing,
     climb,
     untilExit,
   };
 }
 describe("vertical access with real Rapier traversal", () => {
+  it.each([0, Math.PI / 2])(
+    "automatically catches a ladder and follows camera pitch at yaw %s",
+    async (yaw) => {
+      const f = await fixture("hatch-frame", yaw),
+        ladder = f.attach("ladder", f.frame, "ladder");
+      f.autoClimbing();
+      const start = worldPoint([0, 0.07, -0.65], ladder.position, ladder.yaw);
+      f.player.teleport(...start);
+      f.run(20);
+      f.run(1, { ...idle, z: -1 }, 0, ladder.yaw + Math.PI);
+      expect(f.player.ladder.active).toBe(false);
+      f.run(40, { ...idle, z: -1 }, 0.25, ladder.yaw + Math.PI);
+      expect(f.player.ladder.active).toBe(true);
+      const high = f.player.position.y;
+      f.run(12, { ...idle, z: -1 }, 0);
+      expect(f.player.position.y).toBeCloseTo(high, 3);
+      f.run(12, { ...idle, z: -1 }, -0.25);
+      expect(f.player.position.y).toBeLessThan(high - 0.3);
+      f.run(1, { ...idle, z: -1, jump: true }, 0.25);
+      expect(f.player.ladder.active).toBe(false);
+      f.run(10, { ...idle, z: -1 }, 0.25);
+      expect(f.player.ladder.active).toBe(false);
+      expect(f.player.movementSnapshot().ladderCooldown).toBeGreaterThan(0);
+    },
+  );
+  it("automatically mounts from the top to descend without an interaction", async () => {
+    const f = await fixture(),
+      ladder = f.attach("ladder", f.frame, "ladder");
+    f.autoClimbing();
+    const top = worldPoint(
+      buildingRegistry.get("ladder")!.climb!.topExit,
+      ladder.position,
+      ladder.yaw,
+    );
+    f.player.teleport(top[0], top[1] + 0.025, top[2]);
+    f.run(1, { ...idle, z: -1 }, -0.3, ladder.yaw);
+    expect(f.player.ladder.active).toBe(true);
+    f.run(100, { ...idle, z: -1 }, -0.3, ladder.yaw);
+    expect(f.player.ladder.active).toBe(false);
+    expect(f.player.position.y - f.player.height / 2).toBeLessThan(0.4);
+  });
+  it("does not automatically attach through a solid obstruction", async () => {
+    const f = await fixture(), ladder = f.attach("ladder", f.frame, "ladder");
+    f.autoClimbing();
+    const start = worldPoint([0, 0.07, -0.65], ladder.position, ladder.yaw);
+    f.player.teleport(...start);
+    f.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(1, 0.8, 0.05).setTranslation(0, 1, -0.05).setCollisionGroups(groups(Layers.obstacle)));
+    f.physics.world.step();
+    f.run(20, { ...idle, z: -1 }, 0.25, Math.PI);
+    expect(f.player.ladder.active).toBe(false);
+  });
   it("uses the normal floor anchors and charges exact costs only after valid placement", async () => {
     const f = await fixture();
     expect(f.frame.position).toEqual([0, 3.18, 0]);

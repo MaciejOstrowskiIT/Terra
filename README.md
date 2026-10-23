@@ -14,7 +14,15 @@ Save schema **12** migrates older worlds while retaining their hydrology. River 
 
 Craft a **Fishing Rod**, line and bait; equip it, **hold/release LMB** to cast into water, then reel on a bite. Release LMB to reduce tension. Five species use water/depth/climate/time/weather/bait weights; catches use the normal inventory and campfire cooking. **[Stage 13.7 guide](docs/stage-13-7-water.md)** documents architecture, controls, mods, diagnostics and limitations. Development Settings → Water & fishing workshop provides supplies, bank inspection and disabled-by-default overlays. A disabled mod example lives in `public/mods/fishing-example/`.
 
+## Character progression — Stage 18
+
+**K / Skills** opens 15 learning-by-doing disciplines, level 1–100 XP bars, character level 1–50, perk points and interactive prerequisite branches. Perks and equipment affect real health, stamina, oxygen, damage, armor, movement, harvesting and crafting. **TAB** retains armor slots and now displays derived attributes and weapon statistics. XP and perk spending are authoritative in multiplayer and saved atomically with gameplay; existing single-player and PostgreSQL saves gain optional versioned progression without a reset. **F10 → Progression** shows XP diagnostics; testing grants exist only in development single-player builds.
+
+See the [Stage 18 guide](docs/stage-18-progression.md) for balance, controls, persistence, anti-farming rules, JSON mod API and server `MODS_DIRECTORY` configuration. `npm run test:progression` runs focused progression/network tests with an isolated PostgreSQL container.
+
 ## Run
+
+Testing items and free building are available through **Settings → Testing & sandbox** in single-player and **Settings / Test tools** in multiplayer. Shared servers require `TEST_TOOLS_ENABLED=true` and the administrator key; access is per connection and expires on disconnect. See [testing tools](docs/testing-sandbox.md). Production configuration examples keep server testing disabled.
 
 Node.js 22.12+ is required.
 
@@ -31,7 +39,7 @@ Open the printed localhost URL, wait for solid ground, then click **Enter world*
 
 ## Vertical building — Stage 13.5
 
-The building menu includes **Floor Hatch Frame (20 Wood)**, **Hatch Door (10 Wood)**, **Wooden Ladder (12 Wood)** and **Stair Opening Floor (20 Wood)**, with matching physical openings and existing support/snap rules. Use **B** to build, **E** to open a hatch or attach to a ladder, **W/S** to climb, and **Space** to release. A supported upper landing is required; closed hatches and solid floors block the player. Existing stairs snap through the stair opening onto an adjacent upper floor.
+The building menu includes **Floor Hatch Frame (20 Wood)**, **Hatch Door (10 Wood)**, **Wooden Ladder (12 Wood)** and **Stair Opening Floor (20 Wood)**, with matching physical openings and existing support/snap rules. Use **B** to build and **E** to open a hatch. Approach a ladder while holding **W** to catch it automatically: look slightly up to ascend, down to descend, or level to stop. **S** reverses the camera-selected direction; **Space** releases with a short reattachment delay. Automatic entry works at both the bottom and the upper landing, and is validated by the server in multiplayer. A supported upper landing is required; closed hatches and solid floors block the player. Existing stairs snap through the stair opening onto an adjacent upper floor.
 
 Hatches and new pieces use save schema **11**. Mod API 1 exposes building definitions, openings, hinges, climb routes and sockets; a disabled example lives in `public/mods/vertical-example/`. Development Settings → Building workshop includes snap markers, ladder/hatch inspection and a vertical-access demo. **325 tests pass**, including real Rapier traversal and rotated/reloaded structures; strict TypeScript and production build pass. Controls, configuration, changed files and limitations: **[vertical building guide](docs/stage-13-5-vertical-building.md)**.
 
@@ -213,7 +221,17 @@ Development builds add **Settings → Wildlife & navigation**: spawn a selected 
 
 **Stage 7 validation:** `npm run build` runs TypeScript checking and the production build. Tests were deliberately neither added nor run, per the request. Navigation, combat and frame-time behavior have not been browser-tested in this change.
 
+## Inventory & station workspaces
+
+**TAB** opens a forest-green inventory workspace with equipment, live survival bars, square backpack slots, quick access and searchable hand-crafting recipes. Station-only recipes appear at their station. Recipe details show reservation-aware material counts, quantity controls and the existing crafting queue. **ESC** closes the active workspace; splitting stacks, drag-and-drop and Shift-click transfers retain their existing behavior.
+
+Interacting with a station opens a dedicated workspace with the same player inventory, recipe/result preview, labeled input/output slots, production fuel where supported, queue controls and station upgrades. Repair compares current and restored durability and uses the existing immediate repair operation; it does not invent a repair timer or fuel requirement. Equipment currently supports head, chest and legs. The character panel uses a lightweight equipment diagram rather than a second animated 3D renderer. Layouts scroll inside the modal on small screens.
+
+Implementation and verification: [Inventory workspace notes](docs/inventory-workspaces.md).
+
 ## Combat, weapons and armor
+
+Fired wooden and stone arrows have a **5% chance of breaking** (rolled once on release). Surviving arrows remain as visible shaft/head/fletching meshes at their first collision with terrain, structures or animals, oriented along the impact direction. Aim at an arrow and press **E** to collect it directly without opening a loot window. Full inventories leave the arrow in place. Arrow pickups persist and disappear atomically when collected; multiplayer recovery and break rolls are server-authoritative. Projectiles that expire without hitting loaded geometry are not recoverable; in-flight positions are not saved.
 
 **LMB** starts a melee swing; holding repeats after recovery. All melee and arrow hit detection runs in the **60 Hz physics loop**, independent of render FPS. Weapons have windup, active and recovery phases; switching items cancels the action while retaining its cooldown. Inventory, container/campfire UI, building mode, pause, flight, death and world changes cancel player attacks and bow draws without firing. Fired arrows continue while the inventory is open; the world pause freezes them.
 
@@ -426,6 +444,12 @@ Changed: `src/survival/SurvivalService.ts`, `StatusEffects.ts`, `SurvivalWarning
 
 ![Persistent cold damage warning below the health bar](docs/temperature-warning.png)
 
+## Stage 21: networking and diagnostics
+
+Multiplayer now uses a server spatial grid (160 m enter / 192 m leave), revisioned region snapshots/deltas, shared public Colyseus views, private container/inventory updates and durable command receipts. Prediction and server-tick interpolation reuse the existing Rapier controller; transport reconnect rebuilds nearby state and safely retries pending operations. Protocol 2 needs matching frontend/server images and preserves existing PostgreSQL worlds and single-player saves.
+
+Open **Network** or press **F8** for measured bandwidth, patch sizes/rate, AOI, prediction/interpolation and server timings. Vite-only controls simulate delay/jitter/input omission and reconnect. Run `npm run test:network` for isolated PostgreSQL integration checks, and `npm run load:network:postgres -- --counts=2,4,8 --seconds=20` for synthetic load scenarios. Neither command uses the existing game database volume. Architecture, config, audit gaps and limitations: [Stage 21](docs/stage-21-networking.md); results: [network measurements](docs/stage21-network-measurements.md).
+
 ## Stage 20: dedicated multiplayer
 
 Single-player and its IndexedDB saves remain separate. Multiplayer uses a headless Colyseus/Rapier server, PostgreSQL, server-issued guest characters and the existing gameplay services. The server owns movement, harvesting, inventory, crafting/stations, structures, PvE, wildlife, survival, time/weather and fishing rewards. Clients render and predict/reconcile movement.
@@ -445,3 +469,7 @@ Production preparation extends the existing self-hosted GitHub Actions deploymen
 Current multiplayer is a surface cooperative world: cave/dungeon/POI authority, server mod loading, sleeping-bag binding and the full advanced single-player combat controls remain outside this first implementation. Public WSS and sustained eight-player performance need verification on the target host. Automated tests were not rerun after the request to skip them.
 
 See [server setup, architecture, configuration, controls, deployment and limitations](docs/stage-20-multiplayer.md).
+
+### Mobile and tablet UI
+
+Touch devices automatically get an analog joystick, drag-to-look, action buttons and the existing six-slot hotbar. The entry/pause screen also has a manual input-mode selector for hybrid devices. Phones use inventory/equipment/crafting tabs and item details sheets; tablets use split workspaces. Touch settings are behind the gear button. See [mobile controls and validation](docs/mobile-controls.md) for gestures, transfers and known device-testing limitations.

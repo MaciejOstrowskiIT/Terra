@@ -78,6 +78,9 @@ export class CombatSystem {
     );
     this.damage = new DamageSystem(store, animals, () => this.feet());
     this.projectiles = new ProjectileSystem(scene, this.hitboxes);
+    this.projectiles.onRecover = (position, item, direction) => {
+      this.store.buildings.createItemLoot(position, item, 1, direction);
+    };
     this.feedback = new CombatFeedbackSystem(
       scene,
       camera,
@@ -136,6 +139,7 @@ export class CombatSystem {
           ...w,
           damage:
             w.damage *
+            this.player.stats.damageMultiplier *
             (1 + (itemLevel(a) - 1) * (upgradeRule(w.id)?.damage ?? 0)),
         }
       : undefined;
@@ -223,8 +227,14 @@ export class CombatSystem {
       !this.player.stats.spend(this.defense.dodgeCost)
     )
       return;
-    let x = Number(this.input.down("KeyD")) - Number(this.input.down("KeyA")),
-      z = Number(this.input.down("KeyS")) - Number(this.input.down("KeyW"));
+    let x =
+        this.input.touch.x +
+        Number(this.input.down("KeyD")) -
+        Number(this.input.down("KeyA")),
+      z =
+        this.input.touch.z +
+        Number(this.input.down("KeyS")) -
+        Number(this.input.down("KeyW"));
     if (x === 0 && z === 0) z = -1;
     const length = Math.hypot(x, z),
       yaw = this.look.yaw;
@@ -631,7 +641,7 @@ export class CombatSystem {
     }
     this.feedback.action(
       this.drawing
-        ? "DRAW BOW"
+        ? "Shot Power"
         : this.blocking
           ? "BLOCKING"
           : this.dodgeTime > 0
@@ -642,6 +652,7 @@ export class CombatSystem {
         : this.blocking
           ? this.player.stats.stamina / 100
           : 1,
+      this.drawing,
     );
     this.projectiles.render(alpha);
     this.feedback.render(dt, enabled, this.lastTarget, this.hitboxes);

@@ -1,4 +1,6 @@
 import { StationEffects } from "../crafting/StationEffects";
+import { ProgressionUI } from "../progression/ProgressionUI";
+import { TestToolsSettings, localTestTools } from "../debug/TestToolsSettings";
 import { WaterVolumeSystem } from "../water/WaterVolumeSystem";
 import { WaterPresentation } from "../water/WaterPresentation";
 import { FishingWorld } from "../fishing/FishingWorld";
@@ -110,6 +112,8 @@ export class Engine {
   private gatheringHUD!: GatheringHUD;
   private effects!: HarvestEffects;
   private inventoryUI!: InventoryUI;
+  private skillsUI!: ProgressionUI;
+  private testTools!: TestToolsSettings;
   private heldItems!: HeldItemRenderer;
   private buildings!: BuildingWorld;
   private builder!: BuildingController;
@@ -265,6 +269,13 @@ export class Engine {
     this.player.ladder.isValid = (id) =>
       this.mutations.buildings.isSupported(id) &&
       this.buildings.physics.active.has(id);
+    this.player.ladder.nearby = () =>
+      this.buildings.physics.nearbyLadders(
+        this.player.position.x,
+        this.player.position.z,
+      );
+    this.player.ladder.isTargetCollider = (id, handle) =>
+      this.buildings.physics.colliderOwners.get(handle) === id;
     this.builder = new BuildingController(
       this.mutations.buildings,
       this.buildings,
@@ -303,6 +314,19 @@ export class Engine {
         return;
       const piece = this.mutations.buildings.get(id);
       if (!piece) return;
+      if (piece.arrowPickup) {
+        const result = this.mutations.buildings.quickTransfer(
+          id,
+          "container",
+          0,
+        );
+        this.survivalHUD.message(
+          result.ok
+            ? "Arrow collected."
+            : (result.error ?? "No room for the arrow."),
+        );
+        return;
+      }
       if (
         piece.type === "storage-box" ||
         piece.type === "loot-bag" ||
@@ -323,7 +347,7 @@ export class Engine {
         });
         this.survivalHUD.message(
           attached
-            ? "Ladder · W up / S down · Space release"
+            ? "Ladder · Look up / down + W · Space release"
             : "Move closer to the ladder and stand up before climbing.",
         );
       } else if (piece.type === "sleeping-bag")
@@ -468,7 +492,41 @@ export class Engine {
       this.heldItems.swing();
     };
     this.input.onToggleInventory = () => this.toggleInventory();
+    const closeSkills = () => {
+      this.skillsUI.hide();
+      this.input.resumeAfterOverlay();
+    };
+    this.skillsUI = new ProgressionUI(this.mutations, closeSkills, () =>
+      this.input.onToggleSkills(),
+    );
+    this.input.onToggleSkills = () => {
+      if (this.skillsUI.isOpen) {
+        closeSkills();
+        return;
+      }
+      if (
+        !this.spawn.ready ||
+        this.loadingSave ||
+        this.failed ||
+        this.mutations.survival.dead
+      )
+        return;
+      if (this.inventoryUI.isOpen && !this.inventoryUI.hide()) return;
+      if (this.containerUI.isOpen && !this.containerUI.hide()) return;
+      this.fireUI.hide();
+      this.builder.exit();
+      if (this.flying) this.toggleFly();
+      this.input.release();
+      this.input.suspended = true;
+      this.player.stopMovement();
+      this.controls.stop();
+      this.skillsUI.show();
+    };
     this.input.onCloseInventory = () => {
+      if (this.skillsUI.isOpen) {
+        closeSkills();
+        return true;
+      }
       if (this.mutations.survival.dead) return true;
       if (this.fireUI.isOpen) {
         this.closeFire();
@@ -548,6 +606,37 @@ export class Engine {
       this.quality,
     );
     this.weather.controls(this.panel.gui);
+    this.testTools = new TestToolsSettings(
+      this.mutations,
+      localTestTools(this.mutations),
+      () => {
+        if (this.inventoryUI.isOpen && !this.inventoryUI.hide()) return false;
+        if (this.containerUI.isOpen && !this.containerUI.hide()) return false;
+        this.skillsUI.hide();
+        this.fireUI.hide();
+        this.builder.exit();
+        if (this.flying) this.toggleFly();
+        document.body.classList.remove("settings-open");
+        document
+          .getElementById("settings")
+          ?.setAttribute("aria-expanded", "false");
+        this.input.release();
+        this.input.suspended = true;
+        this.input.externalOverlay = true;
+        this.player.stopMovement();
+        this.controls.stop();
+        return true;
+      },
+      () => {
+        this.input.externalOverlay = false;
+        this.input.resumeAfterOverlay();
+      },
+    );
+    const testing = this.panel.gui.addFolder("Testing & sandbox");
+    testing
+      .add({ open: () => this.testTools.show() }, "open")
+      .name("Items & free building…");
+    testing.close();
     this.underground.controls(this.panel.gui, this.camera, this.physicsDebug);
     addModControls(this.panel.gui);
     this.renderPreparation = new RenderPreparation(
@@ -1562,6 +1651,10 @@ export class Engine {
     );
   }
   private toggleInventory(): void {
+    if (this.skillsUI?.isOpen) {
+      this.skillsUI.hide();
+      this.input.resumeAfterOverlay();
+    }
     if (
       !this.spawn.ready ||
       this.loadingSave ||
@@ -2210,7 +2303,30 @@ export class Engine {
           this.player.swimming.paused = this.player.ladder.paused;
           this.player.step(fixedDt, input, this.look.yaw, this.look.viewPitch);
         },
-        () => this.player.afterStep(),
+        () => {
+          const c = this.player,
+            x = c.position.x,
+            z = c.position.z;
+          c.afterStep();
+          if (
+            this.input.active &&
+            (this.input.down("KeyW") ||
+              this.input.down("KeyS") ||
+              this.input.down("KeyA") ||
+              this.input.down("KeyD")) &&
+            this.spawn.ready &&
+            !this.flying &&
+            !this.mutations.survival.dead &&
+            (c.grounded || c.swimming.active)
+          )
+            this.mutations.progression.travel(
+              Math.hypot(c.position.x - x, c.position.z - z),
+              c.swimming.active,
+              c.sprinting,
+              this.physics.world.timestep,
+              this.mutations.survival.state.realElapsed,
+            );
+        },
       );
       const v = this.mutations.survival;
       if (
@@ -2281,7 +2397,7 @@ export class Engine {
         this.interaction.update(this.player.collider);
       }
       if (
-        this.input.consume("KeyE") &&
+        (this.input.consume("KeyE") || this.input.consume("Interact")) &&
         !this.flying &&
         this.spawn.ready &&
         !this.builder.active &&
@@ -2347,6 +2463,7 @@ export class Engine {
       );
       this.gatheringHUD.update(dt, this.gathering, gatheringEnabled);
       this.inventoryUI.update(dt);
+      this.skillsUI.update();
       this.stationEffects.update(dt, time / 1000, this.player.position);
       this.containerUI.update(dt);
       this.fireUI.update(dt);
@@ -2525,6 +2642,8 @@ export class Engine {
     this.gathering?.clear();
     this.effects?.dispose();
     this.inventoryUI?.dispose();
+    this.skillsUI?.dispose();
+    this.testTools?.dispose();
     this.heldItems?.dispose();
     this.fishing?.dispose();
     this.waterPresentation?.dispose();

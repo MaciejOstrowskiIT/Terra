@@ -18,7 +18,11 @@ export interface PlacedBuilding extends BuildingPlacement {
   health: number;
   doorOpen: boolean;
   lit: boolean;
+  /** Free testing placements must never generate XP or demolition refunds. */
+  testBuilt?: boolean;
   container?: InventoryState;
+  /** World ammunition pickup; backing inventory reuses atomic loot persistence. */
+  arrowPickup?: { itemId: "wooden-arrow" | "stone-arrow"; direction: Vec3 };
 }
 export interface BuildingState {
   nextId: number;

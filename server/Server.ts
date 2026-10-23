@@ -4,7 +4,9 @@ import { Server, matchMaker } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
 import { contentManifest, contentParts } from "../src/network/ContentManifest";
 import { prepareMods, installMods } from "../src/mods/ModLoader";
+import { modSession } from "../src/mods/ModSession";
 import { GameRoom } from "./GameRoom";
+import { loadServerMods } from "./ServerMods";
 import type { ServerConfig } from "./Config";
 import { secretMatches, type Database } from "./Database";
 export async function createGameServer(
@@ -12,10 +14,10 @@ export async function createGameServer(
   database: Database,
 ) {
   await database.lockWorld?.(config.WORLD_ID);
-  // Use the same vanilla catalog normalization as the browser bootstrap.
-  // No filesystem uploads or arbitrary client JavaScript plugins are loaded.
-  installMods(prepareMods([]));
+  // The same startup registries and validated JSON packs as the matching client.
+  installMods(prepareMods(await loadServerMods(config.MODS_DIRECTORY)));
   const content = await contentManifest();
+  const worldContent = await contentManifest(true);
   const parts = await contentParts();
   const http = createServer();
   const transport = new WebSocketTransport({
@@ -64,7 +66,9 @@ export async function createGameServer(
     res.status(healthy ? 200 : 503).json({ ok: healthy });
   });
   app.get("/session", (_req, res) =>
-    res.status(ready ? 200 : 503).json({ roomId, content, parts }),
+    res
+      .status(ready ? 200 : 503)
+      .json({ roomId, content, parts, mods: modSession.profile() }),
   );
   app.post("/guest", async (_req, res) => {
     try {
@@ -75,6 +79,22 @@ export async function createGameServer(
   });
   const delay = monitorEventLoopDelay({ resolution: 20 });
   delay.enable();
+  app.post("/admin/metrics/reset", (req, res) => {
+    if (
+      !config.ADMIN_TOKEN ||
+      !secretMatches(
+        req.headers.authorization ?? "",
+        `Bearer ${config.ADMIN_TOKEN}`,
+      )
+    ) {
+      res.status(401).end();
+      return;
+    }
+    const room = matchMaker.getLocalRoomById(roomId) as GameRoom | undefined;
+    room?.profiler.samples.clear();
+    delay.reset();
+    res.json({ ok: true });
+  });
   app.get("/admin/metrics", (req, res) => {
     if (
       !config.ADMIN_TOKEN ||
@@ -88,12 +108,23 @@ export async function createGameServer(
     }
     const room = matchMaker.getLocalRoomById(roomId) as GameRoom | undefined;
     res.json({
-      ...room?.metrics,
+      ...room?.operatorMetrics(),
       players: room?.simulation.players.size,
       chunks: room?.simulation.terrain.chunks.size,
       memory: process.memoryUsage(),
       databaseMs: database.queryMs ?? null,
+      progression: room
+        ? [...room.simulation.domain.players].map(([id, p]) => ({
+            id,
+            level: p.progression.level,
+            points: p.progression.points,
+            ...p.progression.metrics,
+            recentXP: p.progression.events,
+          }))
+        : [],
       eventLoopDelayMs: delay.mean / 1e6,
+      eventLoopDelayP95Ms: delay.percentile(95) / 1e6,
+      cpuMicroseconds: process.cpuUsage(),
     });
   });
   const server = new Server({
@@ -110,7 +141,12 @@ export async function createGameServer(
       : "null",
     Vary: "Origin",
   });
-  server.define("survival", GameRoom, { config, database, content });
+  server.define("survival", GameRoom, {
+    config,
+    database,
+    content,
+    worldContent,
+  });
   await server.listen(config.PORT, "0.0.0.0");
   // Guard before Colyseus's own router, which otherwise precedes Express.
   const listeners = http.listeners("request");

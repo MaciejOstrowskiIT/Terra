@@ -22,6 +22,7 @@ interface ActiveAnimal {
   ai: AnimalAIController;
   navigation: NavigationState;
   collider: RAPIER.Collider | null;
+  pendingDt: number;
 }
 export class ServerWildlife {
   readonly active = new Map<string, ActiveAnimal>();
@@ -100,6 +101,7 @@ export class ServerWildlife {
           ai,
           navigation: emptyNavigation(),
           collider: null,
+          pendingDt: 0,
         });
       }
     }
@@ -123,11 +125,26 @@ export class ServerWildlife {
       }
     }
   }
-  step(dt: number): void {
+  step(frameDt: number): void {
     const start = performance.now(),
       d = this.domain,
       sim = d.sim;
     for (const a of this.active.values()) {
+      a.pendingDt += frameDt;
+      const urgent =
+        a.record.dead ||
+        a.ai.state === "Chase" ||
+        a.ai.state === "Attack" ||
+        [...sim.players.values()].some(
+          (p) =>
+            Math.hypot(
+              p.controller.position.x - a.record.position[0],
+              p.controller.position.z - a.record.position[2],
+            ) <= sim.config.INTERACTION_RADIUS,
+        );
+      if (!urgent && a.pendingDt < 0.2) continue;
+      const dt = a.pendingDt;
+      a.pendingDt = 0;
       const r = a.record,
         definition = a.ai.definition;
       if (r.dead) {
@@ -201,7 +218,13 @@ export class ServerWildlife {
             damage =
               definition.damage * (1 - armor.mitigation("torso", "piercing"));
           armor.wear("torso", damage);
-          p.survival.takeDamage(damage, definition.name, d.position(actor));
+          if (p.survival.takeDamage(damage, definition.name, d.position(actor)))
+            p.progression.award(
+              "defense",
+              Math.max(1, Math.min(20, Math.floor(damage / 2))),
+              `${r.id}:${d.sim.tick}`,
+              d.sim.elapsed,
+            );
         },
         weather: () => {
           const w = d.weather.sample(r.position[0], r.position[2]),

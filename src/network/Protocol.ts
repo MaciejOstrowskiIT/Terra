@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { WorldConfig } from "../world/types";
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 3;
+// Network-only changes do not invalidate persisted gameplay catalogs/worlds.
 export const SIMULATION_REVISION = "terra-stage20-1";
 export const moveSchema = z
   .object({
@@ -40,11 +41,15 @@ export const joinSchema = z
   })
   .strict();
 export interface WorldWelcome {
+  testToolsAvailable?: boolean;
   playerId: string;
   config: WorldConfig;
   tickRate: number;
   patchRate: number;
   content: string;
+  interpolationMs?: number;
+  interestRadius?: number;
+  interactionRadius?: number;
 }
 export interface Pose {
   x: number;
@@ -59,8 +64,12 @@ export interface Pose {
   stamina: number;
   equipment: string;
   name: string;
+  teleport?: number;
+  speed?: number;
 }
 export interface SelfState extends Pose {
+  ladderCooldown?: number;
+  attributes?: import("../progression/CharacterAttributes").CharacterAttributes;
   velocityX: number;
   velocityZ: number;
   velocityY: number;
@@ -78,6 +87,17 @@ export const actionSchema = z
   .object({
     seq: z.number().int().min(1).max(0x7fffffff),
     command: z.discriminatedUnion("type", [
+      z
+        .object({
+          type: z.literal("testGrant"),
+          item: id,
+          quantity: z.number().int().min(1).max(10000),
+        })
+        .strict(),
+      z
+        .object({ type: z.literal("testFreeBuild"), enabled: z.boolean() })
+        .strict(),
+      z.object({ type: z.literal("unlockPerk"), perk: id }).strict(),
       z.object({ type: z.literal("harvest"), target: id }).strict(),
       z
         .object({

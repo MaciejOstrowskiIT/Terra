@@ -212,6 +212,9 @@ export function prepareMods(
       },
     });
     const api: ModAPI = {
+      skills: registry("skills"),
+      perks: registry("perks"),
+      progressionModifiers: registry("progressionModifiers"),
       version: 1,
       id: owner,
       performance: createModPerformanceAPI(owner, ensureOpen),

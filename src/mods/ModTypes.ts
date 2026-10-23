@@ -28,6 +28,11 @@ import type {
 import type { Environment } from "../survival/SurvivalService";
 import type { DamageEvent } from "../combat/CombatTypes";
 import type { ModPerformanceAPI } from "../profiling/ModPerformanceAPI";
+import type {
+  SkillDefinition,
+  PerkDefinition,
+  ProgressionModifier,
+} from "../progression/ProgressionRegistry";
 
 export const MOD_API_VERSION = 1;
 export type JsonValue =
@@ -41,6 +46,9 @@ type DeepPatch<T> = {
 };
 export type DefinitionPatch<T> = DeepPatch<Omit<T, "id">>;
 export interface ModDefinitions {
+  skills: SkillDefinition;
+  perks: PerkDefinition;
+  progressionModifiers: ProgressionModifier;
   fish: FishDefinition;
   rods: RodDefinition;
   baits: BaitDefinition;
@@ -91,6 +99,9 @@ export interface ModRegistryAPI<T> {
   register(definition: T): void;
 }
 export interface ModAPI {
+  readonly skills: ModRegistryAPI<SkillDefinition>;
+  readonly perks: ModRegistryAPI<PerkDefinition>;
+  readonly progressionModifiers: ModRegistryAPI<ProgressionModifier>;
   readonly fish: ModRegistryAPI<FishDefinition>;
   readonly rods: ModRegistryAPI<RodDefinition>;
   readonly baits: ModRegistryAPI<BaitDefinition>;

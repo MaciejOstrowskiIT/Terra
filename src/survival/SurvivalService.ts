@@ -25,7 +25,13 @@ export const FOOD: Record<
 };
 export interface FireState {
   fuel: number;
-  job: null | { remaining: number; total: number; output: string };
+  job: null | {
+    remaining: number;
+    total: number;
+    output: string;
+    owner?: string;
+    source?: string;
+  };
 }
 export interface SurvivalState {
   oxygen?: number;
@@ -107,6 +113,9 @@ export class SurvivalService {
   onChange: (critical?: boolean) => void = () => {};
   onDeath: () => void = () => {};
   onMessage: (message: string) => void = () => {};
+  characterId = "single-player";
+  onCooked: (source: string, amount: number, owner?: string) => void = () => {};
+  onForaged: (source: string) => void = () => {};
   constructor(
     readonly inventory: InventoryService,
     readonly buildings: BuildingService,
@@ -149,8 +158,17 @@ export class SurvivalService {
       "thirst",
       "wetness",
     ] as const)
-      this.stats[k] = bounded(v[k], k === "wetness" ? 0 : 100, 0, 100);
-    this.stats.oxygen = bounded(v.oxygen, 100, 0, 100);
+      this.stats[k] = bounded(
+        v[k],
+        k === "wetness" ? 0 : 100,
+        0,
+        k === "health"
+          ? this.stats.config.maxHealth
+          : k === "stamina"
+            ? this.stats.config.maxStamina
+            : 100,
+      );
+    this.stats.oxygen = bounded(v.oxygen, 100, 0, this.stats.maxOxygen);
     this.stats.bodyTemperature = bounded(v.bodyTemperature, 37, 25, 45);
     this.effects.restore(v.effects);
     const position =
@@ -220,6 +238,14 @@ export class SurvivalService {
                 remaining: bounded(f.job.remaining, 360, 0, 3600),
                 total: bounded(f.job.total, 360, 1, 3600),
                 output: f.job.output,
+                owner:
+                  typeof f.job.owner === "string" && f.job.owner.length <= 128
+                    ? f.job.owner
+                    : undefined,
+                source:
+                  typeof f.job.source === "string" && f.job.source.length <= 480
+                    ? f.job.source
+                    : undefined,
               }
             : null;
         this.state.fires[piece.id] = {
@@ -257,7 +283,7 @@ export class SurvivalService {
     const s = this.stats;
     s.oxygen = Math.max(
       0,
-      Math.min(100, s.oxygen + (e.headSubmerged ? -6 : 22) * dt),
+      Math.min(s.maxOxygen, s.oxygen + (e.headSubmerged ? -6 : 22) * dt),
     );
     if (e.headSubmerged && s.oxygen === 0) {
       s.health = Math.max(0, s.health - 5 * dt);
@@ -323,7 +349,7 @@ export class SurvivalService {
       s.health = Math.max(
         0,
         Math.min(
-          100,
+          s.config.maxHealth,
           s.health +
             (this.effects.damage
               ? -this.effects.damage
@@ -377,6 +403,8 @@ export class SurvivalService {
             };
           p.container.slots[1] = a;
           p.container.slots[0] = null;
+          if (f.job.source)
+            this.onCooked(f.job.source, a.quantity, f.job.owner);
           f.job = null;
           this.onChange(true);
         }
@@ -484,6 +512,7 @@ export class SurvivalService {
       return false;
     }
     this.state.foods[id] = this.state.elapsed + food.regrow;
+    this.onForaged(`${id}:${this.state.foods[id]}`);
     this.onChange(true);
     this.onMessage(`Gathered ${food.quantity} × ${food.item}.`);
     return true;
@@ -556,6 +585,8 @@ export class SurvivalService {
       remaining: recipe.duration * (this.config.cookDuration / 360),
       total: recipe.duration * (this.config.cookDuration / 360),
       output: recipe.output,
+      owner: this.characterId,
+      source: `${id}:${this.state.realElapsed}:${input!.uid}`,
     };
     this.onChange(true);
     return true;

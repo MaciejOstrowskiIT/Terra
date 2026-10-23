@@ -4334,6 +4334,20 @@ progress::-webkit-progress-value {
   margin-top: 8px;
 }
 
+#combat-action.shot-power {
+  top: auto;
+  bottom: var(--shot-power-bottom, 240px);
+  width: min(260px, calc(100vw - 32px));
+  padding: 8px 14px;
+  letter-spacing: 0.04em;
+}
+
+#combat-action.shot-power progress {
+  width: 100%;
+  height: 7px;
+  margin-top: 6px;
+}
+
 #combat-notice {
   position: absolute;
   left: 50%;

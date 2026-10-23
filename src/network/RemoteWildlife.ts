@@ -6,6 +6,7 @@ import { animalRegistry } from "../wildlife/AnimalRegistry";
 import { groups, Layers, type PhysicsWorld } from "../physics/PhysicsWorld";
 import type { NearbyWorld } from "./GameplayState";
 import type { NetworkWorld } from "./State";
+import { InterpolationBuffer } from "./Interpolation";
 /** Existing animal models consume replicated animation state. No AI tick or
  * client-side damage/reward calculation is performed. */
 export class RemoteWildlife {
@@ -15,10 +16,13 @@ export class RemoteWildlife {
     AnimalVisual & { collider: RAPIER.Collider; id: string }
   >();
   private renderer: AnimalRenderer;
+  private buffers = new Map<string, InterpolationBuffer>();
   private hud = document.createElement("div");
   constructor(
     scene: THREE.Scene,
     private physics: PhysicsWorld,
+    private tickRate = 30,
+    private delay = 120,
   ) {
     this.renderer = new AnimalRenderer(scene);
     this.hud.id = "animal-target";
@@ -55,6 +59,10 @@ export class RemoteWildlife {
           displayYaw: net.yaw,
         };
         this.active.set(r.id, a);
+        this.buffers.set(
+          r.id,
+          new InterpolationBuffer(this.delay, this.tickRate, 80, 6),
+        );
         this.owners.set(collider.handle, r.id);
       }
       Object.assign(a.ai.record, r);
@@ -75,10 +83,22 @@ export class RemoteWildlife {
         this.physics.world.removeCollider(a.collider, false);
         this.owners.delete(a.collider.handle);
         this.active.delete(id);
+        this.buffers.delete(id);
       }
   }
   update(dt: number, camera: THREE.Vector3): void {
     for (const a of this.active.values()) {
+      const pose = this.buffers.get(a.id)?.sample(performance.now());
+      if (pose) {
+        a.position = [pose.x, pose.y, pose.z];
+        a.ai.yaw = pose.yaw;
+        a.ai.speed = pose.speed ?? a.ai.speed;
+        a.ai.machine.transition(
+          pose.state as import("../wildlife/AnimalRegistry").AnimalState,
+        );
+        a.display.set(pose.x, pose.y, pose.z);
+        a.displayYaw = pose.yaw;
+      }
       a.ai.hurt = Math.max(0, a.ai.hurt - dt);
       if (a.ai.record.dead) a.deathAge += dt;
       a.ai.machine.step(dt);
@@ -90,6 +110,25 @@ export class RemoteWildlife {
       const a = this.active.get(id);
       if (!a) continue;
       a.position = [p.x, p.y, p.z];
+      a.ai.record.position = [p.x, p.y, p.z];
+      this.buffers.get(id)?.push(
+        {
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          yaw: p.yaw,
+          pitch: 0,
+          tick: p.tick,
+          seq: 0,
+          state: p.state,
+          health: p.health,
+          stamina: 0,
+          equipment: "",
+          name: id,
+          speed: p.speed,
+        },
+        performance.now(),
+      );
       a.ai.yaw = p.yaw;
       a.ai.speed = p.speed;
       a.ai.machine.transition(
@@ -138,6 +177,16 @@ export class RemoteWildlife {
     for (const a of this.active.values())
       this.physics.world.removeCollider(a.collider, false);
     this.active.clear();
+    this.buffers.clear();
     this.owners.clear();
+  }
+  resetInterpolation(): void {
+    for (const b of this.buffers.values()) b.reset();
+  }
+  get buffered(): number {
+    return [...this.buffers.values()].reduce((n, b) => n + b.size, 0);
+  }
+  get corrections(): number {
+    return [...this.buffers.values()].reduce((n, b) => n + b.corrections, 0);
   }
 }

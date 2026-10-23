@@ -15,6 +15,8 @@ import {
 import type { Vec3 } from "../src/building/BuildingRegistry";
 import type { AuthorityDomain } from "./AuthorityDomain";
 import type { ServerPlayer } from "./Simulation";
+import { combatXP } from "../src/progression/ProgressionGameplay";
+import { arrowSurvivesShot } from "../src/combat/ArrowRecovery";
 interface Attack {
   id: string;
   due: number;
@@ -22,6 +24,7 @@ interface Attack {
   weapon: WeaponDefinition;
   uid?: string;
   lastTip: Vec3 | null;
+  ammo?: string;
 }
 interface Projectile {
   id: string;
@@ -30,6 +33,8 @@ interface Projectile {
   velocity: { x: number; y: number; z: number };
   weapon: WeaponDefinition;
   age: number;
+  ammo: string;
+  recoverable: boolean;
 }
 export class ServerCombat {
   private attacks: Attack[] = [];
@@ -37,6 +42,12 @@ export class ServerCombat {
   private hitboxes = new Map<string, HitboxSystem>();
   private sequence = 0;
   constructor(private domain: AuthorityDomain) {}
+  removePlayer(id: string): void {
+    this.hitboxes.delete(id);
+    this.attacks = this.attacks.filter((a) => a.id !== id);
+    for (let i = this.projectiles.length - 1; i >= 0; i--)
+      if (this.projectiles[i].owner === id) this.projectiles.splice(i, 1);
+  }
   private boxes(actor: ServerPlayer): HitboxSystem {
     let boxes = this.hitboxes.get(actor.id);
     if (!boxes) {
@@ -81,8 +92,10 @@ export class ServerCombat {
       ...base,
       damage:
         base.damage *
+        p.survival.stats.damageMultiplier *
         (1 + (itemLevel(item) - 1) * (upgradeRule(base.id)?.damage ?? 0)),
     };
+    let ammo: string | undefined;
     if (weapon.kind === "bow") {
       let arrow = p.inventory.slots.findIndex(
         (a) => a?.itemId === "stone-arrow",
@@ -94,6 +107,7 @@ export class ServerCombat {
       const available = p.inventory.get(arrow);
       if (!available || !p.inventory.drop(arrow, 1, available.uid).ok)
         return { ok: false, error: "An arrow is required" };
+      ammo = available.itemId;
     }
     if (!p.survival.stats.spend(weapon.stamina))
       return { ok: false, error: "Not enough stamina" };
@@ -108,6 +122,7 @@ export class ServerCombat {
       weapon,
       uid: item?.uid,
       lastTip: null,
+      ammo,
     });
     d.economyRevision++;
     return { ok: true };
@@ -130,6 +145,14 @@ export class ServerCombat {
       ),
     );
     if (!applied) return false;
+    if (!animal.record.debug)
+      combatXP(
+        d.players.get(actor.id)!.progression,
+        animal.record,
+        before - animal.record.health,
+        weapon.id,
+        d.sim.elapsed,
+      );
     animal.ai.hurt = 0.25;
     animal.ai.notice(
       { id: actor.id, position: d.position(actor), alive: true, noise: 1 },
@@ -288,6 +311,8 @@ export class ServerCombat {
           id: `shot:${actor.id}:${sim.tick}:${++this.sequence}`,
           owner: actor.id,
           age: 0,
+          ammo: a.ammo!,
+          recoverable: arrowSurvivesShot(),
           weapon: a.weapon,
           position: { x: origin[0], y: origin[1], z: origin[2] },
           velocity: {
@@ -323,6 +348,22 @@ export class ServerCombat {
             point: hit.point,
             blocked: true,
           });
+        if (p.recoverable) {
+          const length =
+            Math.hypot(p.velocity.x, p.velocity.y, p.velocity.z) || 1;
+          d.withPlayer(owner.id, () =>
+            d.buildings.createItemLoot(
+              [
+                hit.point[0] - (p.velocity.x / length) * 0.02,
+                hit.point[1] - (p.velocity.y / length) * 0.02,
+                hit.point[2] - (p.velocity.z / length) * 0.02,
+              ],
+              p.ammo,
+              1,
+              [p.velocity.x, p.velocity.y, p.velocity.z],
+            ),
+          );
+        }
       }
       if (hit || p.age > 5 || !owner) this.projectiles.splice(i, 1);
       else {

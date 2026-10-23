@@ -9,6 +9,11 @@ export function serverConfig(env = process.env) {
       MAX_PLAYERS: integer(8, 2, 8),
       TICK_RATE: integer(30, 10, 60),
       PATCH_RATE: integer(15, 5, 30),
+      AOI_RADIUS: integer(160, 64, 512),
+      AOI_HYSTERESIS: integer(32, 8, 128),
+      INTERACTION_RADIUS: integer(80, 16, 160),
+      LANDMARK_RADIUS: integer(384, 160, 1024),
+      INTERPOLATION_MS: integer(120, 50, 300),
       WORLD_SEED: z.string().min(1).max(128).default("shared-alpine-1"),
       WORLD_ID: z
         .string()
@@ -23,6 +28,11 @@ export function serverConfig(env = process.env) {
         .default("http://localhost:5173,http://127.0.0.1:5173"),
       DATABASE_URL: z.string().optional(),
       ADMIN_TOKEN: z.string().optional(),
+      TEST_TOOLS_ENABLED: z
+        .enum(["true", "false"])
+        .default("false")
+        .transform((v) => v === "true"),
+      MODS_DIRECTORY: z.string().min(1).optional(),
     })
     .parse(env);
   if (

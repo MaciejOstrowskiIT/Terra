@@ -22,6 +22,7 @@ import {
 import { itemRegistry } from "../items/ItemRegistry";
 import type { WorldMutationStore } from "../persistence/WorldMutationStore";
 import { profiler } from "../profiling/PerformanceProfiler";
+import { craftXP } from "../progression/ProgressionGameplay";
 export interface StationState {
   level: number;
   workMs: number;
@@ -97,7 +98,18 @@ export class StationService {
     particles: 0,
     lights: 0,
   };
-  constructor(private store: Pick<WorldMutationStore, "buildings" | "inventory" | "survival" | "crafting" | "ready" | "lastError">) {
+  constructor(
+    private store: Pick<
+      WorldMutationStore,
+      | "buildings"
+      | "inventory"
+      | "survival"
+      | "crafting"
+      | "ready"
+      | "lastError"
+    > &
+      Partial<Pick<WorldMutationStore, "characterId" | "resolveProgression">>,
+  ) {
     store.buildings.containerLocked = (id, slot) =>
       this.runtime(id)?.engine.isLocked(slot) ?? false;
     store.buildings.containerAccepts = (id, slot, item) => {
@@ -138,6 +150,21 @@ export class StationService {
     engine.canCraft = () =>
       this.store.ready && !this.store.lastError && !this.store.survival.dead;
     engine.requirement = (recipe) => this.recipeLock(recipe, id);
+    engine.owner = () => this.store.characterId;
+    engine.speed = () => this.store.survival.stats.craftingMultiplier;
+    engine.onCommitted = (job, recipe) => {
+      const progression = job.owner
+        ? this.store.resolveProgression?.(job.owner)
+        : undefined;
+      if (progression)
+        craftXP(
+          progression,
+          job,
+          recipe,
+          `station:${id}`,
+          this.store.survival.state.realElapsed,
+        );
+    };
     engine.restore(state.jobs);
     r = { state, inventory, engine, status: "Idle" };
     this.state.stations[id] = state;
@@ -257,6 +284,16 @@ export class StationService {
       )
         this.state.recipes.push(recipe.id);
   }
+  /** Read-only UI planning through the same reservation rules used when queueing. */
+  preview(id: string, recipeId: string, quantity = 1): OperationResult {
+    return (
+      this.sync(id)?.engine.preview(recipeId, quantity) ??
+      fail("Station unavailable.")
+    );
+  }
+  available(id: string, itemId: string): number {
+    return this.sync(id)?.engine.available(itemId) ?? 0;
+  }
   enqueue(id: string, recipeId: string, quantity = 1): OperationResult {
     const r = this.sync(id),
       recipe = recipeRegistry.get(recipeId);
@@ -315,9 +352,7 @@ export class StationService {
     this.changed();
     return { ok: true };
   }
-  view(
-    id: string,
-  ):
+  view(id: string):
     | {
         definition: StationDefinition;
         state: StationState;

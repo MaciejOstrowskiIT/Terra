@@ -43,8 +43,9 @@ export class WaterPresentation {
       this.crossing.className = inside ? "entering" : "leaving";
     }
     const oxygen = Math.ceil(p.stats.oxygen);
-    this.overlay.hidden = !inside && !p.swimming.active && oxygen >= 100;
-    const label = `${inside ? "DIVING" : p.swimming.active ? "SWIMMING" : "BREATHING"} · Oxygen ${oxygen}%${oxygen < 25 ? " · Surface now!" : ""} · Space ↑ · C / Ctrl ↓ · Shift swim faster`;
+    this.overlay.hidden =
+      !inside && !p.swimming.active && oxygen >= p.stats.maxOxygen;
+    const label = `${inside ? "DIVING" : p.swimming.active ? "SWIMMING" : "BREATHING"} · Oxygen ${oxygen} / ${Math.round(p.stats.maxOxygen)}${oxygen < 25 ? " · Surface now!" : ""} · Space ↑ · C / Ctrl ↓ · Shift swim faster`;
     if (this.overlay.textContent !== label) this.overlay.textContent = label;
     this.overlay.classList.toggle("low-oxygen", oxygen < 25);
     return inside;

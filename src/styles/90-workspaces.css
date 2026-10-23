@@ -1,0 +1,1222 @@
+/* Inventory and station workspaces. Gameplay and HUD styles stay outside this scope. */
+#inventory-screen,
+#container-screen {
+  --workspace-gold: #e8cb8d;
+  --workspace-muted: #b6c5b2;
+  position: fixed;
+  inset: 0;
+  padding: 3dvh 3vw;
+  overflow: hidden;
+  color: #f2f0e3;
+  background: #040d0996;
+  backdrop-filter: blur(6px);
+  font-size: clamp(13px, 0.85vw, 16px);
+}
+#inventory-screen[hidden],
+#container-screen[hidden] {
+  display: none;
+}
+#inventory-screen .inventory-shell,
+#container-screen .inventory-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 2400px;
+  height: 94dvh;
+  margin: auto;
+  padding: clamp(14px, 1.2vw, 24px);
+  border: 1px solid #a1935c;
+  border-radius: 15px;
+  background: linear-gradient(125deg, #10271deb, #081b13f5 60%, #0d2419f2);
+  box-shadow:
+    0 24px 90px #0009,
+    inset 0 0 0 3px #7e966120;
+  min-height: 0;
+}
+#inventory-screen .inventory-header,
+#container-screen .inventory-header {
+  flex: 0 0 auto;
+  padding: 0 0 14px;
+  margin: 0 0 14px;
+  border-bottom: 1px solid #6f87593d;
+  align-items: center;
+}
+#inventory-screen .inventory-header > div,
+#container-screen .inventory-header > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 5px;
+}
+#inventory-screen .inventory-header h1,
+#container-screen .inventory-header h1 {
+  margin: 0;
+  font-size: clamp(24px, 1.8vw, 34px);
+  color: #f7f2dc;
+  font-weight: 700;
+  letter-spacing: -0.6px;
+}
+#inventory-screen .inventory-eyebrow,
+#container-screen .inventory-eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.4px;
+  color: #cabf98;
+}
+#inventory-screen .inventory-close,
+#container-screen .inventory-close {
+  border: 1px solid #88946966;
+  background: #152c1f;
+  color: #f6f0db;
+  min-height: 38px;
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+#inventory-screen .inventory-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(190px, 0.57fr) minmax(310px, 1.15fr) minmax(
+      440px,
+      1.8fr
+    );
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 16px;
+}
+#inventory-screen .character-column,
+#inventory-screen .pack-column,
+#inventory-screen .craft-column,
+#container-screen .storage-body > section {
+  min-width: 0;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #73866338;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #1b342231, #0719107d);
+  scrollbar-width: thin;
+  scrollbar-color: #788363 #11241a;
+}
+#inventory-screen .inventory-section-heading,
+#container-screen .inventory-section-heading {
+  margin: 0 0 11px;
+  gap: 6px;
+}
+#inventory-screen .inventory-section-heading h2,
+#container-screen .inventory-section-heading h2 {
+  font-size: 16px;
+  font-weight: 650;
+  gap: 9px;
+  color: #f6f2e4;
+}
+#inventory-screen .inventory-section-heading h2 span,
+#container-screen .inventory-section-heading h2 span {
+  font-size: 11px;
+  letter-spacing: 0.4px;
+  color: #d3c28f;
+}
+#inventory-screen .inventory-section-heading > span,
+#container-screen .inventory-section-heading > span {
+  font-size: 12px;
+  color: #c8c9a9;
+}
+#inventory-screen .inventory-grid,
+#container-screen .inventory-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+#inventory-screen .inventory-slot,
+#container-screen .inventory-slot {
+  aspect-ratio: 1;
+  min-height: 0;
+  height: auto;
+  width: 100%;
+  border: 1px solid #76916b43;
+  border-radius: 6px;
+  padding: 5px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #263b2bcc, #13271d);
+  color: #f4edd6;
+  box-shadow: inset 0 1px #c2d1a40b;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
+}
+#inventory-screen .inventory-slot:hover,
+#container-screen .inventory-slot:hover {
+  border-color: #afbc86;
+  background: #304831;
+}
+#inventory-screen .inventory-slot.selected,
+#container-screen .inventory-slot.selected {
+  border-color: #edce83;
+  box-shadow:
+    inset 0 0 0 1px #dbc78b70,
+    0 0 12px #d7c28913;
+  background: #3b462b;
+}
+#inventory-screen .inventory-item-icon,
+#container-screen .inventory-item-icon {
+  display: grid;
+  place-items: center;
+  width: 92%;
+  height: 92%;
+}
+#inventory-screen .inventory-item-icon svg,
+#container-screen .inventory-item-icon svg {
+  width: 90%;
+  height: 90%;
+  max-width: 90px;
+  max-height: 90px;
+  filter: drop-shadow(0 3px 2px #0006);
+}
+#inventory-screen .inventory-item-quantity,
+#container-screen .inventory-item-quantity {
+  font-size: clamp(12px, 0.9vw, 16px);
+  right: 5px;
+  bottom: 5px;
+  color: #fff9df;
+  text-shadow: 0 1px 3px #000;
+}
+#inventory-screen .inventory-slot-key,
+#container-screen .inventory-slot-key {
+  left: 6px;
+  top: 4px;
+  font-size: 11px;
+  color: #d1c49a;
+}
+#inventory-screen .inventory-item-durability,
+#container-screen .inventory-item-durability {
+  height: 4px;
+  bottom: 3px;
+  left: 5px;
+  right: 5px;
+  border-radius: 3px;
+}
+#inventory-screen .hotbar-heading,
+#container-screen .hotbar-heading {
+  margin-top: 16px;
+}
+#inventory-screen .hotbar-heading > span {
+  display: none;
+}
+.equipment-portrait {
+  min-height: 210px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 62px;
+  gap: 5px;
+  background: radial-gradient(ellipse, #40533540, #07150e50 75%);
+  border: 1px solid #5c795b33;
+  border-radius: 6px;
+  padding: 6px;
+}
+.character-diagram {
+  width: 100%;
+  height: clamp(200px, 27dvh, 350px);
+  stroke: none;
+  fill: none;
+}
+#inventory-screen #inventory-armor {
+  grid-template-columns: 1fr;
+  gap: 10px;
+  padding-top: 5px;
+}
+#inventory-screen #inventory-armor .inventory-slot {
+  padding-top: 10px;
+}
+#inventory-screen #inventory-armor .inventory-slot-key {
+  font-size: 9px;
+}
+.equipment-defense {
+  color: #afbf9e;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.attribute-details {
+  color: #b9c6af;
+  font-size: 12px;
+  border-top: 1px solid #78946a33;
+  padding: 8px 0;
+}
+.attribute-details summary {
+  cursor: pointer;
+  color: #e6d5aa;
+}
+.survival-card {
+  margin-top: 8px;
+  border: 1px solid #7b90543d;
+  border-radius: 7px;
+  padding: 10px;
+  background: #102419;
+}
+.survival-card h3 {
+  font-size: 15px;
+  margin: 0 0 10px;
+}
+.survival-stat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 11px 0;
+}
+.stat-icon {
+  flex: 0 0 18px;
+  color: #e6c68b;
+  font-size: 21px;
+}
+.survival-stat > div {
+  flex: 1;
+  min-width: 0;
+}
+.survival-stat > div > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  font-size: 11px;
+}
+.survival-stat strong {
+  font-size: 10px;
+  color: #f2eddc;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.survival-stat progress {
+  width: 100%;
+  display: block;
+  height: 5px;
+  margin-top: 5px;
+  border: none;
+  border-radius: 4px;
+  overflow: hidden;
+  accent-color: #69bf7a;
+}
+.survival-stat progress::-webkit-progress-bar {
+  background: #344735;
+}
+.survival-stat progress::-webkit-progress-value {
+  background: #6ac481;
+  border-radius: 4px;
+}
+.survival-stat[data-stat="stamina"] progress::-webkit-progress-value {
+  background: #d7c374;
+}
+.survival-stat[data-stat="hunger"] progress::-webkit-progress-value {
+  background: #d7a163;
+}
+.survival-stat[data-stat="thirst"] progress::-webkit-progress-value {
+  background: #68a3bd;
+}
+.survival-stat.critical strong {
+  color: #f6a78a;
+}
+.survival-stat.critical progress::-webkit-progress-value {
+  background: #d87f5c;
+}
+#inventory-screen .selected-item-details {
+  margin: 16px 0 10px;
+  min-height: 96px;
+  padding: 12px;
+  background: #15291c;
+  border: 1px solid #7185594a;
+  border-radius: 6px;
+}
+#inventory-screen .selected-item-details h3 {
+  font-size: 17px;
+  margin: 3px 0;
+}
+#inventory-screen .selected-item-details p {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #c7d0b9;
+}
+#inventory-screen .selected-item-details .detail-icon {
+  flex-basis: 56px;
+  width: 56px;
+  height: 65px;
+}
+#inventory-screen .detail-icon svg {
+  width: 54px;
+  height: 54px;
+}
+#inventory-screen .item-facts {
+  font-size: 11px;
+  line-height: 1.7;
+  color: #bfc8ac;
+}
+#inventory-screen .item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#inventory-screen .item-actions button,
+#inventory-screen .item-actions label {
+  font-size: 12px;
+  padding: 8px;
+  min-height: 34px;
+}
+#inventory-screen .item-actions input {
+  width: 50px;
+}
+#inventory-screen .craft-column {
+  display: flex;
+  flex-direction: column;
+}
+#inventory-screen .craft-categories {
+  order: -1;
+  display: flex;
+  gap: 5px;
+  margin: 0 0 10px;
+  flex-wrap: wrap;
+}
+#inventory-screen .craft-categories button {
+  color: #d6ddcb;
+  border: 1px solid #6b875841;
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-size: 13px;
+  background: #14291c;
+}
+#inventory-screen .craft-categories [aria-selected="true"] {
+  color: #ffe3a5;
+  border-color: #d0b46d;
+  background: #443f25;
+}
+#inventory-screen .recipe-search,
+#container-screen .recipe-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border: 1px solid #6d82574f;
+  border-radius: 5px;
+  background: #081b11;
+  color: #dfcb96;
+}
+#inventory-screen .recipe-search input,
+#container-screen .recipe-search input {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: #f5edd4;
+  padding: 0;
+  font-size: 13px;
+}
+#inventory-screen .craft-browser {
+  display: grid;
+  grid-template-columns: minmax(145px, 0.8fr) minmax(0, 1.2fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+  min-height: 300px;
+  flex: 1;
+}
+#inventory-screen .recipe-list,
+#container-screen .recipe-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  align-content: start;
+  overscroll-behavior: contain;
+}
+#inventory-screen .recipe-card,
+#container-screen .recipe-card {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  min-height: 60px;
+  gap: 8px;
+  padding: 6px;
+  border: 1px solid #69865a45;
+  border-radius: 5px;
+  text-align: left;
+  background: #10251a;
+  color: #f1efde;
+}
+#inventory-screen .recipe-card.selected,
+#container-screen .recipe-card.selected {
+  border-color: #e5c67c;
+  background: #39432b;
+  box-shadow: inset 0 0 0 1px #d7c68428;
+}
+#inventory-screen .recipe-card > span:first-child,
+#container-screen .recipe-card > span:first-child {
+  flex: 0 0 40px;
+  height: 45px;
+  display: grid;
+  place-items: center;
+}
+#inventory-screen .recipe-card svg,
+#container-screen .recipe-card svg {
+  width: 40px;
+  height: 45px;
+}
+#inventory-screen .recipe-card strong,
+#container-screen .recipe-card strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+#inventory-screen .recipe-card small,
+#container-screen .recipe-card small {
+  display: block;
+  font-size: 11px;
+  color: #b8c5a5;
+  margin-top: 5px;
+}
+#inventory-screen .recipe-arrow {
+  margin-left: auto;
+  color: #cdbb8a;
+}
+#inventory-screen .craft-selection {
+  min-width: 0;
+  border: 1px solid #72845838;
+  border-radius: 6px;
+  padding: 12px;
+  background: #0e2217;
+}
+#inventory-screen .recipe-information {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+#inventory-screen .recipe-title {
+  gap: 12px;
+  align-items: center;
+}
+#inventory-screen .recipe-title > span {
+  flex: 0 0 80px;
+  height: 88px;
+  display: grid;
+  place-items: center;
+}
+#inventory-screen .recipe-title svg {
+  width: 80px;
+  height: 88px;
+}
+#inventory-screen .recipe-title h3 {
+  font-size: 21px;
+  margin: 5px 0;
+}
+#inventory-screen .recipe-information > p {
+  color: #c8d1bc;
+  font-size: 13px;
+  line-height: 1.6;
+}
+#inventory-screen .ingredient-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  margin-top: 18px;
+  font-size: 12px;
+}
+.material-requirements {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+.material-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #7791654a;
+  border-radius: 5px;
+  padding: 8px;
+  background: #193021;
+  min-width: 0;
+}
+.material-card > span {
+  flex: 0 0 35px;
+  display: grid;
+  place-items: center;
+}
+.material-card svg {
+  width: 35px;
+  height: 35px;
+}
+.material-card small {
+  display: block;
+  font-size: 12px;
+  color: #b4d6ad;
+}
+.material-card strong {
+  display: block;
+  font-size: 15px;
+  margin-top: 4px;
+  color: #f3eddf;
+  font-weight: 500;
+}
+.material-card em {
+  font-style: normal;
+  color: #b8c4a6;
+}
+.material-card.missing {
+  border-color: #bd765264;
+}
+.material-card.missing small,
+.material-card.missing strong {
+  color: #f1a482;
+}
+#inventory-screen .craft-order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  margin-top: 16px;
+}
+#inventory-screen .quantity-stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0;
+}
+#inventory-screen .quantity-stepper button {
+  padding: 5px;
+  width: 32px;
+  height: 38px;
+  color: #e7d5a2;
+  border: 1px solid #78835c65;
+  border-radius: 4px;
+  background: #1b3322;
+  font-size: 20px;
+}
+#inventory-screen .quantity-stepper input {
+  margin: 0;
+  width: 42px;
+  min-width: 0;
+  height: 38px;
+  padding: 4px;
+  text-align: center;
+  color: #f2edd7;
+  font-size: 14px;
+  appearance: textfield;
+}
+#inventory-screen .quantity-stepper input::-webkit-inner-spin-button {
+  appearance: none;
+}
+#inventory-screen #craft-button,
+#container-screen .workspace-primary {
+  flex: 1;
+  padding: 12px 15px;
+  min-height: 42px;
+  color: #172319;
+  background: linear-gradient(#f4dca1, #dfbd77);
+  border: 1px solid #ffdfa1;
+  border-radius: 5px;
+  font-weight: 700;
+  font-size: 14px;
+}
+#inventory-screen #craft-button:disabled,
+#container-screen button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+#inventory-screen #craft-reason {
+  flex: 0 0 100%;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #b5c9a7;
+  margin: 2px 0;
+}
+#inventory-screen #craft-reason.unavailable {
+  color: #efab8c;
+}
+#inventory-screen .queue-heading {
+  margin-top: 15px;
+}
+#inventory-screen .craft-queue {
+  max-height: 120px;
+  overflow: auto;
+  flex: 0 0 auto;
+}
+#inventory-screen .empty-queue,
+#container-screen .empty-queue,
+.empty-recipes {
+  color: #aebd9f;
+  font-size: 12px;
+  line-height: 1.6;
+}
+#inventory-screen .queue-job {
+  background: #1c3223;
+  border-radius: 5px;
+}
+#inventory-screen .queue-job svg {
+  width: 32px;
+  height: 32px;
+}
+#inventory-screen .inventory-footer,
+#container-screen .inventory-footer {
+  flex: 0 0 auto;
+  border-color: #71875a45;
+  padding: 11px 0 0;
+  margin-top: 10px;
+  gap: 10px;
+}
+#inventory-screen .inventory-footer p,
+#container-screen .inventory-footer p {
+  font-size: 11px;
+  color: #b7c5ac;
+  margin: 0;
+}
+#inventory-screen #inventory-notice,
+#container-screen #storage-notice {
+  font-size: 12px;
+  color: #ddc58e;
+}
+#inventory-screen .drop-confirmation {
+  z-index: 3;
+}
+#container-screen .storage-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 16px;
+}
+#container-screen.station-screen .storage-body {
+  grid-template-columns: minmax(300px, 0.8fr) minmax(0, 1.5fr);
+}
+#container-screen.station-screen .storage-body > section:last-child {
+  display: flex;
+  flex-direction: column;
+}
+#container-screen.station-screen
+  .storage-body
+  > section:last-child
+  > .inventory-section-heading {
+  order: 1;
+  margin-top: 18px;
+}
+#container-screen.station-screen #storage-box-grid {
+  order: 2;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+#container-screen.station-screen .station-panel {
+  order: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+#container-screen .station-panel[hidden] {
+  display: none;
+}
+#container-screen .station-panel h3 {
+  font-size: 22px;
+  margin: 3px 0;
+}
+#container-screen .station-panel h4 {
+  margin: 14px 0 8px;
+  font-size: 14px;
+  color: #eee9d6;
+}
+#container-screen .station-panel h4 small {
+  color: #b9c5a7;
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 400;
+}
+#container-screen .station-panel p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #bdcbb3;
+}
+#container-screen .station-panel small {
+  font-size: 12px;
+  color: #bbc6a8;
+}
+#container-screen .station-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.status-pill {
+  display: inline-block;
+  border-radius: 4px;
+  padding: 5px 8px;
+  background: #24412a;
+  color: #b1d6a6;
+  font-size: 11px;
+}
+#container-screen .station-panel nav {
+  margin: 12px 0;
+}
+#container-screen .station-panel button {
+  color: #eeddb1;
+  background: #1a3322;
+  border: 1px solid #8593675e;
+  border-radius: 5px;
+  padding: 9px 12px;
+  font-size: 13px;
+}
+#container-screen .station-panel button[aria-selected="true"] {
+  border-color: #dec17e;
+  color: #ffe3a8;
+  background: #42462b;
+}
+#container-screen .station-panel .workspace-primary {
+  color: #172319;
+  background: linear-gradient(#f4dca1, #dfbd77);
+}
+.station-workflow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+}
+.station-workflow li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px;
+  border: 1px solid #83905a45;
+  border-radius: 5px;
+  background: #19332066;
+  color: #d5dcc1;
+  font-size: 12px;
+}
+.station-workflow b {
+  display: grid;
+  place-items: center;
+  flex: 0 0 24px;
+  height: 24px;
+  border: 1px solid #ae9c68;
+  border-radius: 50%;
+  color: #ead7a1;
+}
+.station-production {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.7fr) minmax(0, 1.3fr);
+  gap: 14px;
+}
+.station-recipes {
+  min-width: 0;
+}
+#container-screen .station-recipes .recipe-list {
+  max-height: 360px;
+}
+.workspace-item-detail {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: #12291b;
+  border: 1px solid #71865343;
+  border-radius: 6px;
+}
+.workspace-item-art {
+  flex: 0 0 80px;
+  display: grid;
+  place-items: center;
+}
+.workspace-item-art svg {
+  width: 80px;
+  height: 90px;
+}
+#container-screen .workspace-item-detail p {
+  margin: 5px 0;
+}
+#container-screen .station-actions {
+  align-items: end;
+}
+#container-screen .station-actions label {
+  margin: 0;
+  font-size: 12px;
+}
+#container-screen .station-actions input {
+  display: block;
+  margin-top: 5px;
+  width: 64px;
+}
+#container-screen .station-panel select,
+#container-screen .station-panel input {
+  font-size: 14px;
+  background: #0e2518;
+  border: 1px solid #778a5c66;
+  color: #eee9d6;
+  padding: 8px;
+  border-radius: 4px;
+}
+.station-equipment {
+  max-width: 850px;
+}
+.equipment-comparison {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+.equipment-comparison > div {
+  flex: 1;
+  padding: 12px;
+  border: 1px solid #82956b4a;
+  border-radius: 6px;
+  background: #193221;
+}
+.equipment-comparison strong {
+  display: block;
+  color: #a7d39c;
+  font-size: 22px;
+  margin: 6px 0;
+}
+.equipment-comparison span {
+  font-size: 12px;
+  color: #bec9af;
+}
+.equipment-comparison > b {
+  font-size: 26px;
+  color: #d6c28a;
+}
+.station-fuel-panel {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #aa87554a;
+  border-radius: 6px;
+  padding: 10px;
+  margin: 16px 0;
+  background: #322c193b;
+}
+.station-fuel-panel[hidden] {
+  display: none;
+}
+#container-screen .station-fuel-panel h4,
+#container-screen .station-fuel-panel p {
+  margin: 0 0 5px;
+}
+.station-bottom {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 14px;
+  border-top: 1px solid #7189573d;
+  margin-top: 15px;
+}
+.station-bottom > * {
+  min-width: 0;
+}
+#container-screen .station-panel summary {
+  font-size: 14px;
+  margin-top: 14px;
+  color: #e7d9ac;
+}
+#container-screen .station-job {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px;
+  border: 1px solid #81926838;
+  border-radius: 5px;
+}
+.station-job svg {
+  width: 32px;
+  height: 32px;
+}
+.station-job > div {
+  flex: 1;
+  min-width: 0;
+}
+.station-job strong,
+.station-job small {
+  display: block;
+}
+#container-screen .inventory-slot[data-station-zone="fuel"] {
+  border-color: #b78651;
+  background: #41361f;
+}
+#container-screen .inventory-slot[data-station-zone="output"] {
+  border-color: #5a9864;
+  background: #20452d;
+}
+#container-screen .storage-details {
+  border-top: 1px solid #6e89543b;
+  margin-top: 15px;
+  padding-top: 12px;
+}
+#container-screen .storage-details[hidden] {
+  display: none;
+}
+#container-screen .storage-details h3 {
+  color: #ead9ac;
+}
+#container-screen .storage-details p {
+  color: #b7c6a6;
+  line-height: 1.6;
+}
+@media (min-width: 2000px) {
+  #inventory-screen .inventory-body {
+    grid-template-columns: minmax(240px, 0.6fr) minmax(400px, 1.15fr) minmax(
+        600px,
+        1.8fr
+      );
+    gap: 24px;
+  }
+  #inventory-screen .recipe-card {
+    min-height: 75px;
+  }
+  #inventory-screen .recipe-card strong,
+  #container-screen .recipe-card strong {
+    font-size: 16px;
+  }
+  .survival-stat > div > div,
+  .survival-stat strong {
+    font-size: 13px;
+  }
+}
+@media (max-width: 1250px) {
+  #inventory-screen .inventory-body {
+    grid-template-columns: 180px minmax(260px, 1fr) minmax(340px, 1.4fr);
+    gap: 9px;
+  }
+  #inventory-screen .craft-browser {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+    display: block;
+  }
+  #inventory-screen .recipe-list {
+    max-height: 160px;
+    margin-bottom: 12px;
+  }
+  #inventory-screen .recipe-card {
+    min-height: 48px;
+  }
+  #inventory-screen .recipe-card > span:first-child {
+    height: 35px;
+  }
+  #inventory-screen .recipe-card svg {
+    width: 32px;
+    height: 35px;
+  }
+  .station-production {
+    grid-template-columns: 1fr;
+  }
+  #container-screen .station-recipes .recipe-list {
+    max-height: 145px;
+  }
+  .station-workflow {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 950px) {
+  #inventory-screen,
+  #container-screen {
+    padding: 2dvh 2vw;
+  }
+  #inventory-screen .inventory-shell,
+  #container-screen .inventory-shell {
+    height: 96dvh;
+    padding: 12px;
+  }
+  #inventory-screen .inventory-body {
+    grid-template-columns: minmax(210px, 1fr) minmax(280px, 1.25fr);
+    overflow-y: auto;
+  }
+  #inventory-screen .character-column {
+    grid-column: 1 / -1;
+    display: none;
+  }
+  #inventory-screen .pack-column,
+  #inventory-screen .craft-column {
+    overflow: visible;
+  }
+  #inventory-screen .craft-browser {
+    overflow: visible;
+  }
+  #container-screen.station-screen .storage-body {
+    grid-template-columns: minmax(220px, 0.8fr) minmax(0, 1.3fr);
+  }
+  .station-bottom {
+    grid-template-columns: 1fr;
+  }
+  #inventory-screen .inventory-footer,
+  #container-screen .inventory-footer {
+    display: block;
+  }
+}
+@media (max-width: 600px) {
+  #inventory-screen .inventory-body,
+  #container-screen .storage-body,
+  #container-screen.station-screen .storage-body {
+    display: block;
+    overflow-y: auto;
+  }
+  #inventory-screen .pack-column,
+  #inventory-screen .craft-column,
+  #container-screen .storage-body > section {
+    overflow: visible;
+    margin-bottom: 12px;
+  }
+  #inventory-screen .character-column {
+    display: block;
+  }
+  #inventory-screen .equipment-portrait {
+    display: none;
+  }
+  #inventory-screen .survival-card {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 10px;
+  }
+  #inventory-screen .survival-card h3 {
+    grid-column: 1 / -1;
+  }
+  #inventory-screen .inventory-footer p,
+  #container-screen .inventory-footer p {
+    display: none;
+  }
+  #inventory-screen .craft-browser {
+    min-height: 0;
+  }
+  #container-screen.station-screen #storage-box-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .workspace-item-art {
+    flex-basis: 55px;
+  }
+  .workspace-item-art svg {
+    width: 55px;
+    height: 65px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #inventory-screen *,
+  #container-screen * {
+    transition: none !important;
+  }
+}
+/* Compact windows keep all status data reachable inside the workspace. */
+#item-tooltip {
+  color: #f3eddc;
+  background: #10251bf5;
+  border: 1px solid #bba36a;
+  border-radius: 8px;
+  box-shadow: 0 10px 35px #0008;
+}
+#item-tooltip strong {
+  color: #f4dfb0;
+}
+#item-tooltip p {
+  color: #cad4bf;
+}
+#item-tooltip .terra-tooltip-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#item-tooltip .terra-tooltip-art svg {
+  width: 45px;
+  height: 45px;
+}
+#item-tooltip .terra-tooltip-facts {
+  color: #c7b98f;
+  font-size: 12px;
+}
+@media (min-width: 601px) and (max-width: 950px) {
+  #inventory-screen .inventory-body {
+    grid-template-rows: auto auto;
+    align-items: start;
+  }
+  #inventory-screen .character-column {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 18px;
+  }
+  #inventory-screen .character-column > .inventory-section-heading {
+    grid-column: 1 / -1;
+  }
+  #inventory-screen .equipment-portrait {
+    grid-row: span 3;
+    min-height: 0;
+    grid-template-columns: 1fr 50px;
+  }
+  #inventory-screen .character-diagram {
+    height: 160px;
+  }
+  #inventory-screen .survival-card {
+    grid-column: 2;
+    grid-row: 2 / span 3;
+    margin: 0;
+  }
+}
+#inventory-screen .craft-selection {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#inventory-screen .craft-browser {
+  min-height: 370px;
+}
+@media (max-width: 1250px) {
+  #inventory-screen .craft-browser {
+    min-height: 460px;
+  }
+}
+@media (max-width: 950px) {
+  #inventory-screen .craft-browser {
+    min-height: 0;
+  }
+  #inventory-screen .craft-selection {
+    overflow: visible;
+  }
+}
+@media (min-width: 1251px) {
+  #container-screen .station-equipment {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 8px 16px;
+    max-width: none;
+  }
+  #container-screen .station-equipment > label {
+    grid-column: 1 / -1;
+    margin: 0 0 4px;
+  }
+  #container-screen .station-equipment > .workspace-item-detail {
+    grid-column: 1;
+  }
+  #container-screen .station-equipment > .equipment-comparison {
+    grid-column: 2;
+    margin: 0;
+  }
+  #container-screen .station-equipment > h4 {
+    grid-column: 1;
+    margin-bottom: 0;
+  }
+  #container-screen .station-equipment > .material-requirements {
+    grid-column: 1;
+  }
+  #container-screen .station-equipment > .craft-reason {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  #container-screen .station-equipment > .workspace-primary {
+    grid-column: 2;
+    grid-row: 3 / span 2;
+    align-self: center;
+    justify-self: stretch;
+  }
+}
+@media (max-width: 600px) {
+  #inventory-screen .equipment-portrait {
+    display: block;
+    min-height: 0;
+  }
+  #inventory-screen .character-diagram {
+    display: none;
+  }
+  #inventory-screen #inventory-armor {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

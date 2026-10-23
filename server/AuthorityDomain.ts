@@ -1,4 +1,10 @@
 import RAPIER from "@dimforge/rapier3d-compat";
+import { ProgressionService } from "../src/progression/ProgressionService";
+import {
+  deriveAttributes,
+  applyAttributes,
+} from "../src/progression/CharacterAttributes";
+import { resourceXP, craftXP } from "../src/progression/ProgressionGameplay";
 import {
   InventoryService,
   addToDraft,
@@ -37,12 +43,17 @@ import type { Simulation, ServerPlayer } from "./Simulation";
 import { ServerWildlife } from "./ServerWildlife";
 import { ServerCombat } from "./ServerCombat";
 interface DomainPlayer {
+  freeBuild: boolean;
+  progression: ProgressionService;
+  attributeKey: string;
+  attributes?: ReturnType<typeof deriveAttributes>;
   inventory: InventoryService;
   crafting: CraftingService;
   survival: SurvivalService;
   environment: EnvironmentSampler;
   selectedSlot: number;
   actionSeq: number;
+  receipts: NonNullable<PlayerGameplay["receipts"]>;
   water: { castSequence: number; catches: number };
   fishing: FishingService;
   reel: boolean;
@@ -88,6 +99,8 @@ export class AuthorityDomain {
       ready: true,
       lastError: "",
       selectedSlot: 0,
+      characterId: "",
+      resolveProgression: (id: string) => this.resolveProgression(id),
       generation: generationMetadata(sim.config.world),
     };
     this.stations = new StationService(this.context);
@@ -107,6 +120,22 @@ export class AuthorityDomain {
     });
     this.buildings.onChange = () => {
       this.economyRevision++;
+    };
+    this.buildings.onPlaced = (b) =>
+      !b.testBuilt &&
+      this.resolveProgression(this.context.characterId)?.built(
+        b.position,
+        b.id,
+        this.sim.elapsed,
+      );
+    this.clock.onCooked = (source, amount, owner) => {
+      if (owner)
+        this.resolveProgression(owner)?.award(
+          "cooking",
+          Math.min(300, amount * 15),
+          source,
+          this.sim.elapsed,
+        );
     };
     this.clock.onChange = (critical) => {
       if (critical) this.economyRevision++;
@@ -130,12 +159,16 @@ export class AuthorityDomain {
     survival.state.elapsed = this.clock.state.elapsed;
     const water = saved?.water ?? { castSequence: 0, catches: 0 };
     const p: DomainPlayer = {
+      freeBuild: false,
+      progression: new ProgressionService(),
+      attributeKey: "",
       inventory,
       crafting,
       survival,
       environment: new EnvironmentSampler(this.buildings),
       selectedSlot: saved?.selectedSlot ?? 0,
       actionSeq: saved?.actionSeq ?? 0,
+      receipts: saved?.receipts?.slice(-64) ?? [],
       water,
       fishing: new FishingService(
         inventory,
@@ -143,11 +176,34 @@ export class AuthorityDomain {
         () => `${this.sim.config.WORLD_SEED}:player:${id}`,
       ),
       reel: false,
-      nextAttack: 0,
+      nextAttack: Number.isFinite(saved?.nextAttack)
+        ? Math.max(
+            this.sim.elapsed,
+            Math.min(this.sim.elapsed + 60, saved!.nextAttack!),
+          )
+        : 0,
       bobber: null,
     };
     p.environment.water = this.sim.water;
     this.players.set(id, p);
+    p.progression.restore(saved?.progression);
+    this.refreshAttributes(p);
+    // Restore again after derived maxima are known; older saves retain their existing health.
+    survival.restore(saved?.survival, this.sim.config.WORLD_SEED);
+    survival.state.realElapsed = this.sim.elapsed;
+    survival.characterId = id;
+    survival.onForaged = (source) =>
+      p.progression.award("foraging", 15, source, this.sim.elapsed);
+    p.progression.onChange = () => {
+      this.refreshAttributes(p);
+      this.economyRevision++;
+    };
+    p.fishing.onCatch = (sequence) =>
+      p.progression.award("fishing", 45, `cast:${sequence}`, this.sim.elapsed);
+    crafting.speed = () => survival.stats.craftingMultiplier;
+    crafting.owner = () => id;
+    crafting.onCommitted = (job, recipe) =>
+      craftXP(p.progression, job, recipe, "hand", this.sim.elapsed);
     crafting.restore(saved?.crafting);
     crafting.requirement = (r) => this.stations.recipeLock(r);
     inventory.onChange = () => {
@@ -157,6 +213,7 @@ export class AuthorityDomain {
       this.economyRevision++;
     };
     survival.onChange = (critical) => {
+      this.refreshAttributes(p);
       if (critical) this.economyRevision++;
     };
     this.nextItemId = Math.max(this.nextItemId, inventory.snapshot().nextId);
@@ -165,11 +222,14 @@ export class AuthorityDomain {
   snapshotPlayer(id: string): PlayerGameplay {
     const p = this.players.get(id)!;
     return {
+      progression: p.progression.snapshot(),
       inventory: p.inventory.snapshot(),
       crafting: p.crafting.snapshot(),
       survival: p.survival.snapshot(),
       selectedSlot: p.selectedSlot,
       actionSeq: p.actionSeq,
+      nextAttack: p.nextAttack,
+      receipts: p.receipts.map((r) => ({ ...r, result: { ...r.result } })),
       water: { ...p.water },
       environment: {
         temperature: p.survival.ambient,
@@ -229,30 +289,60 @@ export class AuthorityDomain {
   withPlayer<T>(id: string, fn: (p: DomainPlayer) => T): T {
     const p = this.players.get(id)!;
     const inv = p.inventory.snapshot();
-    inv.nextId = Math.max(inv.nextId, this.nextItemId);
-    p.inventory.restore(inv);
+    if (inv.nextId < this.nextItemId) {
+      inv.nextId = this.nextItemId;
+      p.inventory.restore(inv);
+    }
     Object.assign(this.context, {
       inventory: p.inventory,
       survival: p.survival,
       crafting: p.crafting,
       selectedSlot: p.selectedSlot,
+      characterId: id,
     });
     this.buildings.inventory = p.inventory;
+    this.buildings.freeBuild =
+      p.freeBuild && this.sim.config.TEST_TOOLS_ENABLED;
     try {
       return fn(p);
     } finally {
+      this.refreshAttributes(p);
       this.nextItemId = Math.max(
         this.nextItemId,
         p.inventory.snapshot().nextId,
       );
       this.buildings.inventory = this.worldInventory;
+      this.buildings.freeBuild = false;
       Object.assign(this.context, {
         inventory: this.worldInventory,
         survival: this.clock,
         crafting: this.worldCrafting,
         selectedSlot: 0,
+        characterId: "",
       });
     }
+  }
+  refreshAttributes(p: DomainPlayer): void {
+    const key = `${p.inventory.revision}:${p.progression.revision}:${p.selectedSlot}`;
+    if (p.attributeKey === key) return;
+    p.attributeKey = key;
+    p.attributes = deriveAttributes(p.progression, p.inventory, p.selectedSlot);
+    applyAttributes(p.survival.stats, p.attributes);
+  }
+  /** Station jobs retain their owner across logout. Update the offline JSONB draft atomically with the world job. */
+  resolveProgression(id: string): ProgressionService | undefined {
+    const online = this.players.get(id);
+    if (online) return online.progression;
+    const saved = this.sim.saved.get(id) as
+      { gameplay?: PlayerGameplay } | undefined;
+    if (!saved?.gameplay) return;
+    const progression = new ProgressionService();
+    progression.restore(saved.gameplay.progression);
+    progression.onChange = () => {
+      saved.gameplay!.progression = progression.snapshot();
+      this.economyRevision++;
+    };
+    return progression;
   }
   position(p: ServerPlayer): Vec3 {
     return [
@@ -293,7 +383,20 @@ export class AuthorityDomain {
   }
   private harvest(actor: ServerPlayer, target: string): OperationResult {
     const p = this.players.get(actor.id)!,
-      tool = effectiveItem(p.inventory.get(30 + p.selectedSlot));
+      original = effectiveItem(p.inventory.get(30 + p.selectedSlot)),
+      tool = !original.damage
+        ? original
+        : {
+            ...original,
+            damage: {
+              tree:
+                original.damage.tree * p.survival.stats.harvestingMultiplier,
+              rock:
+                original.damage.rock * p.survival.stats.harvestingMultiplier,
+              bush:
+                original.damage.bush * p.survival.stats.harvestingMultiplier,
+            },
+          };
     if (this.sim.elapsed < p.nextAttack) return fail("Attack is cooling down");
     const hit = this.viewRay(actor, weaponRegistry.get(tool.id)?.range ?? 2.7);
     for (const [key, chunk] of this.sim.terrain.chunks) {
@@ -366,6 +469,12 @@ export class AuthorityDomain {
           return true;
         });
         if (!applied.ok) return applied;
+        resourceXP(
+          p.progression,
+          this.mutations.get(id),
+          reward.mutation,
+          this.sim.elapsed,
+        );
         this.mutations.set(id, reward.mutation);
         const c = actor.controller,
           yaw = actor.input.yaw,
@@ -406,7 +515,14 @@ export class AuthorityDomain {
     }
     return fail("Unknown procedural resource");
   }
-  command(actor: ServerPlayer, command: GameCommand): OperationResult {
+  command(
+    actor: ServerPlayer,
+    command: GameCommand,
+    testAuthorized = false,
+  ): OperationResult {
+    const player = this.players.get(actor.id);
+    if (player && (!testAuthorized || !this.sim.config.TEST_TOOLS_ENABLED))
+      player.freeBuild = false;
     return this.withPlayer(actor.id, (p) => {
       if (p.survival.dead && command.type !== "respawn")
         return fail("Respawn first");
@@ -420,6 +536,27 @@ export class AuthorityDomain {
           return fail("Structure is out of reach");
       }
       switch (command.type) {
+        case "testGrant":
+          if (!this.sim.config.TEST_TOOLS_ENABLED || !testAuthorized)
+            return fail(
+              "Unlock server test tools with the administrator key first",
+            );
+          if (
+            !Number.isSafeInteger(command.quantity) ||
+            command.quantity < 1 ||
+            command.quantity > 10000
+          )
+            return fail("Choose 1–10000 items");
+          return p.inventory.add(command.item, command.quantity);
+        case "testFreeBuild":
+          if (!this.sim.config.TEST_TOOLS_ENABLED || !testAuthorized)
+            return fail(
+              "Unlock server test tools with the administrator key first",
+            );
+          p.freeBuild = command.enabled;
+          return { ok: true };
+        case "unlockPerk":
+          return p.progression.unlock(command.perk);
         case "harvest":
           return this.harvest(actor, command.target);
         case "select":
@@ -628,6 +765,7 @@ export class AuthorityDomain {
             10000 - hit.timeOfImpact + 0.08,
             at.z,
           );
+          actor.teleport++;
           return { ok: true };
         }
         case "fish": {

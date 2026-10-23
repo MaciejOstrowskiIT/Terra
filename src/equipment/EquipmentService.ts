@@ -8,7 +8,18 @@ export class EquipmentService {
     return this.store.inventory.get(30 + this.store.selectedSlot);
   }
   get definition(): ItemDefinition {
-    return effectiveItem(this.instance);
+    const d = effectiveItem(this.instance),
+      multiplier = this.store.survival.stats.harvestingMultiplier;
+    return multiplier === 1 || !d.damage
+      ? d
+      : {
+          ...d,
+          damage: {
+            tree: d.damage.tree * multiplier,
+            rock: d.damage.rock * multiplier,
+            bush: d.damage.bush * multiplier,
+          },
+        };
   }
   get toolUid(): string | undefined {
     return this.instance?.durability !== undefined

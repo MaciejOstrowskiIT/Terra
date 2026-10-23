@@ -1,5 +1,7 @@
 # Stage 20 — dedicated multiplayer
 
+Stage 21 updates networking/AOI, diagnostics and recovery while preserving these world saves. See [current architecture and configuration](stage-21-networking.md); the original networking measurements/defaults below describe Stage 20.
+
 Multiplayer uses a separate headless Node 24 / Colyseus server, Rapier simulation and PostgreSQL database. The existing single-player Engine and IndexedDB saves stay separate. Local worlds are never silently uploaded; a server character belongs to its server.
 
 ## Local Docker

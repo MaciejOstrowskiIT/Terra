@@ -3,6 +3,7 @@ import { BuildingGeometry } from "./BuildingGeometry";
 import { buildingRegistry, type BuildingType } from "./BuildingRegistry";
 import type { PlacedBuilding, BuildingPlacement } from "./BuildingTypes";
 import { worldPoint } from "./BuildingSnapping";
+import { ArrowPickupRenderer } from "../combat/ArrowPickupRenderer";
 interface Batch {
   mesh: THREE.InstancedMesh;
   ids: string[];
@@ -35,6 +36,7 @@ export class BuildingRenderer {
     side: THREE.DoubleSide,
   });
   private dummy = new THREE.Object3D();
+  private arrows: ArrowPickupRenderer;
   private ghostTarget = new THREE.Vector3();
   private doors = new Map<string, DoorAnimation>();
   private animatedBatches = new Set<THREE.InstancedMesh>();
@@ -52,6 +54,7 @@ export class BuildingRenderer {
   private collapses: Collapse[] = [];
   private collapseCursor = 0;
   constructor(private scene: THREE.Scene) {
+    this.arrows = new ArrowPickupRenderer(this.group);
     for (const d of buildingRegistry.all()) {
       const mesh = new THREE.InstancedMesh(
         this.assets.get(d.id),
@@ -127,8 +130,10 @@ export class BuildingRenderer {
     return this.dummy.matrix;
   }
   rebuild(records: PlacedBuilding[]): void {
+    this.arrows.rebuild(records);
     const byType = new Map<BuildingType, PlacedBuilding[]>();
     for (const p of records) {
+      if (p.arrowPickup) continue;
       const list = byType.get(p.type) ?? [];
       list.push(p);
       byType.set(p.type, list);
@@ -308,6 +313,7 @@ export class BuildingRenderer {
     camera: THREE.Camera,
     scene: THREE.Scene,
   ): Promise<void> {
+    const restoreArrows = this.arrows.prepareWarm();
     for (const b of this.batches.values()) {
       b.mesh.visible = true;
       b.mesh.count = 1;
@@ -321,6 +327,7 @@ export class BuildingRenderer {
     try {
       await renderer.compileAsync(this.group, camera, scene);
     } finally {
+      restoreArrows();
       for (const b of this.batches.values()) {
         b.mesh.visible = false;
         b.mesh.count = 0;
@@ -338,6 +345,7 @@ export class BuildingRenderer {
     for (const l of this.lights) l.intensity = 0;
   }
   dispose(): void {
+    this.arrows.dispose();
     this.group.removeFromParent();
     for (const b of this.batches.values()) b.mesh.dispose();
     this.flames.dispose();
