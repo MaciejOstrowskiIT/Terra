@@ -1,6 +1,10 @@
 import "./style.css";
 import "./styles/90-workspaces.css";
 import "./styles/95-mobile.css";
+
+import "./ui/react/styles/tailwind.css";
+import { mountGameUI } from "./ui/react/mountGameUI";
+
 if (typeof crypto !== "undefined" && !crypto.randomUUID) {
   try {
     Object.defineProperty(crypto, "randomUUID", {
@@ -49,3 +53,5 @@ start().catch((error: unknown) => {
   retry.textContent = "Try WebGL 2 fallback →";
   loading.append(title, message, reload, retry);
 });
+
+mountGameUI();

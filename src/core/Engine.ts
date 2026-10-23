@@ -81,6 +81,9 @@ import { stationRegistry } from "../crafting/StationRegistry";
 import { snapPlacement, worldPoint } from "../building/BuildingSnapping";
 import { terrainPlacementCheck, rotation } from "../building/BuildingPhysics";
 import type { BuildingPlacement } from "../building/BuildingTypes";
+import { SkillsStore } from "../ui/react/features/skills/SkillsStore";
+import { connectSkillsStore } from "../ui/react/mountGameUI";
+
 export class Engine {
   private water!: WaterVolumeSystem;
   private waterPresentation!: WaterPresentation;
@@ -500,6 +503,8 @@ export class Engine {
     this.skillsUI = new ProgressionUI(this.mutations, closeSkills, () =>
       this.input.onToggleSkills(),
     );
+    const reactSkillsStore = new SkillsStore(this.mutations.progression);
+    connectSkillsStore(reactSkillsStore);
     this.input.onToggleSkills = () => {
       if (this.skillsUI.isOpen) {
         closeSkills();
