@@ -26,7 +26,7 @@ export class HeldItemRenderer {
 
   constructor(
     private equipment: EquipmentService,
-    camera: THREE.PerspectiveCamera,
+    private camera: THREE.PerspectiveCamera,
     scene: THREE.Scene,
   ) {
     this.models = createHeldItemModels(this.geometry, this.materials);
@@ -69,17 +69,22 @@ export class HeldItemRenderer {
     if (animation) {
       const p = animation.progress;
       if (animation.phase === "windup") windup = Math.sin((p * Math.PI) / 2);
-      else if (animation.phase === "active") windup = Math.cos((p * Math.PI) / 2);
+      else if (animation.phase === "active")
+        windup = Math.cos((p * Math.PI) / 2);
 
       if (animation.phase === "active") swing = Math.sin((p * Math.PI) / 2);
-      else if (animation.phase === "recovery") swing = Math.cos((p * Math.PI) / 2);
+      else if (animation.phase === "recovery")
+        swing = Math.cos((p * Math.PI) / 2);
       else swing = 0;
     }
 
     const sway = Math.min(1, speed / 5);
     this.root.position.set(
       0.39 + Math.sin(this.elapsed * 7) * 0.012 * sway - swing * 0.13,
-      -0.34 + Math.abs(Math.cos(this.elapsed * 7)) * 0.012 * sway - (1 - appear) * 0.35 - swing * 0.06,
+      -0.34 +
+        Math.abs(Math.cos(this.elapsed * 7)) * 0.012 * sway -
+        (1 - appear) * 0.35 -
+        swing * 0.06,
       -0.65 - swing * 0.08,
     );
     this.root.rotation.set(
@@ -101,24 +106,37 @@ export class HeldItemRenderer {
       this.blockBlend,
     );
     this.targetRotation.set(-0.15, 0.1, 1.05);
-    this.root.rotation.x += (this.targetRotation.x - this.root.rotation.x) * this.blockBlend;
-    this.root.rotation.y += (this.targetRotation.y - this.root.rotation.y) * this.blockBlend;
-    this.root.rotation.z += (this.targetRotation.z - this.root.rotation.z) * this.blockBlend;
+    this.root.rotation.x +=
+      (this.targetRotation.x - this.root.rotation.x) * this.blockBlend;
+    this.root.rotation.y +=
+      (this.targetRotation.y - this.root.rotation.y) * this.blockBlend;
+    this.root.rotation.z +=
+      (this.targetRotation.z - this.root.rotation.z) * this.blockBlend;
 
-    const draw = animation?.phase === "drawing"
-      ? (animation.draw ?? 0)
-      : animation?.phase === "release"
-        ? (1 - animation.progress) * 0.08
-        : 0;
+    const draw =
+      animation?.phase === "drawing"
+        ? (animation.draw ?? 0)
+        : animation?.phase === "release"
+          ? (1 - animation.progress) * 0.08
+          : 0;
     if (model === "bow") {
-      this.root.position.set(0.2 - draw * 0.08, -0.23, -0.6 + draw * 0.08);
-      this.root.rotation.set(0, 0.25, 0);
+      // Keep the sight line clear, including at full draw and on portrait viewports.
+      const halfWidth =
+        Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) *
+        this.camera.aspect *
+        0.9;
+      this.root.position.set(
+        Math.min(0.29, halfWidth * 0.7),
+        -0.2 + draw * 0.035 - (1 - appear) * 0.2,
+        -0.9 + draw * 0.025,
+      );
+      this.root.rotation.set(0, 0, -0.08);
     }
     if (animation?.hit) {
       this.root.position.y -= animation.hit * 0.12;
       this.root.rotation.z += animation.hit * 0.4;
     }
-    this.root.scale.setScalar(0.8);
+    this.root.scale.setScalar(model === "bow" ? 0.65 : 0.8);
     if (model === "rod") {
       this.root.rotation.x +=
         this.fishingCharge * 0.2 +

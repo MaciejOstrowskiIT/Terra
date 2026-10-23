@@ -1,8 +1,7 @@
-import * as THREE from "three/webgpu";
+import * as THREE from "three";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { groups, Layers, type PhysicsWorld } from "../physics/PhysicsWorld";
-import type { AnimalWorld, ActiveAnimal } from "../wildlife/AnimalWorld";
-import type { BuildingWorld } from "../building/BuildingWorld";
+import type { AnimalAIController } from "../wildlife/AnimalAIController";
 import type { HitLocation } from "./CombatTypes";
 import type { Vec3 } from "../building/BuildingRegistry";
 export interface CombatHit {
@@ -11,6 +10,18 @@ export interface CombatHit {
   location: HitLocation;
   point: Vec3;
   distance: number;
+}
+/** Simulation-facing contracts also implemented by the headless server. */
+export interface HitboxAnimal {
+  readonly id: string;
+  readonly position: Vec3;
+  readonly ai: Pick<AnimalAIController, "definition" | "yaw" | "record">;
+}
+export interface HitboxAnimals {
+  readonly active: ReadonlyMap<string, HitboxAnimal>;
+}
+export interface HitboxBuildings {
+  readonly physics: { readonly colliderOwners: ReadonlyMap<number, string> };
 }
 const profiles = {
   deer: { headY: 1.9, forward: 0.9, headRadius: 0.22, legY: 0.45 },
@@ -33,8 +44,8 @@ export class HitboxSystem {
   debug = false;
   constructor(
     private physics: PhysicsWorld,
-    private animals: AnimalWorld,
-    private buildings: BuildingWorld,
+    private animals: HitboxAnimals,
+    private buildings: HitboxBuildings,
     private player: RAPIER.Collider,
   ) {}
   /** Capture after combat queries, before this tick's animal motor. Reuse buffers across ticks. */
@@ -98,7 +109,7 @@ export class HitboxSystem {
   private animalHit(
     from: Vec3,
     to: Vec3,
-    a: ActiveAnimal,
+    a: HitboxAnimal,
     padding: number,
     moving: boolean,
   ): void {

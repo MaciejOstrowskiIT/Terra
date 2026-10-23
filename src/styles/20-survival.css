@@ -1,0 +1,276 @@
+/* First-person survival overlay. DOM values are refreshed at 10 Hz, only on change. */
+[hidden] {
+  display: none !important;
+}
+
+.survival-hud {
+  display: none;
+  position: fixed;
+  left: 28px;
+  bottom: 112px;
+  width: 292px;
+  color: #f6f8ed;
+  padding: 18px 20px;
+  background: #23382ce8;
+  border: 1px solid #d5dfc339;
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.flying:not(.debug-mode) .survival-hud {
+  display: block;
+}
+
+.survival-state {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 18px;
+  font-size: 12px;
+  letter-spacing: 0.7px;
+}
+
+.survival-state .live-dot {
+  margin: 0;
+  flex: 0 0 6px;
+}
+
+.mode-shortcut {
+  margin-left: auto;
+  font-size: 10px;
+  color: #c1cfb5;
+  letter-spacing: 0;
+}
+
+.vital + .vital {
+  margin-top: 14px;
+}
+
+.vital-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  letter-spacing: 1px;
+  margin-bottom: 7px;
+}
+
+.vital-label strong {
+  font:
+    13px ui-monospace,
+    monospace;
+  letter-spacing: 0;
+}
+
+.vital-track {
+  height: 6px;
+  background: #d5dfc324;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.vital-track > div {
+  width: 100%;
+  height: 100%;
+  transform-origin: left;
+  transition: transform 0.12s linear;
+  background: #adbc8c;
+}
+
+#stamina-bar {
+  background: #dcc883;
+}
+
+.survival-controls {
+  font-size: 11px;
+  color: #c1cfb5;
+  margin-top: 17px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.survival-controls kbd {
+  font-size: 10px;
+  padding: 2px 3px;
+}
+
+.flight-hud > div {
+  top: 102px;
+  bottom: auto;
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  width: max-content;
+  max-width: calc(100vw - 30px);
+}
+
+.flying .topbar {
+  opacity: 1;
+}
+
+.flight-hud > div {
+  padding: 9px 14px;
+  background: #22382edb;
+  border: 1px solid #ceddb53d;
+  border-radius: 5px;
+}
+
+.flight-hud div span {
+  margin-left: 0;
+}
+
+#mode-label {
+  color: #f4f7e9;
+  font-size: 13px;
+}
+
+#look-hint {
+  font-size: 12px;
+  color: #dfe9d2;
+}
+
+.mode-shortcut {
+  font-size: 11px;
+}
+
+.survival-controls,
+.survival-controls kbd {
+  font-size: 12px;
+}
+
+.crosshair {
+  font-size: 22px;
+  text-shadow: 0 1px 3px #000a;
+}
+
+#interaction-prompt {
+  position: fixed;
+  top: calc(50% - 86px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: #f5f8eb;
+  background: #22382ee8;
+  border: 1px solid #ceddb555;
+  border-radius: 5px;
+  padding: 12px 17px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+#interaction-prompt kbd {
+  font-size: 15px;
+  padding: 5px 9px;
+  border-color: #d8e4c5a0;
+}
+
+body:not(.flying) #interaction-prompt {
+  visibility: hidden;
+}
+
+#survival-message {
+  position: fixed;
+  left: 50%;
+  top: 160px;
+  transform: translateX(-50%);
+  background: #f5f5edf0;
+  color: #314b35;
+  padding: 13px 20px;
+  border: 1px solid #ccd8bd;
+  border-radius: 5px;
+  max-width: min(520px, calc(100vw - 40px));
+  font-size: 15px;
+  text-align: center;
+  z-index: 4;
+}
+
+#survival-message:empty {
+  display: none;
+}
+
+body:has(#survival-message:not(:empty)) #interaction-prompt {
+  visibility: hidden;
+}
+
+#player-debug {
+  font:
+    12px/1.8 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  background: #e5eadd;
+  color: #40563a;
+  padding: 12px;
+  margin: 12px 6px 18px;
+  border-radius: 4px;
+}
+
+.debug-mode .crosshair {
+  color: #d6e8b5;
+}
+
+.recoverable-error {
+  pointer-events: none;
+}
+
+.recoverable-error ~ * {
+  pointer-events: auto;
+}
+
+body:has(.recoverable-error) #developer-panel,
+body:has(.recoverable-error) .topbar {
+  z-index: 11;
+}
+
+@media (max-width: 700px) {
+  .survival-hud {
+    left: 16px;
+    bottom: 102px;
+    width: min(292px, calc(100vw - 32px));
+    padding: 15px 17px;
+  }
+
+  .flight-hud > div {
+    top: 85px;
+    flex-wrap: wrap;
+    gap: 5px 14px;
+  }
+
+  #mode-label,
+  #look-hint {
+    font-size: 12px;
+  }
+
+  #survival-message {
+    top: 135px;
+    font-size: 14px;
+  }
+
+  #interaction-prompt {
+    font-size: 14px;
+    white-space: normal;
+    width: max-content;
+    max-width: calc(100vw - 32px);
+  }
+}
+
+@media (max-height: 600px) {
+  .survival-hud {
+    bottom: 100px;
+    padding: 12px 16px;
+  }
+
+  .survival-state {
+    margin-bottom: 10px;
+  }
+
+  .survival-controls {
+    display: none;
+  }
+
+  .vital + .vital {
+    margin-top: 9px;
+  }
+}
+

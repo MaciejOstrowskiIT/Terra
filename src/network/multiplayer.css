@@ -1,0 +1,164 @@
+.multiplayer-switch {
+  font-size: 15px;
+  color: inherit;
+  text-decoration: none;
+  border: 1px solid #a1aa98;
+  padding: 10px 16px;
+  border-radius: 7px;
+}
+.multiplayer-menu .world-card,
+.multiplayer-menu .topbar,
+.multiplayer-menu .bottom-bar,
+.multiplayer-menu .stats-bar {
+  display: none;
+}
+.multiplayer-menu #loading,
+.multiplayer-menu #home,
+.multiplayer-menu .world-location,
+.multiplayer-menu .scene-label,
+.multiplayer-menu .compass,
+.multiplayer-menu .controls-strip,
+.multiplayer-menu .mode-shortcut {
+  display: none !important;
+}
+.multiplayer-menu:not(.multiplayer-game) .survival-hud,
+.multiplayer-menu:not(.multiplayer-game) .flight-hud,
+.multiplayer-menu:not(.multiplayer-game) .resource-hud {
+  display: none !important;
+}
+.multiplayer-game:not(.player-dead):not(.inventory-open):not(
+    .container-open
+  ):not(.campfire-open)
+  .survival-hud,
+.multiplayer-game:not(.player-dead) #gathering-hud {
+  display: block;
+}
+.multiplayer-game:not(.player-dead) .flight-hud {
+  display: block;
+  pointer-events: none;
+}
+.multiplayer-game .hotbar-slot {
+  font-size: 12px;
+  padding: 4px;
+  overflow-wrap: anywhere;
+}
+.multiplayer-hud details label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px;
+  font-size: 14px;
+}
+.multiplayer-hud details input {
+  width: 70px;
+  font: inherit;
+}
+.multiplayer-connect {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(520px, 90vw);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 32px;
+  background: #f5f3e8;
+  border: 1px solid #b5bba9;
+  border-radius: 16px;
+  z-index: 100;
+  font-size: 17px;
+  color: #293e32;
+  box-shadow: 0 20px 80px #182d2540;
+}
+.multiplayer-connect h1 {
+  font-size: 42px;
+  margin: 12px 0;
+}
+.multiplayer-connect h2 {
+  font-size: 23px;
+  margin: 16px 0;
+}
+.multiplayer-connect label {
+  display: grid;
+  gap: 8px;
+  margin: 18px 0;
+}
+.multiplayer-connect input,
+.multiplayer-connect select {
+  font: inherit;
+  padding: 12px;
+  border: 1px solid #929e88;
+  border-radius: 7px;
+  background: #fffef6;
+  color: #213b2b;
+  width: 100%;
+  box-sizing: border-box;
+}
+.multiplayer-profiles {
+  display: flex;
+  gap: 10px;
+}
+.multiplayer-profiles select {
+  flex: 1;
+  min-width: 0;
+}
+.multiplayer-profiles button {
+  flex-shrink: 0;
+}
+.multiplayer-connect .multiplayer-help {
+  font-size: 15px;
+  line-height: 1.45;
+  margin: -8px 0 18px;
+}
+.multiplayer-connect button,
+.multiplayer-hud button {
+  font: inherit;
+  background: #2e4b3c;
+  color: #f7f6df;
+  border: 1px solid #7d947b;
+  border-radius: 6px;
+  padding: 10px 17px;
+  cursor: pointer;
+}
+.multiplayer-local {
+  display: inline-block;
+  margin-left: 20px;
+  color: #294b37;
+}
+.multiplayer-connect [role="status"] {
+  min-height: 24px;
+  color: #864829;
+}
+.multiplayer-hud {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 60;
+  max-width: min(540px, calc(100vw - 32px));
+  background: #233c30e8;
+  color: #f1f2dd;
+  padding: 14px;
+  border-radius: 9px;
+  font-size: 16px;
+  pointer-events: auto;
+}
+.multiplayer-hud button {
+  margin-right: 8px;
+}
+.multiplayer-hud p {
+  margin: 10px 0 0;
+}
+.multiplayer-hud pre {
+  max-height: min(65vh, 620px);
+  max-width: min(85vw, 650px);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.multiplayer-hud pre {
+  font-size: 14px;
+  white-space: pre-wrap;
+  margin: 12px 0 0;
+}

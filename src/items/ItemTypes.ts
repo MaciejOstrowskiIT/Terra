@@ -9,6 +9,7 @@ export interface ItemDefinition {
   category: "tool" | "resource" | "consumable" | "placeable" | "armor";
   maxStack: number;
   weight: number;
+  attributes?: import("../progression/ProgressionRegistry").Bonuses;
   armor?: {
     slot: "head" | "chest" | "legs";
     mitigation: Record<DamageType, number>;

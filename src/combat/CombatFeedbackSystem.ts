@@ -1,7 +1,8 @@
 import * as THREE from "three/webgpu";
 import type { DamageResult } from "./CombatTypes";
 import type { WorldMutationStore } from "../persistence/WorldMutationStore";
-import type { AnimalWorld } from "../wildlife/AnimalWorld";
+import type { AnimalAudio } from "../wildlife/AnimalAudio";
+import type { AnimalDefinition } from "../wildlife/AnimalRegistry";
 import type { FirstPersonCameraController } from "../player/FirstPersonCameraController";
 import type { Vec3 } from "../building/BuildingRegistry";
 import type { CombatHit, HitboxSystem } from "./HitboxSystem";
@@ -36,6 +37,13 @@ export class CombatFeedbackSystem {
   private direction: HTMLElement;
   private target = document.getElementById("animal-target")!;
   private elapsed = 0;
+  private hudObserver?: ResizeObserver;
+  private positionShotPower = () => {
+    const hud = document.getElementById("gathering-hud");
+    if (!hud) return;
+    const bounds = hud.getBoundingClientRect();
+    if (bounds.height > 0) this.root.style.setProperty("--shot-power-bottom", `${innerHeight - bounds.top + 8}px`);
+  };
   private debugGeometry = new THREE.BufferGeometry();
   private debugMaterial = new THREE.LineBasicNodeMaterial({
     color: "#dba973",
@@ -49,7 +57,13 @@ export class CombatFeedbackSystem {
     private scene: THREE.Scene,
     private camera: THREE.PerspectiveCamera,
     private store: WorldMutationStore,
-    private animals: AnimalWorld,
+    private animals: {
+      readonly audio: Pick<AnimalAudio, "playCombat">;
+      readonly active: ReadonlyMap<
+        string,
+        { readonly ai: { readonly definition: AnimalDefinition } }
+      >;
+    },
     private look: FirstPersonCameraController,
   ) {
     this.mesh = new THREE.InstancedMesh(this.geometry, this.material, 1024);
@@ -65,6 +79,13 @@ export class CombatFeedbackSystem {
     this.status = this.root.querySelector("#combat-action")!;
     this.direction = this.root.querySelector("#damage-direction")!;
     document.body.append(this.root);
+    const hud = document.getElementById("gathering-hud");
+    if (hud && typeof ResizeObserver !== "undefined") {
+      this.hudObserver = new ResizeObserver(this.positionShotPower);
+      this.hudObserver.observe(hud);
+    }
+    window.addEventListener("resize", this.positionShotPower);
+    this.positionShotPower();
     for (let i = 0; i < 12; i++) {
       const node = document.createElement("span");
       node.className = "combat-number";
@@ -170,8 +191,9 @@ export class CombatFeedbackSystem {
         n.position.y += dt * 0.5;
       }
   }
-  action(text: string, progress: number): void {
+  action(text: string, progress: number, shotPower = false): void {
     this.status.hidden = !text;
+    this.status.classList.toggle("shot-power", shotPower);
     this.status.querySelector("span")!.textContent = text;
     (this.status.querySelector("progress") as HTMLProgressElement).value =
       progress;
@@ -261,6 +283,8 @@ export class CombatFeedbackSystem {
     this.action("", 0);
   }
   dispose(): void {
+    this.hudObserver?.disconnect();
+    window.removeEventListener("resize", this.positionShotPower);
     this.root.remove();
     this.mesh.removeFromParent();
     this.mesh.dispose();

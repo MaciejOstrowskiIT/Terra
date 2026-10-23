@@ -2,6 +2,15 @@ import {
   StationService,
   type TechnologyState,
 } from "../crafting/StationService";
+import {
+  ProgressionService,
+  type ProgressionState,
+} from "../progression/ProgressionService";
+import {
+  deriveAttributes,
+  applyAttributes,
+} from "../progression/CharacterAttributes";
+import { resourceXP, craftXP } from "../progression/ProgressionGameplay";
 import { restoreUnderground } from "../underground/UndergroundState";
 import { modSession } from "../mods/ModSession";
 import { modHooks } from "../mods/ModHooks";
@@ -57,6 +66,7 @@ export interface ResourceMutation {
   totalYield: number;
 }
 export interface WorldSave {
+  progression?: ProgressionState;
   water?: import("../fishing/FishingService").FishingProgress;
   version: 12;
   technology?: TechnologyState;
@@ -186,6 +196,7 @@ export function readSave(
   )
     return { data: emptySave(seed), incompatible: true, migrated: false };
   const data = emptySave(seed);
+  data.progression = value.progression;
   data.water = {
     castSequence: quantity(value.water?.castSequence),
     catches: quantity(value.water?.catches),
@@ -265,6 +276,27 @@ export function readSave(
 }
 /** One atomic IndexedDB record owns world mutations, all item instances and jobs. */
 export class WorldMutationStore {
+  readonly progression = new ProgressionService();
+  readonly characterId: string = "single-player";
+  private attributeKey = "";
+  get attributes() {
+    this.refreshAttributes();
+    return this.cachedAttributes!;
+  }
+  private cachedAttributes: ReturnType<typeof deriveAttributes> | undefined;
+  refreshAttributes(): void {
+    const key = `${this.progression.revision}:${this.inventory.revision}:${this.selectedSlot}`;
+    if (key === this.attributeKey) return;
+    this.attributeKey = key;
+    this.cachedAttributes = deriveAttributes(
+      this.progression,
+      this.inventory,
+      this.selectedSlot,
+    );
+    applyAttributes(this.survival.stats, this.cachedAttributes);
+  }
+  resolveProgression = (_owner: string): ProgressionService | undefined =>
+    this.progression;
   private mods: ModSave = modSession.restore(undefined, false);
   underground: UndergroundState = restoreUnderground(
     undefined,
@@ -310,15 +342,50 @@ export class WorldMutationStore {
     private repository: MutationRepository,
     private saveDelay = 200,
   ) {
+    this.progression.onChange = () => {
+      this.refreshAttributes();
+      this.changed();
+    };
+    this.crafting.speed = () => this.attributes.crafting;
+    this.crafting.owner = () => this.characterId;
+    this.crafting.onCommitted = (job, recipe) =>
+      craftXP(
+        this.progression,
+        job,
+        recipe,
+        "hand",
+        this.survival.state.realElapsed,
+      );
+    this.buildings.onPlaced = (b) =>
+      !b.testBuilt &&
+      this.progression.built(b.position, b.id, this.survival.state.realElapsed);
+    this.survival.onCooked = (source, amount) =>
+      this.progression.award(
+        "cooking",
+        amount * 15,
+        source,
+        this.survival.state.realElapsed,
+      );
+    this.survival.onForaged = (source) =>
+      this.progression.award(
+        "foraging",
+        15,
+        source,
+        this.survival.state.realElapsed,
+      );
     this.survival.canAct = () =>
       this.ready && !this.lastError && !this.survival.dead;
     this.crafting.canCraft = () =>
       this.ready && !this.lastError && !this.survival.dead;
     this.survival.onChange = (critical = false) => {
+      this.refreshAttributes();
       this.changed();
       if (critical) void this.flush().catch(() => {});
     };
-    this.inventory.onChange = () => this.changed();
+    this.inventory.onChange = () => {
+      this.refreshAttributes();
+      this.changed();
+    };
     this.crafting.onChange = () => {
       this.changed();
       void this.flush().catch(() => {});
@@ -381,9 +448,13 @@ export class WorldMutationStore {
     this.playerPosition = result.data.playerPosition;
     this.survival.generationVersion = this.generation.version;
     this.seed = seed;
+    this.buildings.freeBuild = false;
     this.mutations.clear();
     for (const m of result.data.mutations) this.mutations.set(m.id, m);
     this.inventory.restore(result.data.inventory);
+    this.selectedSlot = result.data.selectedSlot;
+    this.progression.restore(result.data.progression);
+    this.refreshAttributes();
     this.buildings.restore(result.data.buildings, seed);
     this.underground = restoreUnderground(
       result.data.underground,
@@ -444,6 +515,9 @@ export class WorldMutationStore {
         "Resource mutation belongs to a different or unloaded world.",
       );
     if (!Number.isSafeInteger(reward) || reward < 0) return false;
+    const previous = this.mutations.get(mutation.id);
+    if (previous?.removed || (previous && mutation.health >= previous.health))
+      return false;
     const result = this.inventory.atomic((d) => {
       if (
         reward &&
@@ -466,7 +540,14 @@ export class WorldMutationStore {
       return true;
     }, false);
     if (!result.ok) return false;
+    resourceXP(
+      this.progression,
+      previous,
+      mutation,
+      this.survival.state.realElapsed,
+    );
     this.mutations.set(mutation.id, { ...mutation });
+    this.refreshAttributes();
     this.changed();
     void this.flush().catch(() => {});
     return true;
@@ -481,6 +562,7 @@ export class WorldMutationStore {
     )
       return;
     this.selectedSlot = index;
+    this.refreshAttributes();
     this.changed();
   }
   grantDeveloperLoadout(): void {
@@ -515,6 +597,7 @@ export class WorldMutationStore {
   snapshot(): WorldSave {
     return {
       version: SAVE_VERSION,
+      progression: this.progression.snapshot(),
       water: { ...this.water },
       technology: this.stations.snapshot(),
       mods: structuredClone(this.mods),
@@ -577,10 +660,13 @@ export class WorldMutationStore {
       if (generation !== this.loadEpoch) return;
       this.playerPosition = undefined;
       this.water = { castSequence: 0, catches: 0 };
+      this.buildings.freeBuild = false;
       this.mods = modSession.restore(undefined, false);
       modSession.bind(this, this.mods.state, () => this.changed());
       this.mutations.clear();
       this.inventory.restore(emptyInventory());
+      this.progression.restore(undefined);
+      this.refreshAttributes();
       this.crafting.restore(emptyCrafting());
       this.buildings.restore(emptyBuildings(), seed);
       this.underground = restoreUnderground(undefined, emptyBuildings());

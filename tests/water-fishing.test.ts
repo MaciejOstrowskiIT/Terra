@@ -539,13 +539,19 @@ describe("fishing, inventory, cooking and mods", () => {
       ),
     ).toBeNull();
   });
-  it("requires bait and line and wears the real rod in one atomic cast transaction", () => {
+  it("requires equipment for casting, and wears the rod when hooking rather than on a harmless cast", () => {
     const f = fisher();
     f.start();
-    expect(f.inventory.count("fishing-bait")).toBe(9);
-    expect(f.inventory.count("fishing-line")).toBe(9);
-    expect(f.inventory.get(30)?.durability).toBe(119);
+    // The existing gameplay defers bait loss to bites and line loss to breaks.
+    expect(f.inventory.count("fishing-bait")).toBe(10);
+    expect(f.inventory.count("fishing-line")).toBe(10);
+    expect(f.inventory.get(30)?.durability).toBe(120);
     expect(f.state.castSequence).toBe(1);
+    while(f.service.phase!=="bite")f.service.step(FIXED_DT,false);
+    f.service.step(FIXED_DT,true);
+    expect(f.service.phase).toBe("reeling");
+    expect(f.inventory.get(30)?.durability).toBe(119);
+    expect(f.inventory.count("fishing-line")).toBe(10);
   });
   it("schedules deterministic bites and gives time to react", () => {
     const a = fisher(),

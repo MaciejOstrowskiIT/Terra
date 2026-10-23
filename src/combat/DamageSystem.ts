@@ -6,6 +6,7 @@ import {
 } from "./CombatTypes";
 import { ArmorSystem } from "./ArmorSystem";
 import type { WorldMutationStore } from "../persistence/WorldMutationStore";
+import { combatXP } from "../progression/ProgressionGameplay";
 import type { AnimalWorld } from "../wildlife/AnimalWorld";
 import { modHooks } from "../mods/ModHooks";
 export class DamageSystem {
@@ -101,7 +102,28 @@ export class DamageSystem {
       }
     }
     result.damage = result.applied ? damage : 0;
-    if (result.applied) this.onResult(result);
+    if (result.applied) {
+      if (event.targetId === "player")
+        this.store.progression.award(
+          "defense",
+          Math.max(1, Math.min(20, Math.floor(damage / 2))),
+          event.attackId,
+          this.store.survival.state.realElapsed,
+        );
+      else if (event.attackerId === "player") {
+        const animal = this.store.wildlife.records.get(event.targetId);
+        if (animal && !animal.debug)
+          combatXP(
+            this.store.progression,
+            animal,
+            result.damage,
+            event.weaponId,
+            this.store.survival.state.realElapsed,
+          );
+      }
+      this.store.survival.onChange(true);
+      this.onResult(result);
+    }
     return result;
   }
   clear(): void {

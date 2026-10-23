@@ -12,6 +12,9 @@ export interface CraftingJob {
   quantity: number;
   startedAt: number;
   finishAt: number;
+  /** Persist the multiplier captured at enqueue; old jobs implicitly used 1. */
+  speed?: number;
+  owner?: string;
   inputs: {
     slot: number;
     uid: string;
@@ -44,6 +47,9 @@ export class CraftingService {
   requirement: (recipe: CraftingRecipe) => string | undefined = () => undefined;
   onChange: () => void = () => {};
   onComplete: (name: string, quantity: number) => void = () => {};
+  onCommitted: (job: CraftingJob, recipe: CraftingRecipe) => void = () => {};
+  speed: () => number = () => 1;
+  owner: () => string | undefined = () => undefined;
   constructor(
     readonly inventory: InventoryService,
     readonly clock: () => number = Date.now,
@@ -201,7 +207,12 @@ export class CraftingService {
         recipeId,
         quantity,
         startedAt,
-        finishAt: startedAt + recipe.craftTime * quantity * 1000,
+        finishAt:
+          startedAt +
+          (recipe.craftTime * quantity * 1000) /
+            Math.max(1, Math.min(3, this.speed())),
+        speed: Math.max(1, Math.min(3, this.speed())),
+        owner: this.owner(),
         inputs,
         outputs,
       },
@@ -240,6 +251,8 @@ export class CraftingService {
     const completed: {
         name: string;
         quantity: number;
+        job: CraftingJob;
+        recipe: CraftingRecipe;
       }[] = [],
       next = this.snapshot();
     const result = this.inventory.atomic((d) => {
@@ -264,6 +277,8 @@ export class CraftingService {
           } else d.slots[p.slot] = makeItem(d, r.output.itemId, p.quantity);
         }
         completed.push({
+          job: j,
+          recipe: r,
           name: r.name,
           quantity: j.quantity * r.output.quantity,
         });
@@ -272,6 +287,7 @@ export class CraftingService {
     }, false);
     if (!result.ok) return;
     this.state = next;
+    for (const r of completed) this.onCommitted(r.job, r.recipe);
     this.changed();
     for (const r of completed) this.onComplete(r.name, r.quantity);
   }
@@ -301,7 +317,15 @@ export class CraftingService {
         previous = this.state.jobs.at(-1);
       if (
         !r ||
-        j.finishAt - j.startedAt !== r.craftTime * j.quantity * 1000 ||
+        (j.speed !== undefined &&
+          (!Number.isFinite(j.speed) || j.speed < 1 || j.speed > 3)) ||
+        (j.owner !== undefined &&
+          (typeof j.owner !== "string" || j.owner.length > 128)) ||
+        Math.abs(
+          j.finishAt -
+            j.startedAt -
+            (r.craftTime * j.quantity * 1000) / (j.speed ?? 1),
+        ) > 0.01 ||
         (previous && j.startedAt < previous.finishAt) ||
         !Array.isArray(j.inputs) ||
         !Array.isArray(j.outputs) ||

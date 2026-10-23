@@ -1,0 +1,46 @@
+{
+  "apiVersion": 1,
+  "id": "progression-example",
+  "version": "1.0.0",
+  "name": "Field Knowledge",
+  "description": "Disabled example: practice foraging to learn botany and unlock a stamina perk.",
+  "content": {
+    "skills": {
+      "add": [
+        {
+          "id": "progression-example:botany",
+          "name": "Botany",
+          "description": "Learn plants by collecting fiber and food.",
+          "activities": ["foraging"],
+          "xpScale": 1,
+          "bonuses": { "stamina": 0.1 }
+        }
+      ]
+    },
+    "perks": {
+      "add": [
+        {
+          "id": "progression-example:field-scholar",
+          "name": "Field Scholar",
+          "description": "Longer journeys with a deeper reserve of stamina.",
+          "skill": "progression-example:botany",
+          "level": 3,
+          "ranks": 2,
+          "cost": 1,
+          "prerequisites": [],
+          "bonuses": { "stamina": 8 }
+        }
+      ]
+    },
+    "progressionModifiers": {
+      "add": [
+        {
+          "id": "progression-example:quick-study",
+          "skill": "progression-example:botany",
+          "xpMultiplier": 1.25,
+          "bonuses": {}
+        }
+      ]
+    }
+  }
+}

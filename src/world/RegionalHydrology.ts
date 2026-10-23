@@ -2,7 +2,10 @@ import { hashSeed } from "../utils/SeededRandom";
 import { lerp, smoothstep } from "../utils/MathUtils";
 import type { MacroTerrain } from "./MacroTerrain";
 import type { WorldConfig } from "./types";
+import { SparseRiverNetwork } from "./SparseRiverNetwork";
 export interface RiverEdge {
+  /** Final non-lattice continuation from the drainage node into open sea. */
+  oceanOutlet?: boolean;
   ax: number;
   az: number;
   bx: number;
@@ -51,19 +54,31 @@ export interface DrainageSettings {
   maxLakeRadius?: number;
   bend?: number;
   continuousRivers?: boolean;
+  sparseRivers?: boolean;
+  /** A conservative drainage node can reach sea level before the actual coast. */
+  coastalOutlet?: (x: number, z: number) => { x: number; z: number } | null;
 }
 /** D8 drainage over a world-space lattice. Strictly downhill edges cannot cycle.
- * Catchments use an identical five-edge upstream horizon everywhere, never a chunk boundary. */
+ * Legacy catchments use a five-edge horizon; modern rivers select sparse complete
+ * source routes. Neither selection depends on chunk boundaries or loading order. */
 export class RegionalHydrology {
   readonly spacing: number;
   readonly maxNodes = 8192;
   private nodes = new Map<string, DrainageNode>();
+  private network?: SparseRiverNetwork;
   constructor(
     private base: Pick<MacroTerrain, "height" | "climate">,
     private config: WorldConfig,
     private drainage: DrainageSettings = {},
   ) {
     this.spacing = drainage.spacing ?? 192;
+    if (drainage.sparseRivers)
+      this.network = new SparseRiverNetwork(
+        config.seed,
+        config.seaLevel,
+        (x, z) => this.node(x, z),
+        (p) => this.parent(this.node(p.x, p.z)),
+      );
   }
   get cachedNodes(): number {
     return this.nodes.size;
@@ -150,16 +165,44 @@ export class RegionalHydrology {
     if (n.feature) return n.feature;
     const parent = this.parent(n),
       sea = this.config.seaLevel,
-      flow = n.height > sea ? this.flow(n) : 0,
+      outlet =
+        n.height <= sea
+          ? this.drainage.coastalOutlet?.(x * this.spacing, z * this.spacing)
+          : null,
+      flow =
+        n.height > sea || outlet
+          ? (this.network?.discharge(x, z) ?? this.flow(n))
+          : 0,
+      channel = this.network
+        ? flow > 0
+        : flow >= (this.drainage.minFlow ?? 3.2) ||
+          !!(this.drainage.continuousRivers && this.hasUpstreamPath(n)),
       feature: { river?: RiverEdge; lake?: Lake } = {};
-    // Bounded flow windows can lose old tributaries downstream. Once a channel
-    // has an upstream path of five edges it must continue to a lake or the sea.
     if (
-      parent &&
-      n.height > sea &&
-      (flow >= (this.drainage.minFlow ?? 3.2) ||
-        (this.drainage.continuousRivers && this.hasUpstreamPath(n)))
+      outlet &&
+      (this.network
+        ? channel
+        : flow >= (this.drainage.minFlow ?? 3.2) || this.hasUpstreamPath(n))
     ) {
+      feature.river = {
+        oceanOutlet: true,
+        ax: x * this.spacing,
+        az: z * this.spacing,
+        bx: outlet.x,
+        bz: outlet.z,
+        ah: sea,
+        bh: sea,
+        width: Math.min(11, 2.3 + Math.sqrt(flow) * 0.65),
+        flow,
+        outletStart: 1,
+        bend: 0,
+      };
+      n.feature = feature;
+      return feature;
+    }
+    // Modern channels come from complete source-to-terminal plans. Legacy
+    // channels retain their original upstream-path continuation rule.
+    if (parent && n.height > sea && channel) {
       let outletStart = 1;
       if (!this.parent(parent) && parent.height > sea + 0.25) {
         const rain = this.flow(parent),
@@ -197,7 +240,11 @@ export class RegionalHydrology {
           (hashSeed(`${this.config.seed}:bend:${x},${z}`) / 4294967296 - 0.5) *
           (this.drainage.bend ?? 22),
       };
-    } else if (!parent && n.height > sea + 0.25) {
+    } else if (
+      !parent &&
+      n.height > sea + 0.25 &&
+      (!this.network || flow > 0)
+    ) {
       const random =
           hashSeed(`${this.config.seed}:lake:${x},${z}`) / 4294967296,
         radius = Math.min(

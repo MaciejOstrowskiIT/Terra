@@ -1,0 +1,294 @@
+/* Readable interface scale; telemetry and controls remain readable at every breakpoint. */
+:root {
+  font-size: 16px;
+  --muted: #626f5e;
+}
+
+.brand-caption,
+.version {
+  font-size: 12px;
+  letter-spacing: 1.3px;
+}
+
+.icon-button {
+  font-size: 15px;
+  min-height: 44px;
+}
+
+.world-card {
+  top: 104px;
+  width: 344px;
+  padding: 24px;
+  max-height: calc(100dvh - 210px);
+  overflow-y: auto;
+}
+
+.eyebrow {
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+h1 {
+  font-size: 36px;
+  margin: 18px 0 14px;
+}
+
+.intro {
+  font-size: 15px;
+  line-height: 1.65;
+  color: #63705f;
+}
+
+.card-rule,
+.second-rule {
+  margin: 18px 0;
+}
+
+.field-heading,
+.field-heading > span {
+  font-size: 11px;
+  letter-spacing: 0.6px;
+}
+
+.seed-field {
+  height: 48px;
+}
+
+.seed-field input {
+  font-size: 15px;
+}
+
+.seed-field button {
+  min-width: 44px;
+}
+
+.seed-note {
+  font-size: 12px;
+  color: #65725f;
+  margin-bottom: 18px;
+}
+
+.explore-button {
+  font-size: 16px;
+  min-height: 50px;
+}
+
+.flight-note,
+.world-card .flight-note {
+  font-size: 12px;
+  color: #65725f;
+}
+
+.keycap {
+  font-size: 12px;
+}
+
+.small-label,
+.world-location .small-label {
+  font-size: 11px;
+  letter-spacing: 0.7px;
+  color: #62735c;
+}
+
+.biome-heading strong {
+  font-size: 16px;
+}
+
+.scene-label {
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+.world-location {
+  bottom: 130px;
+}
+
+.world-location > span:nth-child(2) {
+  font-size: 18px;
+}
+
+.world-location button {
+  font-size: 13px;
+}
+
+.compass span {
+  font-size: 12px;
+}
+
+#home {
+  bottom: 105px;
+  width: 42px;
+  height: 42px;
+}
+
+.bottom-bar {
+  height: 86px;
+  padding-inline: 25px;
+  gap: 20px;
+}
+
+.streaming strong {
+  font-size: 14px;
+}
+
+.streaming div > span {
+  font-size: 10px;
+  letter-spacing: 0.5px;
+  color: #64735c;
+}
+
+.telemetry {
+  gap: 20px;
+}
+
+.telemetry .small-label {
+  font-size: 10px;
+  letter-spacing: 0.5px;
+}
+
+.telemetry strong {
+  font-size: 14px;
+}
+
+.backend-badge {
+  font-size: 12px;
+}
+
+.controls-strip {
+  bottom: 106px;
+}
+
+kbd,
+.controls-strip > span:first-child kbd {
+  font-size: 12px;
+  min-width: 20px;
+  line-height: 16px;
+}
+
+.control-text {
+  font-size: 12px;
+}
+
+.flight-hud > div,
+.flight-hud div span {
+  font-size: 13px;
+}
+
+#developer-panel {
+  width: min(380px, calc(100vw - 24px));
+  max-height: calc(100dvh - 190px);
+}
+
+.developer-heading {
+  font-size: 13px;
+  letter-spacing: 1px;
+}
+
+.developer-heading + p {
+  font-size: 14px;
+  color: #64735c;
+}
+
+.lil-gui {
+  --font-size: 14px;
+  --widget-height: 28px;
+  --spacing: 9px;
+  --name-width: 52%;
+}
+
+.render-stats {
+  font-size: 11px;
+}
+
+.render-stats strong {
+  font-size: 15px;
+}
+
+#developer-panel > small {
+  font-size: 12px;
+  color: #64735c;
+}
+
+#loading p {
+  font-size: 16px;
+}
+
+@media (max-width: 1100px) {
+  .controls-strip,
+  .scene-label,
+  .world-location {
+    display: none;
+  }
+
+  .telemetry {
+    gap: 14px;
+  }
+
+  .world-card {
+    left: 24px;
+  }
+}
+
+@media (max-width: 700px) {
+  .world-card {
+    top: 84px;
+    left: 16px;
+    width: min(340px, calc(100vw - 32px));
+    max-height: calc(100dvh - 180px);
+    padding: 20px;
+  }
+
+  h1 {
+    font-size: 33px;
+  }
+
+  .bottom-bar {
+    height: 82px;
+    padding-inline: 16px;
+    gap: 12px;
+  }
+
+  .streaming strong {
+    font-size: 12px;
+  }
+
+  .streaming div > span {
+    display: none;
+  }
+
+  .telemetry .small-label {
+    font-size: 10px;
+  }
+
+  .telemetry strong {
+    font-size: 13px;
+  }
+
+  .flight-hud > div,
+  .flight-hud div span {
+    font-size: 12px;
+  }
+
+  .compass {
+    bottom: 145px;
+  }
+
+  #home {
+    bottom: 95px;
+  }
+
+  #developer-panel {
+    max-height: calc(100dvh - 176px);
+  }
+}
+
+@media (max-width: 600px) {
+  .telemetry > div:first-child {
+    display: none;
+  }
+
+  .telemetry {
+    margin-left: auto;
+  }
+}
+

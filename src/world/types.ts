@@ -85,6 +85,7 @@ export interface Detail {
   spawnIndex?: number;
 }
 export interface ChunkData {
+  riverSprings?: import("./RiverSprings").RiverSpring[];
   /** Original heightmap grid, before local entrance clipping adds rim vertices. */
   gridResolution?: number;
   entranceRevision?: string;

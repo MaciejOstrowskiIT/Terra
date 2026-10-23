@@ -1,0 +1,993 @@
+/* Survival field kit: readable needs, restrained alerts and focused station dialogs. */
+.stage-six .survival-hud {
+  width: 270px;
+  padding: 18px;
+  bottom: 235px;
+}
+
+.stage-six .survival-controls {
+  display: none;
+}
+
+.stage-six .vital-label {
+  font-size: 12px;
+}
+
+.stage-six .vital-label strong {
+  font-size: 14px;
+}
+
+.needs-clock {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font:
+    12px ui-monospace,
+    monospace;
+  letter-spacing: 0.04em;
+  padding: 13px 0 8px;
+  color: #ddd7b8;
+}
+
+.needs-vitals .vital {
+  margin-top: 10px;
+}
+
+.hunger .vital-track > div {
+  background: #d2ae72;
+}
+
+.thirst .vital-track > div {
+  background: #89bacb;
+}
+
+.vital-track.critical > div {
+  background: #df8c76;
+}
+
+#status-effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 12px;
+}
+
+#status-effects:empty {
+  display: none;
+}
+
+.effect {
+  display: inline-block;
+  padding: 4px 7px;
+  border: 1px solid #b8c89655;
+  border-radius: 3px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: #c4d3ac;
+  background: #53643b33;
+}
+
+.effect.harmful {
+  color: #f2ba9d;
+  border-color: #d28c7055;
+  background: #9a583833;
+}
+
+progress {
+  accent-color: #c5c78c;
+  height: 7px;
+  width: 100%;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+progress::-webkit-progress-bar {
+  background: #d5dfc324;
+}
+
+progress::-webkit-progress-value {
+  background: #c5c78c;
+}
+
+#use-progress {
+  padding-top: 10px;
+  font-size: 13px;
+  color: #e2d4ab;
+}
+
+#use-progress progress {
+  display: block;
+  margin-top: 7px;
+}
+
+.survival-detail {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid #c6d1ae33;
+}
+
+.survival-detail > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px 16px;
+  margin-top: 10px;
+}
+
+.survival-detail b {
+  font-size: 14px;
+  font-weight: 500;
+  color: #d8dfc4;
+}
+
+.survival-detail p,
+.survival-detail span:not(.inventory-eyebrow) {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.survival-detail p {
+  color: #b9c6a9;
+  margin: 10px 0;
+}
+
+.stage-six .item-actions {
+  flex-wrap: wrap;
+}
+
+#campfire-screen,
+#death-screen {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 40;
+  padding: 24px;
+  overflow: auto;
+  background: #101b17bd;
+  backdrop-filter: blur(14px);
+  color: #e3e7d3;
+}
+
+#campfire-screen[hidden],
+#death-screen[hidden] {
+  display: none;
+}
+
+.fire-card,
+.death-card {
+  width: min(100%, 650px);
+  padding: 36px 40px;
+  background: linear-gradient(145deg, #293d30fa, #182c23fc);
+  border: 1px solid #b4c39755;
+  box-shadow: 0 24px 100px #0c181b88;
+  border-radius: 8px;
+}
+
+.fire-card header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.fire-card h1,
+.death-card h1 {
+  font:
+    400 clamp(32px, 4vw, 46px)/1.1 Georgia,
+    serif;
+  letter-spacing: -0.035em;
+  margin: 12px 0 0;
+}
+
+.fire-card h1 span,
+.death-card h1 span {
+  color: #b7c58c;
+}
+
+.fire-card button,
+.survival-primary {
+  padding: 13px 16px;
+  border: 1px solid #b4c39766;
+  border-radius: 4px;
+  background: #55634433;
+  color: #e3e7d3;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.fire-card button:hover,
+.survival-primary:hover {
+  background: #75845a66;
+  border-color: #d2d7b5;
+}
+
+.fire-card button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.fire-card #close-fire {
+  background: none;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.fire-symbol {
+  text-align: center;
+  font:
+    70px/1.4 Georgia,
+    serif;
+  color: #7e8c72;
+  margin-top: 10px;
+}
+
+.burning .fire-symbol {
+  color: #e4b873;
+  text-shadow: 0 0 45px #ec9e3a88;
+}
+
+.fire-summary {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 14px;
+  margin: 10px 0 18px;
+  color: #c6d2b3;
+}
+
+.fire-summary strong {
+  letter-spacing: 0.08em;
+  color: #e1dfbe;
+}
+
+.fire-actions {
+  display: flex;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.fire-actions button {
+  flex: 1;
+}
+
+.fire-actions small {
+  display: block;
+  font-size: 12px;
+  color: #afbc9e;
+  margin-top: 2px;
+}
+
+.fire-cooking {
+  border-top: 1px solid #b4c39733;
+  margin-top: 25px;
+  padding-top: 22px;
+}
+
+.fire-cooking h3 {
+  font-size: 18px;
+  font-weight: 500;
+  margin: 12px 0 16px;
+}
+
+#fire-notice,
+.fire-card footer {
+  color: #b5c2a5;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.fire-card footer {
+  padding-top: 15px;
+  border-top: 1px solid #b4c39733;
+  font-size: 12px;
+}
+
+.death-card {
+  text-align: center;
+  padding: 45px;
+  max-width: 580px;
+}
+
+.death-mark {
+  color: #cfbb87;
+  font-size: 75px;
+  line-height: 1;
+  margin: 32px 0 26px;
+}
+
+.death-card p {
+  color: #c2ccb3;
+  font-size: 16px;
+  line-height: 1.65;
+  margin: 20px 0;
+}
+
+.death-coordinates {
+  color: #d9c69d;
+  font:
+    13px/1.8 ui-monospace,
+    monospace;
+  letter-spacing: 0.1em;
+  border-top: 1px solid #b4c39733;
+  border-bottom: 1px solid #b4c39733;
+  padding: 15px 0;
+  margin: 26px 0;
+}
+
+.death-card .survival-primary {
+  background: #bfc994;
+  color: #23382a;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  font-size: 17px;
+  margin-top: 30px;
+}
+
+.death-card small {
+  display: block;
+  margin-top: 15px;
+  font-size: 13px;
+  color: #b7c4a8;
+}
+
+.player-dead #gathering-hud,
+.player-dead .survival-hud,
+.player-dead .flight-hud,
+.player-dead #interaction-prompt,
+.player-dead #harvest-target,
+.player-dead .world-card,
+.player-dead #home {
+  visibility: hidden !important;
+}
+
+.campfire-open .world-card,
+.campfire-open .topbar,
+.campfire-open #gathering-hud,
+.campfire-open .flight-hud,
+.campfire-open .survival-hud,
+.campfire-open #interaction-prompt,
+.campfire-open #harvest-target {
+  visibility: hidden;
+}
+
+.production-game .mode-shortcut,
+.production-game .controls-strip kbd:last-of-type,
+.production-game .controls-strip .control-text:last-of-type {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .stage-six.flying:not(.debug-mode) .survival-hud {
+    display: block;
+    width: 210px;
+    max-width: 46vw;
+    top: 88px;
+    bottom: auto;
+    padding: 12px;
+  }
+
+  .stage-six .survival-hud .survival-state {
+    display: none;
+  }
+
+  .stage-six .needs-clock {
+    font-size: 10px;
+    gap: 5px;
+  }
+
+  .stage-six .vital-label {
+    font-size: 11px;
+  }
+
+  .stage-six .effect {
+    font-size: 11px;
+  }
+
+  .fire-card,
+  .death-card {
+    padding: 25px;
+  }
+
+  #campfire-screen,
+  #death-screen {
+    padding: 15px;
+  }
+
+  .fire-actions {
+    gap: 8px;
+  }
+
+  .fire-card button {
+    font-size: 14px;
+    padding: 11px;
+  }
+}
+
+@media (max-height: 740px) and (min-width: 761px) {
+  .stage-six .survival-hud {
+    top: 95px;
+    bottom: auto;
+    padding: 13px 16px;
+    width: 245px;
+  }
+
+  .stage-six .vital + .vital {
+    margin-top: 8px;
+  }
+}
+
+/* The hunting target shares the gathering crosshair and stays out of modal panels. */
+#animal-target {
+  position: fixed;
+  top: calc(50% - 122px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 260px;
+  padding: 14px 16px;
+  background: #22382ee8;
+  border: 1px solid #d3c28e77;
+  border-radius: 5px;
+  color: #f4f6e9;
+  pointer-events: none;
+  z-index: 3;
+}
+
+#animal-target > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+}
+
+#animal-target strong {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+#animal-target span {
+  font:
+    13px ui-monospace,
+    monospace;
+  color: #d4dbbf;
+}
+
+.animal-health {
+  height: 4px;
+  margin-top: 11px;
+  border-radius: 3px;
+  background: #e6ecd22e;
+  overflow: hidden;
+}
+
+.animal-health i {
+  display: block;
+  height: 100%;
+  background: #d5aa8a;
+  transform-origin: left;
+  transition: transform 0.1s linear;
+}
+
+#animal-target small {
+  display: block;
+  font-size: 13px;
+  color: #e2ddc0;
+  margin-top: 9px;
+}
+
+.inventory-open #animal-target,
+.container-open #animal-target,
+.campfire-open #animal-target,
+.player-dead #animal-target,
+.building-mode #animal-target {
+  visibility: hidden;
+}
+
+.fire-card .fire-symbol {
+  font-size: 58px;
+  margin: 0;
+}
+
+/* Combat feedback uses bounded DOM/mesh pools and never intercepts input. */
+#inventory-armor {
+  grid-template-columns: repeat(3, minmax(76px, 1fr));
+  max-width: 360px;
+}
+
+#inventory-armor .inventory-slot-key {
+  font-size: 11px;
+  letter-spacing: 0.05em;
+}
+
+#armor-defense {
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: right;
+  max-width: 270px;
+  color: #d1c8aa;
+}
+
+.crosshair.combat-confirmed {
+  color: #ffe0a0 !important;
+  text-shadow: 0 0 12px #eaba69;
+  transform: scale(1.35);
+}
+
+#combat-feedback {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  overflow: hidden;
+  color: #f2e6c6;
+}
+
+#combat-feedback [hidden] {
+  display: none !important;
+}
+
+.combat-number {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font:
+    600 20px ui-monospace,
+    monospace;
+  text-shadow:
+    0 2px 5px #07130f,
+    0 0 8px #07130f;
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+
+.combat-number.headshot {
+  color: #ffd18a;
+  font-size: 23px;
+}
+
+#combat-action {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 50px);
+  transform: translateX(-50%);
+  text-align: center;
+  min-width: 150px;
+  padding: 10px 14px;
+  border: 1px solid #e1d4a655;
+  border-radius: 4px;
+  background: #172d25dc;
+  font:
+    13px ui-monospace,
+    monospace;
+  letter-spacing: 0.1em;
+}
+
+#combat-action progress {
+  display: block;
+  margin-top: 8px;
+}
+
+#combat-notice {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 118px);
+  transform: translateX(-50%);
+  font:
+    600 15px ui-monospace,
+    monospace;
+  text-shadow: 0 2px 4px #16261b;
+  letter-spacing: 0.08em;
+}
+
+#damage-direction {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 240px;
+  height: 240px;
+  margin: -120px 0 0 -120px;
+  text-align: center;
+  font-size: 28px;
+  line-height: 1;
+  color: #f5a27d;
+  transform: rotate(var(--damage-angle));
+  filter: drop-shadow(0 0 9px #e36f4c);
+}
+
+.combat-disabled #combat-action,
+.combat-disabled .combat-number {
+  visibility: hidden;
+}
+
+.player-dead #combat-feedback,
+.inventory-open #combat-feedback,
+.container-open #combat-feedback,
+.campfire-open #combat-feedback,
+.building-mode #combat-feedback {
+  visibility: hidden;
+}
+
+@media (max-width: 760px) {
+  #armor-defense {
+    max-width: 160px;
+  }
+
+  #inventory-armor {
+    max-width: 100%;
+  }
+}
+
+@media (max-height: 760px) {
+  #campfire-screen {
+    align-items: start;
+  }
+
+  .fire-card {
+    padding: 24px 30px;
+  }
+
+  .fire-card .fire-symbol {
+    display: none;
+  }
+
+  .fire-card .fire-cooking {
+    margin-top: 16px;
+    padding-top: 16px;
+  }
+}
+
+#world-exploration-map {
+  position: fixed;
+  right: 325px;
+  top: 95px;
+  width: min(420px, calc(100vw - 40px));
+  padding: 20px;
+  z-index: 60;
+  background: #1d3229f5;
+  border: 1px solid #b1c39266;
+  border-radius: 8px;
+  box-shadow: 0 20px 80px #081c1888;
+  color: #e6e6cb;
+}
+
+#world-exploration-map[hidden] {
+  display: none;
+}
+
+#world-exploration-map header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+}
+
+#world-exploration-map strong {
+  display: block;
+  font:
+    28px Georgia,
+    serif;
+}
+
+#world-exploration-map header span {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+#world-exploration-map button {
+  background: none;
+  border: 1px solid #b1c39266;
+  color: #e6e6cb;
+  padding: 4px 10px;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+#world-exploration-map canvas {
+  display: block;
+  width: 100%;
+  margin-top: 18px;
+  image-rendering: pixelated;
+  border: 1px solid #b1c39255;
+}
+
+#world-exploration-map p,
+#world-exploration-map small {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #bcc9ad;
+}
+
+@media (max-width: 1000px) {
+  #world-exploration-map {
+    right: 20px;
+    top: 75px;
+    max-height: 80vh;
+    overflow: auto;
+  }
+}
+
+#weather-status {
+  font-size: 15px;
+  line-height: 1.5;
+  color: #cfd8bc;
+  padding: 7px 0 3px;
+  border-top: 1px solid #b1c39233;
+}
+
+#weather-cell-debug {
+  position: fixed;
+  top: 100px;
+  right: 325px;
+  padding: 14px;
+  max-width: 260px;
+  z-index: 15;
+  background: #172f28eb;
+  border: 1px solid #c8d5b577;
+  color: #e4e8d3;
+  font:
+    14px/1.5 ui-monospace,
+    monospace;
+  pointer-events: none;
+}
+
+#weather-cell-debug canvas {
+  display: block;
+  width: 180px;
+  height: 180px;
+  margin: 10px auto 0;
+}
+
+#underground-status {
+  position: fixed;
+  left: 50%;
+  top: 150px;
+  transform: translateX(-50%);
+  padding: 9px 15px;
+  background: #142425e8;
+  color: #c3ddda;
+  border: 1px solid #769d9955;
+  font:
+    15px/1.4 ui-monospace,
+    monospace;
+  pointer-events: none;
+  z-index: 8;
+}
+
+.station-panel {
+  margin-top: 24px;
+  padding: 22px;
+  border: 1px solid #aec29355;
+  background: #14281d;
+  border-radius: 10px;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.survival-warning {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #d8be71;
+  border-left: 4px solid #e6c46e;
+  border-radius: 5px;
+  background: #43391ff5;
+  color: #fff0c4;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.survival-warning strong,
+.survival-warning span,
+.survival-warning small {
+  display: block;
+}
+
+.survival-warning strong {
+  font-size: 16px;
+}
+
+.survival-warning span {
+  margin-top: 6px;
+}
+
+.survival-warning small {
+  font-size: 14px;
+  margin-top: 7px;
+  color: #e4e7d8;
+}
+
+.survival-warning[data-severity="damage"] {
+  background: #492c25f5;
+  border-color: #efae80;
+  color: #ffe0cc;
+}
+
+#health-bar.environment-damage {
+  background: #ed967c;
+}
+
+#survival-overlay-warning {
+  margin: 0 0 20px;
+}
+
+.survival-warning + .vital {
+  margin-top: 14px;
+}
+
+.build-categories {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+
+.build-categories button {
+  font-size: 14px;
+  padding: 6px 10px;
+  border: 1px solid #bdc59a66;
+  border-radius: 4px;
+  background: #223b2b;
+  color: #e8ecd7;
+  cursor: pointer;
+}
+
+.build-categories button[aria-pressed="true"] {
+  background: #d7c388;
+  color: #182a20;
+}
+
+#ladder-status {
+  position: fixed;
+  z-index: 9;
+  left: 50%;
+  top: 195px;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  padding: 10px 15px;
+  background: #19372deb;
+  color: #f5e5b8;
+  border: 1px solid #c9c18e88;
+  border-radius: 5px;
+  font-size: 16px;
+  line-height: 1.5;
+  pointer-events: none;
+}
+
+body:has(#interaction-prompt:not([hidden])) #animal-target {
+  top: calc(50% - 200px);
+}
+
+body:has(#ladder-status:not([hidden])) #animal-target {
+  visibility: hidden;
+}
+
+#water-status,
+#fishing-status {
+  position: fixed;
+  z-index: 8;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 36px);
+  padding: 12px 17px;
+  background: #163d45e8;
+  border: 1px solid #d5dfbe77;
+  border-radius: 5px;
+  color: #f2f4dc;
+  font-size: 16px;
+  line-height: 1.5;
+  text-align: center;
+  pointer-events: none;
+}
+
+#water-status {
+  top: 190px;
+}
+
+#fishing-status {
+  top: 190px;
+  min-width: 300px;
+}
+
+#fishing-status.high-tension,
+#water-status.low-oxygen {
+  background: #6d312aeb;
+  border-color: #eaba81;
+}
+
+body:has(#water-status:not([hidden])) #fishing-status {
+  visibility: hidden;
+}
+
+.fire-actions label {
+  font-size: 16px;
+}
+
+.fire-actions select {
+  display: block;
+  padding: 8px;
+  font-size: 16px;
+  max-width: 220px;
+  background: #253d2e;
+  color: #f2efd8;
+  border: 1px solid #bdc59a77;
+  border-radius: 4px;
+}
+
+#water-veil,
+#water-crossing {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+}
+
+#water-veil {
+  background: #164657;
+  transition: opacity 0.12s linear;
+}
+
+body.underwater #water-veil {
+  opacity: 0.12;
+}
+
+#water-crossing {
+  background: #adede7;
+}
+
+@keyframes water-enter {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes water-exit {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+#water-crossing.entering {
+  animation: water-enter 0.35s ease-out;
+}
+
+#water-crossing.leaving {
+  animation: water-exit 0.35s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #water-veil {
+    transition: none;
+  }
+
+  #water-crossing.entering,
+  #water-crossing.leaving {
+    animation: none;
+  }
+}
+
+.inventory-open #water-status,
+.container-open #water-status,
+.campfire-open #water-status,
+.inventory-open #fishing-status,
+.container-open #fishing-status,
+.campfire-open #fishing-status {
+  visibility: hidden;
+}
+
+body.inventory-open #ladder-status,
+body.container-open #ladder-status,
+body.campfire-open #ladder-status {
+  visibility: hidden;
+}
+

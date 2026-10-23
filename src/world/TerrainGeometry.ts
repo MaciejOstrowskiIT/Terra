@@ -1,4 +1,5 @@
 import { TerrainMorph } from "./TerrainMorph";
+import { RiverSpringMeshes } from "./RiverSpringMeshes";
 import { inlandWaterGeometry } from "./SurfaceMaterials";
 import * as THREE from "three/webgpu";
 import type { ChunkData } from "./types";
@@ -60,6 +61,7 @@ export class DistantTerrainChunk {
   readonly mesh: THREE.Mesh;
   private geometry: THREE.BufferGeometry;
   private waterGeometry: THREE.BufferGeometry | null = null;
+  private springMeshes: RiverSpringMeshes;
   constructor(
     readonly data: ChunkData,
     x: number,
@@ -72,6 +74,12 @@ export class DistantTerrainChunk {
     this.morph = new TerrainMorph(this.geometry);
     this.mesh = new THREE.Mesh(this.geometry, material);
     this.mesh.position.set(x * size, 0, z * size);
+    this.springMeshes = new RiverSpringMeshes(
+      this.mesh,
+      data.riverSprings ?? [],
+      material,
+      waterMaterial,
+    );
     this.waterGeometry = inlandWaterGeometry(
       data.waterPositions,
       data.waterAttributes,
@@ -80,6 +88,7 @@ export class DistantTerrainChunk {
       this.mesh.add(new THREE.Mesh(this.waterGeometry, waterMaterial));
   }
   dispose(): void {
+    this.springMeshes.dispose();
     this.mesh.removeFromParent();
     this.geometry.dispose();
     this.waterGeometry?.dispose();

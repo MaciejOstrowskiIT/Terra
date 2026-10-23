@@ -8,8 +8,10 @@ import type { WorldConfig } from "./types";
 import type { RiverSettings } from "../water/WaterDefinitions";
 import { hashSeed } from "../utils/SeededRandom";
 import { lerp, smoothstep } from "../utils/MathUtils";
-import { drainageTerrain } from "./DrainageTerrain";
+import { drainageTerrain, coastalOutlet } from "./DrainageTerrain";
 import { riverNodeDepth, riverReachDepth, riverBedDepth } from "./RiverBed";
+import { RiverChannelField } from "./RiverChannelField";
+import { NaturalRiverPath, type RiverDirection } from "./NaturalRiverPath";
 export interface RiverProfile {
   id: string;
   x: number;
@@ -23,6 +25,7 @@ export interface RiverProfile {
   t: number;
   distance: number;
   bend: number;
+  bankSkew?: number;
 }
 interface ReachShape {
   a: number;
@@ -44,6 +47,9 @@ export interface HydroSample extends WaterSample {
 export class RiverHydrology extends RegionalHydrology {
   readonly settings: RiverSettings;
   private shapes = new WeakMap<RiverEdge, ReachShape>();
+  private channels?: RiverChannelField;
+  private paths = new WeakMap<RiverEdge, NaturalRiverPath>();
+  private inlets = new WeakMap<RiverEdge, readonly RiverEdge[]>();
   private get varied(): boolean {
     return this.cfg.waterVersion === 5;
   }
@@ -62,6 +68,12 @@ export class RiverHydrology extends RegionalHydrology {
             maxLakeRadius: 20,
             bend: 5,
             continuousRivers: true,
+            ...(cfg.waterVersion === 5
+              ? {
+                  sparseRivers: true,
+                  coastalOutlet: coastalOutlet(terrain, 48, cfg.seaLevel),
+                }
+              : {}),
           }
         : {},
     );
@@ -74,16 +86,26 @@ export class RiverHydrology extends RegionalHydrology {
       meander: 1,
       flowScale: 1,
     };
+    if (this.varied) this.channels = new RiverChannelField(this, cfg);
   }
   private width(x: number, z: number, flow: number, slope: number): number {
-    const variation =
-      0.8 +
-      (0.4 * hashSeed(`${this.cfg.seed}:river-width:${x},${z}`)) / 4294967296;
-    const minimum = this.varied
-      ? Math.min(this.settings.maxWidth, Math.max(4.5, this.settings.minWidth))
-      : this.settings.minWidth;
+    // Selected-source discharge only grows downstream, including confluences.
+    // Local riffles still vary within a reach; node widths no longer jump with
+    // an independent random multiplier on every 48 metres of river.
+    if (this.varied)
+      return Math.max(
+        Math.min(this.settings.maxWidth, Math.max(4.5, this.settings.minWidth)),
+        Math.min(
+          this.settings.maxWidth,
+          this.spacing * 0.45,
+          3 + Math.sqrt(flow) * 1.8,
+        ),
+      );
+    const random =
+      hashSeed(`${this.cfg.seed}:river-width:${x},${z}`) / 4294967296;
+    const variation = 0.8 + 0.4 * random;
     return Math.max(
-      minimum,
+      this.settings.minWidth,
       Math.min(
         this.settings.maxWidth,
         this.physical ? this.spacing * 0.45 : Infinity,
@@ -92,13 +114,137 @@ export class RiverHydrology extends RegionalHydrology {
       ),
     );
   }
+  incoming(r: RiverEdge): readonly RiverEdge[] {
+    const cached = this.inlets.get(r);
+    if (cached) return cached;
+    const x = Math.round(r.ax / this.spacing),
+      z = Math.round(r.az / this.spacing),
+      result: RiverEdge[] = [];
+    for (let dz = -1; dz <= 1; dz++)
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dz) continue;
+        const edge = this.feature(x + dx, z + dz).river;
+        if (edge && edge.bx === r.ax && edge.bz === r.az) result.push(edge);
+      }
+    this.inlets.set(r, result);
+    return result;
+  }
+  isHeadwater(r: RiverEdge): boolean {
+    return (
+      this.varied &&
+      r.ah > this.cfg.seaLevel + 0.5 &&
+      this.incoming(r).length === 0
+    );
+  }
+  private tangent(r: RiverEdge): RiverDirection {
+    const dx = r.bx - r.ax,
+      dz = r.bz - r.az,
+      len = Math.hypot(dx, dz);
+    const dominant = this.incoming(r).reduce<RiverEdge | undefined>(
+      (a, b) => (!a || b.flow > a.flow ? b : a),
+      undefined,
+    );
+    if (!dominant) {
+      const angle =
+        (hashSeed(`${this.cfg.seed}:spring-direction:${r.ax},${r.az}`) /
+          4294967296 -
+          0.5) *
+        0.9;
+      return [
+        (dx * Math.cos(angle) - dz * Math.sin(angle)) / len,
+        (dx * Math.sin(angle) + dz * Math.cos(angle)) / len,
+      ];
+    }
+    const ix = dominant.bx - dominant.ax,
+      iz = dominant.bz - dominant.az,
+      il = Math.hypot(ix, iz);
+    const tx = dx / len + ix / il,
+      tz = dz / len + iz / il,
+      n = Math.hypot(tx, tz);
+    return n > 0.01 ? [tx / n, tz / n] : [dx / len, dz / len];
+  }
+  private path(r: RiverEdge): NaturalRiverPath {
+    let path = this.paths.get(r);
+    if (path) return path;
+    const dx = r.bx - r.ax,
+      dz = r.bz - r.az,
+      len = Math.hypot(dx, dz);
+    const next = !r.oceanOutlet
+      ? this.feature(
+          Math.round(r.bx / this.spacing),
+          Math.round(r.bz / this.spacing),
+        ).river
+      : undefined;
+    path = new NaturalRiverPath(
+      this.cfg.seed,
+      r,
+      this.tangent(r),
+      next ? this.tangent(next) : [dx / len, dz / len],
+      this.settings.meander,
+    );
+    this.paths.set(r, path);
+    return path;
+  }
+  centerAt(r: RiverEdge, t: number): { x: number; z: number } {
+    if (this.varied) return this.path(r).at(t);
+    const dx = r.bx - r.ax,
+      dz = r.bz - r.az,
+      len = Math.hypot(dx, dz),
+      q = Math.sin(Math.PI * t) * r.bend * this.settings.meander;
+    return {
+      x: r.ax + dx * t - (dz / len) * q,
+      z: r.az + dz * t + (dx / len) * q,
+    };
+  }
+  private naturalProfile(r: RiverEdge, x: number, z: number): RiverProfile {
+    const path = this.path(r),
+      p = path.closest(x, z),
+      { a, b, slope, depthA, depthB, phase } = this.shape(r),
+      t = p.t;
+    const window = Math.sin(Math.PI * t) ** 2;
+    const width = Math.max(
+      Math.min(this.settings.maxWidth, Math.max(4.5, this.settings.minWidth)),
+      Math.min(
+        this.settings.maxWidth,
+        lerp(a, b, smoothstep(0, 1, t)) *
+          (1 +
+            window *
+              (0.3 * Math.sin(t * 7 + path.phase) +
+                0.13 * Math.sin(t * 17 - path.phase))),
+      ),
+    );
+    const depth = riverReachDepth(
+      depthA,
+      depthB,
+      t,
+      phase,
+      this.settings.depthScale,
+    );
+    return {
+      ...p,
+      id: `river5:${this.cfg.seed}:${r.ax},${r.az}`,
+      level: t >= r.outletStart ? r.bh : lerp(r.ah, r.bh, t / r.outletStart),
+      width,
+      depth,
+      speed: Math.min(
+        3.5,
+        (0.25 + Math.sqrt(slope) * 3.5) *
+          (0.85 + Math.min(1, 1.5 / depth) * 0.35) *
+          this.settings.flowScale,
+      ),
+      bend: Math.max(-1, Math.min(1, -p.curvature * width * 2)),
+      bankSkew: 0.24 * window * Math.sin(t * 9 + path.phase),
+    };
+  }
   private shape(r: RiverEdge): ReachShape {
     const cached = this.shapes.get(r);
     if (cached) return cached;
-    const next = this.feature(
-        Math.round(r.bx / this.spacing),
-        Math.round(r.bz / this.spacing),
-      ).river,
+    const next = (this.varied ? r.oceanOutlet : r.ah <= this.cfg.seaLevel)
+        ? undefined
+        : this.feature(
+            Math.round(r.bx / this.spacing),
+            Math.round(r.bz / this.spacing),
+          ).river,
       slope = Math.max(0, (r.ah - r.bh) / Math.hypot(r.bx - r.ax, r.bz - r.az)),
       nextSlope = next
         ? Math.max(
@@ -138,6 +284,7 @@ export class RiverHydrology extends RegionalHydrology {
     return shape;
   }
   profile(r: RiverEdge, x: number, z: number): RiverProfile {
+    if (this.varied) return this.naturalProfile(r, x, z);
     const dx = r.bx - r.ax,
       dz = r.bz - r.az,
       len = Math.hypot(dx, dz),
@@ -215,6 +362,7 @@ export class RiverHydrology extends RegionalHydrology {
     };
   }
   override sample(x: number, z: number, original: number): HydroSample {
+    if (this.channels) return this.channels.sample(x, z, original);
     const gx = Math.floor(x / this.spacing),
       gz = Math.floor(z / this.spacing),
       sea = this.cfg.seaLevel;

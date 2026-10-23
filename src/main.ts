@@ -1,4 +1,6 @@
 import "./style.css";
+import "./styles/90-workspaces.css";
+import "./styles/95-mobile.css";
 if (typeof crypto !== "undefined" && !crypto.randomUUID) {
   try {
     Object.defineProperty(crypto, "randomUUID", {
@@ -15,10 +17,16 @@ if (typeof crypto !== "undefined" && !crypto.randomUUID) {
 }
 import { Engine } from "./core/Engine";
 import { initializeMods } from "./mods/ModBootstrap";
+import { installSessionSwitcher, startMultiplayer } from "./network/MultiplayerUI";
 
 let engine: Engine | undefined;
 async function start(): Promise<void> {
   await initializeMods();
+  if (new URLSearchParams(location.search).has("multiplayer")) {
+    await startMultiplayer();
+    return;
+  }
+  installSessionSwitcher();
   engine = new Engine();
   await engine.start();
 }

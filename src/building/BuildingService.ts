@@ -29,6 +29,7 @@ import {
 } from "../inventory/InventoryTransfers";
 import { profiler } from "../profiling/PerformanceProfiler";
 export class BuildingService {
+  freeBuild = false;
   private records = new Map<string, PlacedBuilding>();
   private nextId = 1;
   private supported = new Set<string>();
@@ -37,11 +38,12 @@ export class BuildingService {
   revision = 0;
   onChange: () => void = () => {};
   onRemoved: (pieces: PlacedBuilding[]) => void = () => {};
+  onPlaced: (piece: PlacedBuilding) => void = () => {};
   containerLocked: (id: string, slot: number) => boolean = () => false;
   containerAccepts: (id: string, slot: number, item: string) => boolean = () =>
     true;
   canEdit: () => boolean = () => true;
-  constructor(readonly inventory: InventoryService) {}
+  constructor(public inventory: InventoryService) {}
   get pieces(): ReadonlyMap<string, PlacedBuilding> {
     return this.records;
   }
@@ -77,6 +79,7 @@ export class BuildingService {
     quantity: number;
   }[] {
     const d = buildingRegistry.get(type)!;
+    if (this.freeBuild) return [];
     return d.itemId ? [{ itemId: d.itemId, quantity: 1 }] : d.costs;
   }
   checkCost(type: BuildingType): PlacementResult {
@@ -176,11 +179,13 @@ export class BuildingService {
       health: definition.health,
       doorOpen: false,
       lit: false,
+      ...(this.freeBuild ? { testBuilt: true } : {}),
       ...(definition.containerSlots ? { container: emptyInventory() } : {}),
     };
     this.inventory.restore(draft);
     this.records.set(id, record);
     this.spatial.add(record);
+    this.onPlaced(record);
     this.changed();
     return { ok: true, id };
   }
@@ -213,12 +218,16 @@ export class BuildingService {
     }[];
   } {
     const selected = this.records.get(id),
-      refund = selected
-        ? buildingRegistry
-            .get(selected.type)!
-            .refund.map((c) => ({ ...c, quantity: Math.floor(c.quantity / 2) }))
-            .filter((c) => c.quantity)
-        : [];
+      refund =
+        selected && !selected.testBuilt
+          ? buildingRegistry
+              .get(selected.type)!
+              .refund.map((c) => ({
+                ...c,
+                quantity: Math.floor(c.quantity / 2),
+              }))
+              .filter((c) => c.quantity)
+          : [];
     if (!selected)
       return {
         ok: false,
@@ -441,7 +450,7 @@ export class BuildingService {
       if (
         a &&
         (!old || a.uid !== old.uid || a.quantity > old.quantity) &&
-        !this.containerAccepts(id, i, a.itemId)
+        (Boolean(p.arrowPickup) || !this.containerAccepts(id, i, a.itemId))
       )
         return {
           ok: false,
@@ -472,7 +481,7 @@ export class BuildingService {
       !this.canEdit() ||
       p?.type !== "loot-bag" ||
       p.container?.slots.some(Boolean) ||
-      this.inventory.get(CURSOR_SLOT)
+      (this.inventory.get(CURSOR_SLOT) && !p.arrowPickup)
     )
       return false;
     this.records.delete(id);
@@ -526,6 +535,7 @@ export class BuildingService {
             : [],
           doorOpen: v.doorOpen === true,
           lit: v.lit === true,
+          ...(v.testBuilt === true ? { testBuilt: true } : {}),
         };
         if (
           v.snap &&
@@ -548,7 +558,23 @@ export class BuildingService {
         }
         if (
           p.type === "loot-bag" &&
+          v.arrowPickup &&
+          ["wooden-arrow", "stone-arrow"].includes(v.arrowPickup.itemId) &&
+          Array.isArray(v.arrowPickup.direction) &&
+          v.arrowPickup.direction.length === 3 &&
+          v.arrowPickup.direction.every(Number.isFinite)
+        ) {
+          const length = Math.hypot(...v.arrowPickup.direction);
+          if (length > 1e-8)
+            p.arrowPickup = {
+              itemId: v.arrowPickup.itemId,
+              direction: v.arrowPickup.direction.map((n) => n / length) as Vec3,
+            };
+        }
+        if (
+          p.type === "loot-bag" &&
           !p.container?.slots.some(Boolean) &&
+          (!p.arrowPickup || v.container !== undefined) &&
           !this.inventory.get(CURSOR_SLOT)
         )
           continue;
@@ -595,6 +621,32 @@ export class BuildingService {
     p.container!.recovery = {};
     this.records.set(id, p);
     this.spatial.add(p);
+    return id;
+  }
+  /** Uses the shared item allocator so recovered ammunition cannot duplicate item IDs. */
+  createItemLoot(
+    position: Vec3,
+    item: string,
+    quantity = 1,
+    direction?: Vec3,
+  ): string {
+    const player = this.inventory.snapshot(),
+      box = emptyInventory();
+    box.nextId = player.nextId;
+    if (addToDraft(box, item, quantity) !== 0)
+      throw new Error("Item loot exceeds capacity");
+    player.nextId = box.nextId;
+    this.inventory.restore(player);
+    const id = this.createLoot(position, box);
+    if (direction && (item === "wooden-arrow" || item === "stone-arrow")) {
+      const length = Math.hypot(...direction);
+      if (Number.isFinite(length) && length > 1e-8)
+        this.records.get(id)!.arrowPickup = {
+          itemId: item,
+          direction: direction.map((n) => n / length) as Vec3,
+        };
+    }
+    this.changed(false);
     return id;
   }
   /** Caller checkpoints its stable dungeon token together with this container and item allocator. */

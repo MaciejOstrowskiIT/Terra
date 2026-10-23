@@ -1,5 +1,5 @@
 import RAPIER from "@dimforge/rapier3d-compat";
-import { Vector3 } from "three/webgpu";
+import { Vector3 } from "three";
 import type { InputManager } from "../core/InputManager";
 import {
   groups,
@@ -10,7 +10,7 @@ import {
 import type { TerrainPhysicsManager } from "../physics/TerrainPhysicsManager";
 import { PlayerStats } from "./PlayerStats";
 import { LadderClimbing } from "./LadderClimbing";
-import { Swimming } from "./Swimming";
+import { Swimming, type SwimmingMotion } from "./Swimming";
 
 export const defaultPlayerConfig = {
   standingHeight: 1.8,
@@ -113,8 +113,24 @@ export class PlayerController {
   }
   static readInput(input: InputManager): MovementInput {
     return {
-      x: Number(input.down("KeyD")) - Number(input.down("KeyA")),
-      z: Number(input.down("KeyS")) - Number(input.down("KeyW")),
+      x: Math.max(
+        -1,
+        Math.min(
+          1,
+          input.touch.x +
+            Number(input.down("KeyD")) -
+            Number(input.down("KeyA")),
+        ),
+      ),
+      z: Math.max(
+        -1,
+        Math.min(
+          1,
+          input.touch.z +
+            Number(input.down("KeyS")) -
+            Number(input.down("KeyW")),
+        ),
+      ),
       sprint: input.down("ShiftLeft"),
       crouch: input.down("KeyC"),
       jump: input.consume("Space"),
@@ -208,7 +224,7 @@ export class PlayerController {
   }
   step(dt: number, input: MovementInput, yaw: number, pitch = 0): void {
     if (!this.enabled) return;
-    if (this.ladder.step(dt, input)) return;
+    if (this.ladder.step(dt, input, yaw, pitch)) return;
     if (this.swimming.step(dt, input, yaw, pitch)) return;
     this.setCrouch(input.crouch);
     this.previousPosition.copy(this.position);
@@ -227,7 +243,9 @@ export class PlayerController {
         ? this.config.crouchSpeed
         : this.sprinting
           ? this.config.sprintSpeed
-          : this.config.walkSpeed) * this.combatSpeedMultiplier;
+          : this.config.walkSpeed) *
+      this.combatSpeedMultiplier *
+      this.stats.movementMultiplier;
     const x = len ? input.x / len : 0,
       z = len ? input.z / len : 0;
     const targetX = (x * Math.cos(yaw) + z * Math.sin(yaw)) * speed;
@@ -314,6 +332,62 @@ export class PlayerController {
       const p = this.body.translation();
       this.position.set(p.x, p.y, p.z);
     }
+  }
+  /** Authoritative movement snapshot used by reconciliation; position is the
+   * capsule centre, unlike teleport(), which accepts a foot height. */
+  movementSnapshot(): {
+    velocityX: number;
+    velocityZ: number;
+    velocityY: number;
+    grounded: boolean;
+    crouching: boolean;
+    swimming: SwimmingMotion;
+    ladderId: string | null;
+    ladderPhase: "align" | "climb" | "top" | "bottom";
+    ladderCooldown: number;
+  } {
+    return {
+      velocityX: this.vx,
+      velocityZ: this.vz,
+      velocityY: this.verticalVelocity,
+      grounded: this.grounded,
+      crouching: this.crouching,
+      swimming: this.swimming.motion(),
+      ladderId: this.ladder.target?.id ?? null,
+      ladderPhase: this.ladder.movementPhase,
+      ladderCooldown: this.ladder.reattachDelay,
+    };
+  }
+  restoreMovement(s: {
+    x: number;
+    y: number;
+    z: number;
+    velocityX: number;
+    velocityZ: number;
+    velocityY: number;
+    grounded: boolean;
+    crouching: boolean;
+    swimming?: SwimmingMotion;
+    ladderCooldown?: number;
+  }): void {
+    this.crouching = s.crouching;
+    this.collider.setShape(
+      s.crouching ? this.crouchingShape : this.standingShape,
+    );
+    this.next.x = s.x;
+    this.next.y = s.y;
+    this.next.z = s.z;
+    this.body.setTranslation(this.next, true);
+    this.body.setNextKinematicTranslation(this.next);
+    this.physics.world.propagateModifiedBodyPositionsToColliders();
+    this.position.set(s.x, s.y, s.z);
+    this.previousPosition.copy(this.position);
+    this.vx = s.velocityX;
+    this.vz = s.velocityZ;
+    this.verticalVelocity = s.velocityY;
+    this.grounded = s.grounded;
+    if (s.swimming) this.swimming.restoreMotion(s.swimming);
+    this.ladder.reattachDelay = Math.max(0, s.ladderCooldown ?? 0);
   }
   dispose(): void {
     this.physics.world.removeCharacterController(this.controller);

@@ -15,6 +15,7 @@ import type {
 } from "./BuildingTypes";
 import type { BuildingService } from "./BuildingService";
 import type { InteractionSystem } from "../interaction/InteractionSystem";
+import type { LadderTarget } from "../player/LadderClimbing";
 interface CachedShape {
   solid: RAPIER.Shape;
   probe: RAPIER.Shape;
@@ -225,7 +226,17 @@ export class BuildingPhysics {
         }),
       );
   }
+  nearbyLadders(x: number, z: number): LadderTarget[] {
+    const result: LadderTarget[] = [];
+    for (const p of this.service.nearby(x, z, 2)) {
+      const definition = buildingRegistry.get(p.type)?.climb;
+      if (definition && this.active.has(p.id))
+        result.push({ id: p.id, origin: p.position, yaw: p.yaw, definition });
+    }
+    return result;
+  }
   poses(p: BuildingPlacement, progress?: number): ShapePose[] {
+    if ("arrowPickup" in p && p.arrowPickup) return [];
     return this.shapes.get(p.type)!.map((c) => {
       let center = c.center,
         yaw = p.yaw,
@@ -270,6 +281,26 @@ export class BuildingPhysics {
     for (const p of pieces) {
       if (this.active.has(p.id)) continue;
       const colliders: RAPIER.Collider[] = [];
+      if (p.arrowPickup) {
+        const d = p.arrowPickup.direction;
+        const collider = this.physics.world.createCollider(
+          RAPIER.ColliderDesc.ball(0.22)
+            .setTranslation(
+              p.position[0] - d[0] * 0.28,
+              p.position[1] - d[1] * 0.28,
+              p.position[2] - d[2] * 0.28,
+            )
+            .setSensor(true)
+            .setCollisionGroups(groups(Layers.food, Layers.player)),
+        );
+        colliders.push(collider);
+        this.interaction?.targets.set(collider.handle, {
+          prompt: `Pick up ${p.arrowPickup.itemId === "stone-arrow" ? "Stone Arrow" : "Wooden Arrow"}`,
+          interact: () => this.onInteract(p.id),
+        });
+        this.active.set(p.id, colliders);
+        continue;
+      }
       for (const pose of this.poses(p)) {
         const collider = this.physics.world.createCollider(
           new RAPIER.ColliderDesc(pose.shape)
@@ -300,7 +331,7 @@ export class BuildingPhysics {
             get prompt() {
               const current = service.get(id);
               if (current && buildingRegistry.get(current.type)?.climb)
-                return "Climb ladder · W / S · Space release";
+                return "Walk onto ladder · Look up / down + W · Space release";
               if (current && buildingRegistry.get(current.type)?.hinge)
                 return current.doorOpen
                   ? "Close floor hatch"

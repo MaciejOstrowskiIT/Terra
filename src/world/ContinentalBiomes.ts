@@ -28,6 +28,7 @@ export class ContinentalBiomes {
   constructor(
     private base: MacroTerrain,
     private hydro: RegionalHydrology,
+    private waterContext?: (x: number, z: number) => WaterSample,
   ) {
     this.noise = new NoiseGenerator(base.config.seed + ":ground:v2");
   }
@@ -40,7 +41,8 @@ export class ContinentalBiomes {
   ): BiomeSample {
     const c = this.base.config,
       climate = this.base.climate(x, z, height),
-      context = water ?? this.hydro.sample(x, z, height),
+      context =
+        water ?? this.waterContext?.(x, z) ?? this.hydro.sample(x, z, height),
       alt = (height - c.seaLevel) / Math.max(1, c.heightScale);
     const temperature = climate.temperature,
       moisture = Math.min(1, climate.moisture + context.wetland * 0.2);

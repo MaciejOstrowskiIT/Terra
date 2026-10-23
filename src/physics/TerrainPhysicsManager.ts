@@ -16,6 +16,10 @@ export class TerrainPhysicsManager {
   private center = "";
   private focusX = 0;
   private focusZ = 0;
+  private focuses: readonly {x: number; z: number}[] = [{x: 0, z: 0}];
+  private wanted(x: number, z: number): boolean {
+    return this.focuses.some(p => Math.abs(x - p.x) <= 1 && Math.abs(z - p.z) <= 1);
+  }
   private resourceColliders = new Map<
     string,
     { collider: RAPIER.Collider; entry: Entry }
@@ -47,7 +51,7 @@ export class TerrainPhysicsManager {
     this.remove(key);
     const entry: Entry = { data, x, z, colliders: [] };
     this.entries.set(key, entry);
-    if (Math.abs(x - this.focusX) <= 1 && Math.abs(z - this.focusZ) <= 1)
+    if (this.wanted(x, z))
       this.activate(entry);
   }
   remove(key: string): void {
@@ -57,15 +61,20 @@ export class TerrainPhysicsManager {
     this.entries.delete(key);
   }
   update(position: Pick<Vector3, "x" | "z">): void {
-    const x = Math.floor(position.x / this.config.chunkSize),
-      z = Math.floor(position.z / this.config.chunkSize);
-    const key = `${x},${z}`;
+    this.updateMany([position]);
+  }
+  /** Union of collision neighbourhoods; a second player must never unload the
+   * first player's ground. The single-player adapter calls this with one focus. */
+  updateMany(positions: readonly Pick<Vector3, "x" | "z">[]): void {
+    const focuses = positions.map(p => ({x: Math.floor(p.x / this.config.chunkSize), z: Math.floor(p.z / this.config.chunkSize)}));
+    const key = focuses.map(p => `${p.x},${p.z}`).sort().join(";");
     if (key === this.center) return;
     this.center = key;
-    this.focusX = x;
-    this.focusZ = z;
+    this.focuses = focuses;
+    this.focusX = focuses[0]?.x ?? 0;
+    this.focusZ = focuses[0]?.z ?? 0;
     for (const entry of this.entries.values()) {
-      if (Math.abs(entry.x - x) <= 1 && Math.abs(entry.z - z) <= 1)
+      if (this.wanted(entry.x, entry.z))
         this.activate(entry);
       else this.deactivate(entry);
     }
@@ -104,6 +113,20 @@ export class TerrainPhysicsManager {
           .setFriction(0.8),
       ),
     );
+    for (const spring of entry.data.riverSprings ?? []) {
+      entry.colliders.push(
+        this.physics.world.createCollider(
+          RAPIER.ColliderDesc.trimesh(
+            spring.rocks.positions,
+            spring.rocks.indices,
+            RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES,
+          )
+            .setTranslation(ox, 0, oz)
+            .setCollisionGroups(groups(Layers.obstacle))
+            .setFriction(0.9),
+        ),
+      );
+    }
     for (let index = 0; index < entry.data.details.length; index++) {
       const d = entry.data.details[index];
       if (!isHarvestable(d.kind)) continue;

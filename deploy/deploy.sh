@@ -7,6 +7,10 @@ if [[ ! "$APP_IMAGE" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[a-f0-9]{64}$ ]]; then
   echo "APP_IMAGE must be an immutable GHCR digest, not a mutable tag." >&2
   exit 1
 fi
+if [[ -n "${GAME_SERVER_IMAGE:-}" && ! "$GAME_SERVER_IMAGE" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[a-f0-9]{64}$ ]]; then
+  echo "GAME_SERVER_IMAGE must be an immutable GHCR digest." >&2
+  exit 1
+fi
 
 DEPLOY_DIR="${DEPLOY_DIR:-/opt/terra}"
 SOURCE_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -26,6 +30,7 @@ exec 9>"$DEPLOY_DIR/.deploy.lock"
 flock -w 120 9
 
 export APP_IMAGE
+export GAME_SERVER_IMAGE="${GAME_SERVER_IMAGE:-terra-server:local}"
 candidate="$DEPLOY_DIR/compose.candidate.yaml"
 current="$DEPLOY_DIR/compose.yaml"
 install -m 600 "$SOURCE_ROOT/compose.yaml" "$candidate"
@@ -38,10 +43,15 @@ compose "$candidate" config --quiet
 compose "$candidate" pull
 
 previous_image=""
+previous_server_image=""
 if [[ -f "$current" ]]; then
   previous_container="$(compose "$current" ps -a -q app)"
   if [[ -n "$previous_container" ]]; then
     previous_image="$(docker inspect --format '{{.Config.Image}}' "$previous_container")"
+  fi
+  previous_server_container="$(compose "$current" ps -a -q game-server 2>/dev/null || true)"
+  if [[ -n "$previous_server_container" ]]; then
+    previous_server_image="$(docker inspect --format '{{.Config.Image}}' "$previous_server_container")"
   fi
 fi
 
@@ -51,6 +61,7 @@ if compose "$candidate" up --detach --no-build --wait --wait-timeout 120; then
   if [[ -n "$previous_image" ]]; then printf '%s\n' "$previous_image" > "$DEPLOY_DIR/previous-image"; fi
   mv -- "$candidate" "$current"
   printf '%s\n' "$APP_IMAGE" > "$DEPLOY_DIR/current-image"
+  printf '%s\n' "$GAME_SERVER_IMAGE" > "$DEPLOY_DIR/current-server-image"
   printf '%s\t%s\n' "$(date -u +%FT%TZ)" "$APP_IMAGE" >> "$DEPLOY_DIR/releases.log"
   echo "Deployment healthy. Current image recorded in $DEPLOY_DIR/current-image."
 else
@@ -60,7 +71,7 @@ else
   compose "$candidate" logs --tail 50 app >&2 || true
   if [[ -n "$previous_image" && -f "$current" ]]; then
     echo "Restoring $previous_image" >&2
-    APP_IMAGE="$previous_image" compose "$current" up --detach --no-build --pull never --wait --wait-timeout 120
+    APP_IMAGE="$previous_image" GAME_SERVER_IMAGE="${previous_server_image:-$GAME_SERVER_IMAGE}" compose "$current" up --detach --no-build --pull never --wait --wait-timeout 120
     echo "Previous application image restored." >&2
   else
     echo "First deployment: no previous application image exists to restore." >&2

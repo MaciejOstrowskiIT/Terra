@@ -13,3 +13,7 @@
 !tests/**
 !deploy/
 !deploy/nginx.conf
+!server/
+!server/**
+!scripts/
+!scripts/build-server.mjs

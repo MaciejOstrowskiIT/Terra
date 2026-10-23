@@ -1,0 +1,427 @@
+/* Stage 5: the homestead field palette and shared-model container inventory. */
+body.building-mode #gathering-hud,
+body.building-mode #harvest-target,
+body.building-mode #interaction-prompt {
+  visibility: hidden;
+}
+
+body.building-mode .survival-hud {
+  bottom: 365px;
+}
+
+#building-hud {
+  position: fixed;
+  z-index: 8;
+  left: 50%;
+  bottom: 94px;
+  transform: translateX(-50%);
+  width: min(770px, calc(100vw - 36px));
+  max-height: calc(50dvh - 110px);
+  overflow-y: auto;
+  background: linear-gradient(120deg, #20382cf5, #172b24f7);
+  color: #edf1df;
+  border: 1px solid #c7ca9955;
+  border-radius: 8px;
+  padding: 12px 18px 10px;
+  box-shadow: 0 8px 35px #10201633;
+}
+
+.build-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#build-height {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: #d8dcc2;
+  white-space: nowrap;
+}
+
+#build-height button {
+  padding: 3px 9px;
+  min-width: 28px;
+  border: 1px solid #c9d1af55;
+  border-radius: 4px;
+  color: #e5e9d5;
+  background: #d6dfbf14;
+  font-size: 17px;
+}
+
+#building-hud button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.build-eyebrow {
+  font-size: 11px;
+  letter-spacing: 1.8px;
+  color: #b8c5a6;
+  font-weight: 600;
+}
+
+.build-heading > button {
+  background: #d6dfbf0d;
+  border: 1px solid #c9d1af44;
+  color: #e5e9d5;
+  border-radius: 4px;
+  font-size: 13px;
+  padding: 5px 10px;
+}
+
+#build-demolition {
+  margin-left: auto;
+}
+
+#build-exit {
+  font-size: 22px;
+  line-height: 20px;
+}
+
+.build-piece-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 15px;
+  margin: 9px 0 10px;
+}
+
+.build-piece-title h2 {
+  font-size: 23px;
+  font-weight: 500;
+  margin: 0;
+  letter-spacing: -0.5px;
+}
+
+#build-piece-detail {
+  font-size: 13px;
+  color: #b8c6ad;
+  text-align: right;
+}
+
+#build-palette {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: #a6b38d #20362b;
+}
+
+#build-palette button {
+  flex: 1 0 58px;
+  min-width: 0;
+  padding: 7px 3px 6px;
+  color: #bdcaaa;
+  border: 1px solid #c5d3ac23;
+  border-radius: 4px;
+  background: #d4e2be08;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+#build-palette button:hover {
+  background: #c9dab820;
+}
+
+#build-palette button.selected {
+  color: #f2dfaa;
+  border-color: #ccb877;
+  background: #c6ac6028;
+}
+
+#build-palette svg {
+  width: 29px;
+  height: 29px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#build-palette button span {
+  font-size: 11px;
+  line-height: 1.2;
+  max-width: 65px;
+}
+
+.build-placement {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 14px;
+  padding: 11px 0;
+  font-size: 14px;
+  border-bottom: 1px solid #b9c5a329;
+}
+
+#build-status {
+  color: #c5df9f;
+  font-weight: 500;
+}
+
+.placement-invalid #build-status {
+  color: #f0b39b;
+}
+
+#build-cost {
+  color: #dfd3a9;
+  white-space: nowrap;
+}
+
+.build-hint {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 16px;
+  font-size: 12px;
+  color: #aab99f;
+  padding-top: 10px;
+}
+
+.build-hint b {
+  color: #d8dec9;
+  font-weight: 500;
+}
+
+.demolition-mode #build-demolition {
+  color: #ffd0b4;
+  border-color: #d3906e;
+}
+
+#building-confirmation {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: #0b1d16c9;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: #e9efdc;
+}
+
+#building-confirmation > div {
+  width: min(490px, 100%);
+  border: 1px solid #c2bc8e66;
+  background: #24392f;
+  padding: 30px;
+  border-radius: 8px;
+  box-shadow: 0 15px 70px #0005;
+}
+
+#building-confirmation h2 {
+  font-size: 27px;
+  font-weight: 500;
+  margin: 12px 0 20px;
+  letter-spacing: -0.6px;
+}
+
+#building-confirmation p {
+  font-size: 15px;
+  line-height: 1.7;
+  color: #c1ccb1;
+}
+
+#build-confirm-refund {
+  color: #ead59b !important;
+}
+
+#build-confirm-error {
+  color: #e6b399 !important;
+}
+
+#building-confirmation > div > div {
+  display: flex;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+#building-confirmation button {
+  padding: 12px 16px;
+  border: 1px solid #bfcba655;
+  border-radius: 4px;
+  background: #d4dfc30a;
+  color: #e0e7ce;
+  font-size: 14px;
+}
+
+#build-confirm-remove {
+  background: #a36d4544 !important;
+  border-color: #d5a173 !important;
+}
+
+#build-confirm-remove:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+#building-debug {
+  font:
+    12px/1.8 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #516543;
+  background: #e7ebdf;
+  padding: 12px;
+  margin: 12px 6px;
+  border-radius: 4px;
+}
+
+#container-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: linear-gradient(130deg, #12271cf5, #172a22f7);
+  color: #ebeedf;
+  overflow: auto;
+  padding: 26px 28px 20px;
+  overscroll-behavior: contain;
+}
+
+.storage-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+  align-items: start;
+}
+
+.storage-details {
+  padding: 25px 0 5px;
+  margin-top: 22px;
+  border-top: 1px solid #c6d1ae33;
+}
+
+.storage-details h3 {
+  font-size: 23px;
+  font-weight: 500;
+  margin: 12px 0;
+}
+
+.storage-details p {
+  font-size: 15px;
+  line-height: 1.65;
+  color: #b9c6a9;
+}
+
+.storage-details small {
+  font-size: 13px;
+  color: #c4b986;
+}
+
+.storage-cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 35;
+  width: 64px;
+  height: 64px;
+  background: #283c2df5;
+  border: 1px solid #d6c68a;
+  border-radius: 5px;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  color: #eddfb1;
+}
+
+.storage-cursor svg {
+  width: 38px;
+  height: 38px;
+}
+
+.storage-cursor b {
+  position: absolute;
+  bottom: 3px;
+  right: 6px;
+  font:
+    13px ui-monospace,
+    monospace;
+}
+
+body.container-open .world-card,
+body.container-open .flight-hud,
+body.container-open #gathering-hud,
+body.container-open .survival-hud,
+body.container-open .topbar,
+body.container-open .compass,
+body.container-open #home,
+body.container-open #harvest-target,
+body.container-open #interaction-prompt {
+  visibility: hidden;
+}
+
+body.container-open .bottom-bar {
+  visibility: hidden;
+}
+
+body.container-open #survival-message {
+  z-index: 25;
+  top: 18px;
+}
+
+@media (max-width: 760px) {
+  .build-heading {
+    gap: 6px;
+  }
+
+  .build-heading .build-eyebrow {
+    display: none;
+  }
+
+  #build-height {
+    margin-top: 7px;
+  }
+
+  #building-hud {
+    padding: 12px;
+    bottom: 90px;
+  }
+
+  .build-piece-title {
+    display: block;
+  }
+
+  #build-piece-detail {
+    display: block;
+    text-align: left;
+    padding-top: 6px;
+  }
+
+  .build-placement {
+    align-items: start;
+  }
+
+  .build-placement {
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  body.building-mode .survival-hud {
+    display: none !important;
+  }
+
+  .storage-body {
+    grid-template-columns: 1fr;
+    gap: 30px;
+  }
+
+  #container-screen {
+    padding: 20px 16px;
+  }
+}
+
+@media (max-height: 680px) and (min-width: 761px) {
+  body.building-mode .survival-hud {
+    top: 85px;
+    bottom: auto;
+    width: 210px;
+  }
+}
+

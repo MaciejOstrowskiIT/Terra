@@ -61,6 +61,7 @@ export class FishingService {
   private baitItemId = "";
   private baitConsumed = false;
   onChange: () => void = () => {};
+  onCatch: (sequence: number) => void = () => {};
   constructor(
     readonly inventory: InventoryService,
     readonly state: () => FishingProgress,
@@ -156,9 +157,7 @@ export class FishingService {
     return this.inventory.atomic((d) => {
       const index = d.slots.findIndex(
         (a, i) =>
-          a?.itemId === itemId &&
-          a.quantity > 0 &&
-          !this.inventory.isLocked(i),
+          a?.itemId === itemId && a.quantity > 0 && !this.inventory.isLocked(i),
       );
       if (index < 0) return false;
       const slot = d.slots[index]!;
@@ -280,6 +279,7 @@ export class FishingService {
       return;
     }
     this.state().catches++;
+    this.onCatch(this.state().castSequence);
     this.onChange();
     this.cancel(`Caught ${fish.name}! Cook it at a campfire.`);
   }

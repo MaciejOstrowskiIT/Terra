@@ -71,6 +71,16 @@ export class World {
           meshes++;
           triangles += positions.length / 9;
         }
+        const springFlows = (c.data.riverSprings ?? []).filter(
+          (s) => s.flowPositions.length > 0,
+        );
+        if (springFlows.length) {
+          meshes++;
+          triangles += springFlows.reduce(
+            (n, s) => n + s.flowPositions.length / 9,
+            0,
+          );
+        }
       }
       profiler.setCounter("water.meshes", meshes + 1);
       profiler.setCounter("water.triangles", triangles + 2);
