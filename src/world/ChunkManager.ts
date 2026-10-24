@@ -202,6 +202,21 @@ export class ChunkManager {
   get targetCount(): number {
     return this.wanted.size;
   }
+  get morphing(): number {
+    return this.activeMorphs;
+  }
+  get startupProgress(): { loaded: number; total: number } {
+    let loaded = 0;
+    for (const [key, level] of this.wanted) {
+      if (
+        level === "far"
+          ? this.distantChunks.has(key)
+          : this.chunks.has(key) && !this.chunks.get(key)!.detailsPending
+      )
+        loaded++;
+    }
+    return { loaded, total: this.wanted.size };
+  }
   get loadedCount(): number {
     return this.chunks.size + this.distantChunks.size;
   }

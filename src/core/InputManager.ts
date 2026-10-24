@@ -18,6 +18,8 @@ export class InputManager {
   private resumeOnEscapeUp = false;
   suspended = false;
   externalOverlay = false;
+  /** Shared guard for mouse, touch, canvas clicks and overlay resume. */
+  canEnter: () => boolean = () => true;
   useKey = "KeyF";
   lookMode: "normal" | "swap-90" | "swap-270" | "swap" = "normal";
   invertX = false;
@@ -54,6 +56,7 @@ export class InputManager {
     document.addEventListener(
       "keydown",
       (e) => {
+        if (!this.canEnter()) return;
         if (this.externalOverlay) return;
         if (e.code === "Escape") {
           e.preventDefault();
@@ -267,7 +270,7 @@ export class InputManager {
     return document.pointerLockElement === this.canvas;
   }
   get active(): boolean {
-    return !this.suspended && (this.locked || this.drag);
+    return this.canEnter() && !this.suspended && (this.locked || this.drag);
   }
   down(code: string): boolean {
     return this.held.has(code) || this.touch.held.has(code);
@@ -316,6 +319,7 @@ export class InputManager {
     this.updateHint();
   }
   lock(retryCapture = false): void {
+    if (!this.canEnter()) return;
     if (this.touchControls.enabled) {
       if (!this.suspended && !this.externalOverlay && !this.active) {
         this.drag = true;
@@ -346,6 +350,7 @@ export class InputManager {
     this.escapeHeld = true;
   }
   resumeAfterOverlay(): void {
+    if (!this.canEnter()) return;
     this.suspended = false;
     this.drag = true;
     this.clear();

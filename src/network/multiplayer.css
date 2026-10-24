@@ -12,7 +12,7 @@
 .multiplayer-menu .stats-bar {
   display: none;
 }
-.multiplayer-menu #loading,
+.multiplayer-menu:not(.multiplayer-game) #loading,
 .multiplayer-menu #home,
 .multiplayer-menu .world-location,
 .multiplayer-menu .scene-label,

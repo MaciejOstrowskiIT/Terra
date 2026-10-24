@@ -8,6 +8,7 @@ import {
   saveGraphicsPreferences,
 } from "../core/AdaptiveResolution";
 import { InputManager } from "../core/InputManager";
+import { WorldLoadingScreen } from "../ui/WorldLoadingScreen";
 import { FirstPersonCameraController } from "../player/FirstPersonCameraController";
 import { PhysicsWorld } from "../physics/PhysicsWorld";
 import { TerrainPhysicsManager } from "../physics/TerrainPhysicsManager";
@@ -43,6 +44,7 @@ import { RenderPreparation } from "../core/RenderPreparation";
 import { RemoteProjectiles } from "./RemoteProjectiles";
 import { MultiplayerFeedback } from "./MultiplayerFeedback";
 export class MultiplayerGame {
+  private startup = new WorldLoadingScreen();
   private skills!: ProgressionUI;
   private testTools!: TestToolsSettings;
   private scene = new THREE.Scene();
@@ -144,6 +146,8 @@ export class MultiplayerGame {
       () => this.world.generator,
     );
     this.input = new InputManager(this.renderer.domElement);
+    this.input.canEnter = () =>
+      this.startup.ready && this.ready && this.session.state === "Connected";
     this.look = new FirstPersonCameraController(this.camera, this.input);
     this.prediction = new ClientPrediction(
       this.player,
@@ -443,7 +447,7 @@ export class MultiplayerGame {
       "stage-six",
       "production-game",
     );
-    document.querySelector("#loading")?.classList.add("hidden");
+    this.startup.begin();
     this.hud.className = "multiplayer-hud";
     const enter = document.createElement("button");
     enter.textContent = "Enter shared world";
@@ -593,6 +597,7 @@ export class MultiplayerGame {
     this.input.resumeAfterOverlay();
   }
   private frame(time: number): void {
+    const frameStarted = performance.now();
     const dt = Math.min(0.1, this.previous ? (time - this.previous) / 1000 : 0);
     this.previous = time;
     this.look.look(dt);
@@ -826,8 +831,22 @@ export class MultiplayerGame {
       this.renderer.info.reset();
       void this.renderer
         .renderAsync(this.scene, this.camera)
+        .then(() => {
+          this.startup.afterRender(
+            this.world,
+            this.preparation,
+            this.renderer,
+            this.camera.position,
+            this.ready && this.session.state === "Connected",
+            dt * 1000,
+            performance.now() - frameStarted,
+          );
+        })
         .catch((error) => {
           this.input.release();
+          this.startup.fail(
+            `Rendering error: ${String(error)}. Reload to retry.`,
+          );
           this.message.textContent = `Rendering error: ${String(error)}`;
         })
         .finally(() => {
@@ -838,6 +857,7 @@ export class MultiplayerGame {
     }
   }
   dispose(): void {
+    this.startup.dispose();
     this.skills?.dispose();
     this.testTools?.dispose();
     this.abort.abort();
