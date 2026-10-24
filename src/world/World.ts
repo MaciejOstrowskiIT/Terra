@@ -5,6 +5,8 @@ import { TerrainGenerator } from "./TerrainGenerator";
 import { Water } from "./Water";
 import { Sky } from "./Sky";
 import { SceneFog } from "./SceneFog";
+import { TerrainSeams } from "./TerrainSeams";
+import { StreamingBudget } from "../core/StreamingBudget";
 import { profiler } from "../profiling/PerformanceProfiler";
 import type { WorldConfig } from "./types";
 
@@ -22,6 +24,9 @@ export class World {
   readonly fog: SceneFog;
   readonly chunks: ChunkManager;
   readonly distant: DistantTerrain;
+  readonly seams: TerrainSeams;
+  readonly streaming = new StreamingBudget(3);
+  private nearCoverage = new Set<string>();
   private coverageRevision = -1;
   private coverage: string[] = [];
   generator: TerrainGenerator;
@@ -34,7 +39,14 @@ export class World {
     this.fog = new SceneFog(scene);
     this.generator = new TerrainGenerator(config);
     this.chunks = new ChunkManager(scene, config);
+    this.chunks.streamingBudget = this.streaming;
     this.distant = new DistantTerrain(scene, config);
+    this.distant.streamingBudget = this.streaming;
+    this.seams = new TerrainSeams(
+      scene,
+      this.chunks.material,
+      config.chunkSize,
+    );
     this.chunks.previousTerrain = (x, z) => this.distant.transitionData(x, z);
     this.water = new Water(scene);
     this.sky = new Sky(scene);
@@ -54,19 +66,26 @@ export class World {
       this.fog.surface("#dbe6dd", distance * 0.62, distance * 0.96);
     else this.fog.disable();
   }
-  update(camera: THREE.Camera, hour = 9): void {
+  update(camera: THREE.Camera, hour = 9, frameStarted = false): void {
+    if (!frameStarted) this.streaming.beginFrame();
     this.chunks.update(camera.position);
     if (this.coverageRevision !== this.chunks.revision) {
       this.coverageRevision = this.chunks.revision;
-      this.coverage = [
-        ...this.chunks.chunks.keys(),
-        ...this.chunks.distantChunks.keys(),
-      ];
-      this.distant.vegetation.setNearCoverage(
-        new Set(this.chunks.chunks.keys()),
-      );
+      this.coverage.length = 0;
+      this.nearCoverage.clear();
+      for (const key of this.chunks.chunks.keys()) {
+        this.coverage.push(key);
+        this.nearCoverage.add(key);
+      }
+      for (const key of this.chunks.distantChunks.keys())
+        this.coverage.push(key);
+      this.distant.vegetation.setNearCoverage(this.nearCoverage);
     }
     this.distant.update(camera.position, this.coverage, this.coverageRevision);
+    const seamStart = performance.now();
+    this.seams.update(this.chunks, this.distant);
+    this.streaming.charge(seamStart);
+    this.streaming.report();
     this.distant.vegetation.update(
       camera.position,
       performance.now(),
@@ -150,6 +169,7 @@ export class World {
     }
   }
   dispose(): void {
+    this.seams.dispose();
     this.chunks.dispose();
     this.distant.dispose();
     this.water.dispose();

@@ -2,9 +2,10 @@ import type { EngineProfiler } from "./EngineProfiler";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { isolationFeatures } from "./IsolationController";
 import { distribution } from "./RingBuffer";
-import type { FrameSample } from "./PerformanceProfiler";
+import type { FrameSample, PerformanceProfiler } from "./PerformanceProfiler";
 import { networkReport } from "../network/NetworkDiagnostics";
 import { progressionReport } from "../progression/ProgressionDiagnostics";
+import { telemetryNumber as n } from "./TelemetryFormat";
 const tabs = [
   "Overview",
   "Timeline",
@@ -26,10 +27,6 @@ const esc = (v: unknown) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
-const n = (v: number | null | undefined, d = 2) =>
-  v === null || v === undefined
-    ? "N/A"
-    : v.toLocaleString("en", { maximumFractionDigits: d });
 const ms = (v: number | null | undefined) => `${n(v)}${v == null ? "" : " ms"}`;
 const mib = (v: number | null | undefined) =>
   v == null ? "N/A" : `${n(v / 1048576)} MiB`;
@@ -51,6 +48,8 @@ export class PerformanceDevToolsUI {
   private body: HTMLElement;
   private canvas: HTMLCanvasElement;
   private selectedObject: number | null = null;
+  private cpuBody: HTMLTableSectionElement | null = null;
+  private cpuRows = new Map<string, HTMLTableRowElement>();
   constructor(private host: EngineProfiler) {
     this.root.id = "performance-devtools";
     this.root.setAttribute("aria-label", "Game Performance DevTools");
@@ -176,14 +175,26 @@ export class PerformanceDevToolsUI {
       "click",
       (event) => {
         const rect = this.canvas.getBoundingClientRect(),
-          index = Math.floor(
-            ((event.clientX - rect.left) / rect.width) *
-              this.chartFrames.length,
-          );
-        this.selectedFrame =
-          this.chartFrames[
-            Math.min(this.chartFrames.length - 1, Math.max(0, index))
-          ]?.id ?? null;
+          columns = Math.min(this.canvas.width, this.chartFrames.length),
+          column = Math.max(
+            0,
+            Math.min(
+              columns - 1,
+              Math.floor(((event.clientX - rect.left) / rect.width) * columns),
+            ),
+          ),
+          start = columns
+            ? Math.floor((column * this.chartFrames.length) / columns)
+            : 0,
+          end = columns
+            ? Math.floor(((column + 1) * this.chartFrames.length) / columns)
+            : 0;
+        let worst: FrameSample | undefined;
+        for (let i = start; i < end; i++) {
+          const frame = this.chartFrames[i];
+          if (!worst || frame.interval > worst.interval) worst = frame;
+        }
+        this.selectedFrame = worst?.id ?? null;
         this.update();
       },
       { signal },
@@ -239,6 +250,17 @@ export class PerformanceDevToolsUI {
       ["INPUT", "SELECT"].includes(document.activeElement?.tagName ?? "")
     )
       return;
+    if (this.tab === "CPU") {
+      this.updateCPU(
+        p
+          .zoneStats()
+          .filter(
+            (zone) =>
+              !this.search || zone.name.toLowerCase().includes(this.search),
+          ),
+      );
+      return;
+    }
     const key = (element: Element) =>
       `${element.tagName}:${element.getAttribute("data-action") ?? element.getAttribute("data-object") ?? element.getAttribute("data-category") ?? element.getAttribute("data-isolation") ?? element.getAttribute("data-threshold") ?? element.getAttribute("name") ?? element.textContent}`;
     const controls = new Map(
@@ -257,7 +279,18 @@ export class PerformanceDevToolsUI {
     const match = (...values: unknown[]) =>
       !this.search ||
       values.some((v) => String(v).toLowerCase().includes(this.search));
-    const systems = p.zoneStats(),
+    // Only these tabs display CPU distributions. Other tabs must not sort every
+    // zone's sample ring just to discard the results.
+    const systems = [
+        "Overview",
+        "CPU",
+        "Scene",
+        "Physics",
+        "AI",
+        "Effects",
+      ].includes(this.tab)
+        ? p.zoneStats()
+        : [],
       zones = systems.filter((z) => match(z.name));
     const isolates = `<details><summary>Temporary isolation · visuals retain colliders</summary><div class="prof-isolation">${Object.entries(
       isolationFeatures,
@@ -335,30 +368,7 @@ export class PerformanceDevToolsUI {
           .reverse()
           .map((e) => [n(e.time), esc(e.message), esc(e.kind)]),
       )}`;
-    } else if (this.tab === "CPU")
-      this.body.innerHTML = `<p>Measured wall durations on the main thread. Parent zones include children: do not sum them. Cumulative total is since Clear; percentiles use the last 256 invocations. Worker/IndexedDB async latency is separate.</p>${table(
-        [
-          "Zone",
-          "Last ms",
-          "Average ms",
-          "p95 ms",
-          "Max ms",
-          "Calls",
-          "Inclusive Σ ms",
-          "Exclusive Σ ms",
-        ],
-        zones.map((z) => [
-          esc(z.name),
-          n(z.last),
-          n(z.average),
-          n(z.p95),
-          n(z.max),
-          n(z.calls, 0),
-          n(z.total),
-          n(z.exclusive),
-        ]),
-      )}`;
-    else if (this.tab === "GPU")
+    } else if (this.tab === "GPU")
       this.body.innerHTML = `<div class="prof-stats">${stat("Backend", r.backend)}${stat("Sampled GPU render passes", ms(r.gpu), r.gpuReason)}${stat("CPU render submission", ms(last?.zones["render.submit"]), "Not GPU execution time")}${stat("Draw calls", n(r.draws, 0))}${stat("Render calls", n(r.renderCalls, 0), "Common renderer Info: not a hardware render-pass count")}${stat("Compute calls", n(r.computeCalls, 0), "Dispatch workgroup counts: N/A")}${stat("Physical canvas", `${r.width} × ${r.height}`)}${stat("Pixel ratio", n(r.pixelRatio))}${stat("Shadow map", String(r.shadows))}</div><p>Hardware render-pass count, buffer allocation count and exact VRAM: N/A; Three r180 common Info does not expose them. No postprocessing pipeline exists. Timestamp reads run at most 4 Hz, one pending promise; timers are off outside detailed capture.</p>${this.rendererDetails()}`;
     else if (this.tab === "Scene") {
       const groupCPU = (category: string) =>
@@ -623,6 +633,56 @@ export class PerformanceDevToolsUI {
       }
     });
   }
+  private updateCPU(zones: ReturnType<PerformanceProfiler["zoneStats"]>): void {
+    if (!this.cpuBody || !this.body.contains(this.cpuBody)) {
+      this.cpuRows.clear();
+      this.body.innerHTML = `<p>Measured wall durations on the main thread. Parent zones include children: do not sum them. Cumulative total is since Clear; percentiles use the last 256 invocations. Worker/IndexedDB async latency is separate.</p>${table(
+        [
+          "Zone",
+          "Last ms",
+          "Average ms",
+          "p95 ms",
+          "Max ms",
+          "Calls",
+          "Inclusive Σ ms",
+          "Exclusive Σ ms",
+        ],
+        [],
+      )}`;
+      this.cpuBody = this.body.querySelector("tbody")!;
+    }
+    const wanted = new Set(zones.map((zone) => zone.name));
+    for (const [name, row] of this.cpuRows) {
+      if (wanted.has(name)) continue;
+      row.remove();
+      this.cpuRows.delete(name);
+    }
+    let cursor = this.cpuBody.firstElementChild;
+    for (const zone of zones) {
+      let row = this.cpuRows.get(zone.name);
+      if (!row) {
+        row = document.createElement("tr");
+        for (let i = 0; i < 8; i++) row.insertCell();
+        this.cpuRows.set(zone.name, row);
+      }
+      const values = [
+        zone.name,
+        n(zone.last),
+        n(zone.average),
+        n(zone.p95),
+        n(zone.max),
+        n(zone.calls, 0),
+        n(zone.total),
+        n(zone.exclusive),
+      ];
+      for (let i = 0; i < values.length; i++) {
+        if (row.cells[i].textContent !== values[i])
+          row.cells[i].textContent = values[i];
+      }
+      if (row !== cursor) this.cpuBody.insertBefore(row, cursor);
+      cursor = row.nextElementSibling;
+    }
+  }
   private drawChart(frames: FrameSample[]): void {
     this.chartFrames = frames;
     const context = this.canvas.getContext("2d");
@@ -632,10 +692,9 @@ export class PerformanceDevToolsUI {
     context.clearRect(0, 0, w, h);
     context.fillStyle = "#0c141e";
     context.fillRect(0, 0, w, h);
-    const max = Math.max(
-        40,
-        Math.min(150, Math.max(...frames.map((f) => f.interval), 40)),
-      ),
+    let peak = 40;
+    for (const frame of frames) peak = Math.max(peak, frame.interval);
+    const max = Math.min(150, peak),
       scale = (h - 24) / max;
     for (const threshold of [16.67, 33.33]) {
       context.strokeStyle = threshold < 20 ? "#8f813b" : "#91454d";
@@ -647,22 +706,31 @@ export class PerformanceDevToolsUI {
       context.font = "13px monospace";
       context.fillText(`${threshold} ms`, 6, h - threshold * scale - 4);
     }
-    const width = w / Math.max(1, frames.length);
-    for (let i = 0; i < frames.length; i++) {
-      const f = frames[i];
-      context.fillStyle =
-        f.id === this.selectedFrame
-          ? "#c8ecff"
-          : f.interval > 33.33
-            ? "#f1747c"
-            : f.interval > 16.67
-              ? "#e5c06b"
-              : "#4ba9a2";
+    // One bar per pixel at most; retain each column's worst frame so a short
+    // spike cannot disappear behind a later, faster frame in the same column.
+    const columns = Math.min(w, frames.length);
+    const width = w / Math.max(1, columns);
+    for (let i = 0; i < columns; i++) {
+      const start = Math.floor((i * frames.length) / columns);
+      const end = Math.floor(((i + 1) * frames.length) / columns);
+      let interval = 0,
+        selected = false;
+      for (let j = start; j < end; j++) {
+        interval = Math.max(interval, frames[j].interval);
+        selected ||= frames[j].id === this.selectedFrame;
+      }
+      context.fillStyle = selected
+        ? "#c8ecff"
+        : interval > 33.33
+          ? "#f1747c"
+          : interval > 16.67
+            ? "#e5c06b"
+            : "#4ba9a2";
       context.fillRect(
         i * width,
-        h - Math.min(max, f.interval) * scale,
+        h - Math.min(max, interval) * scale,
         Math.max(1, width),
-        Math.min(max, f.interval) * scale,
+        Math.min(max, interval) * scale,
       );
     }
   }

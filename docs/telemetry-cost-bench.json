@@ -1,0 +1,49 @@
+{
+  "note": "Node CPU microbenchmark; 800 telemetry values per refresh, 100000 same-chunk physics focus calls. Not game FPS or whole-panel timing.",
+  "node": "v24.14.0",
+  "samples": [
+    {
+      "formatterBeforeMs": 9.887900000000002,
+      "formatterAfterMs": 0.4105999999999881,
+      "focusBeforeMs": 7.105500000000006,
+      "focusAfterMs": 0.3158999999999992
+    },
+    {
+      "formatterBeforeMs": 12.55400000000003,
+      "formatterAfterMs": 0.3106999999999971,
+      "focusBeforeMs": 5.835399999999993,
+      "focusAfterMs": 0.42770000000001573
+    },
+    {
+      "formatterBeforeMs": 14.288000000000011,
+      "formatterAfterMs": 0.28249999999997044,
+      "focusBeforeMs": 4.334099999999978,
+      "focusAfterMs": 0.25649999999996
+    },
+    {
+      "formatterBeforeMs": 9.414899999999989,
+      "formatterAfterMs": 0.43580000000002883,
+      "focusBeforeMs": 5.774199999999951,
+      "focusAfterMs": 0.4925999999999817
+    },
+    {
+      "formatterBeforeMs": 12.320100000000025,
+      "formatterAfterMs": 0.2743000000000393,
+      "focusBeforeMs": 6.031999999999982,
+      "focusAfterMs": 0.3841000000000463
+    },
+    {
+      "formatterBeforeMs": 13.184600000000046,
+      "formatterAfterMs": 0.4461000000000013,
+      "focusBeforeMs": 4.805499999999995,
+      "focusAfterMs": 0.3331999999999766
+    },
+    {
+      "formatterBeforeMs": 10.814899999999966,
+      "formatterAfterMs": 0.27319999999997435,
+      "focusBeforeMs": 4.882599999999968,
+      "focusAfterMs": 0.23969999999997071
+    }
+  ],
+  "checksum": 101420
+}

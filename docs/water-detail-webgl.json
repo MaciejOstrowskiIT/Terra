@@ -1,0 +1,15 @@
+{
+  "label": "texture-webgl",
+  "backend": "WebGL 2",
+  "width": 1920,
+  "height": 1080,
+  "frames": 2873,
+  "fps": 239.4106813996338,
+  "cpuSubmitMs": 0.2551340063897069,
+  "gpuMs": 1.1738422857142854,
+  "gpuSamples": 49,
+  "p99Ms": 4.400000000000546,
+  "draws": 3,
+  "triangles": 15486,
+  "waterVertices": 8055
+}

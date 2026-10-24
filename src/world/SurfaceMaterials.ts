@@ -1,8 +1,17 @@
 import { weatherSurface, weatherUniforms } from "../weather/WeatherUniforms";
 import * as THREE from "three/webgpu";
-import { attribute, color, mix, positionWorld, sin, time } from "three/tsl";
+import {
+  attribute,
+  color,
+  fwidth,
+  mix,
+  positionWorld,
+  sin,
+  time,
+} from "three/tsl";
 import { waterPreset } from "../water/WaterDefinitions";
 import { profiler } from "../profiling/PerformanceProfiler";
+import { waterSurfaceDetail } from "./WaterSurfaceDetail";
 export function terrainMaterial(): THREE.MeshStandardNodeMaterial {
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.96 });
   const grain = sin(
@@ -24,34 +33,56 @@ export function inlandWaterMaterial(): THREE.MeshStandardNodeMaterial {
     transparent: true,
     opacity: p.opacity,
     depthWrite: false,
+    // Bias only raster depth: keep the physical water level and shoreline intact.
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
   });
   material.forceSinglePass = true;
   const flow = attribute("waterFlowDepth", "vec3"),
+    // Never multiply time by a spatially varying current. Its phase gradient
+    // grows without bound, eventually producing crawling/aliased triangle edges.
     phase = positionWorld.x
-      .mul(0.9)
-      .add(positionWorld.z.mul(0.63))
-      .sub(time.mul(flow.x.mul(0.9).add(flow.y.mul(0.63)).add(0.2)));
-  const ripple = sin(phase)
-      .mul(sin(phase.mul(1.7)))
+      .mul(0.45)
+      .add(positionWorld.z.mul(0.29))
+      .sub(time.mul(0.55))
+      .add(flow.x.mul(0.12))
+      .add(flow.y.mul(0.08)),
+    crossPhase = positionWorld.x
+      .mul(-0.23)
+      .add(positionWorld.z.mul(0.51))
+      .sub(time.mul(0.37)),
+    resolved = fwidth(phase)
+      .max(fwidth(crossPhase))
+      .smoothstep(0.6, 2.2)
+      .oneMinus(),
+    shoreline = flow.z.smoothstep(0.025, 0.32),
+    ripple = sin(phase)
+      .mul(sin(crossPhase))
+      .mul(resolved)
+      .mul(shoreline)
       .mul(0.5)
       .add(0.5),
     depth = flow.z.div(5).clamp(0, 1),
-    foam = flow.z
-      .smoothstep(0.03, 0.4)
-      .oneMinus()
-      .mul(ripple.mul(0.4).add(0.15));
+    foam = flow.z.smoothstep(0.03, 0.4).oneMinus().mul(shoreline).mul(0.18);
   const baseWater = mix(
-    mix(color(p.shallow), color(p.deep), depth).mul(ripple.mul(0.12).add(0.92)),
+    mix(color(p.shallow), color(p.deep), depth).mul(ripple.mul(0.06).add(0.96)),
     color(p.foam),
     foam,
   );
-  const rainRipple = sin(
-    positionWorld.x.mul(17).add(positionWorld.z.mul(13)).add(time.mul(5)),
-  )
-    .mul(weatherUniforms.rain)
-    .mul(0.035)
-    .add(1);
-  material.colorNode = baseWater.mul(rainRipple);
+  const rainPhase = positionWorld.x
+      .mul(3.1)
+      .add(positionWorld.z.mul(2.7))
+      .add(time.mul(2)),
+    rainRipple = sin(rainPhase)
+      .mul(fwidth(rainPhase).smoothstep(0.6, 2.2).oneMinus())
+      .mul(shoreline)
+      .mul(weatherUniforms.rain)
+      .mul(0.035)
+      .add(1);
+  const { fresnel } = waterSurfaceDetail(material, shoreline.mul(0.22));
+  material.colorNode = baseWater.mul(rainRipple).mul(fresnel.mul(-0.45).add(1));
+  material.opacityNode = shoreline.mul(p.opacity);
   material.roughnessNode = ripple
     .mul(0.08)
     .add(p.roughness)

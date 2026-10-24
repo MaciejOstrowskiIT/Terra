@@ -1,0 +1,105 @@
+{
+  "type": "CPU-only synthetic 2048-tree chunk; 0.5ms soft detail budget; no GPU upload or Rapier",
+  "rounds": [
+    [
+      {
+        "staged": false,
+        "constructorMs": 2.4557000000000926,
+        "totalWorkMs": 2.4557000000000926,
+        "maxDetailSliceMs": null,
+        "slices": 0,
+        "resources": 2048,
+        "instances": 4096
+      },
+      {
+        "staged": true,
+        "constructorMs": 0.13200000000006185,
+        "totalWorkMs": 2.6603000000000065,
+        "maxDetailSliceMs": 0.5227999999999611,
+        "slices": 5,
+        "resources": 2048,
+        "instances": 4096
+      }
+    ],
+    [
+      {
+        "staged": false,
+        "constructorMs": 3.5149999999999864,
+        "totalWorkMs": 3.5149999999999864,
+        "maxDetailSliceMs": null,
+        "slices": 0,
+        "resources": 2048,
+        "instances": 4096
+      },
+      {
+        "staged": true,
+        "constructorMs": 0.23309999999992215,
+        "totalWorkMs": 3.4380999999997357,
+        "maxDetailSliceMs": 0.6059999999999945,
+        "slices": 6,
+        "resources": 2048,
+        "instances": 4096
+      }
+    ],
+    [
+      {
+        "staged": false,
+        "constructorMs": 3.919499999999971,
+        "totalWorkMs": 3.919499999999971,
+        "maxDetailSliceMs": null,
+        "slices": 0,
+        "resources": 2048,
+        "instances": 4096
+      },
+      {
+        "staged": true,
+        "constructorMs": 0.421799999999962,
+        "totalWorkMs": 3.4982999999997446,
+        "maxDetailSliceMs": 0.6336000000000013,
+        "slices": 6,
+        "resources": 2048,
+        "instances": 4096
+      }
+    ],
+    [
+      {
+        "staged": false,
+        "constructorMs": 3.2742000000000644,
+        "totalWorkMs": 3.2742000000000644,
+        "maxDetailSliceMs": null,
+        "slices": 0,
+        "resources": 2048,
+        "instances": 4096
+      },
+      {
+        "staged": true,
+        "constructorMs": 0.10749999999995907,
+        "totalWorkMs": 2.3273000000000366,
+        "maxDetailSliceMs": 0.5387000000000626,
+        "slices": 5,
+        "resources": 2048,
+        "instances": 4096
+      }
+    ],
+    [
+      {
+        "staged": false,
+        "constructorMs": 6.2087999999999965,
+        "totalWorkMs": 6.2087999999999965,
+        "maxDetailSliceMs": null,
+        "slices": 0,
+        "resources": 2048,
+        "instances": 4096
+      },
+      {
+        "staged": true,
+        "constructorMs": 0.205600000000004,
+        "totalWorkMs": 3.719200000000228,
+        "maxDetailSliceMs": 0.7832000000000789,
+        "slices": 6,
+        "resources": 2048,
+        "instances": 4096
+      }
+    ]
+  ]
+}

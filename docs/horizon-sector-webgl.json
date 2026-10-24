@@ -1,0 +1,132 @@
+{
+  "note": "Actual World, same meshes/camera/config. CPU submission throughput, not gameplay FPS. GPU samples are real render-pass timestamps; sampling clock advances to request each query. GPU readback is outside CPU timing.",
+  "backend": "WebGL",
+  "size": [
+    1920,
+    1080
+  ],
+  "position": [
+    -196,
+    49,
+    -833
+  ],
+  "seed": "benek1",
+  "near": 57,
+  "middle": 32,
+  "horizon": 82,
+  "sectors": {
+    "sectors": 24,
+    "bytes": 20160000,
+    "updateMs": 0,
+    "updates": 167
+  },
+  "preparationFailures": 0,
+  "errors": [],
+  "pixelParity": {
+    "maxDifference": 1,
+    "differentChannels": 29,
+    "channels": 921600
+  },
+  "reports": [
+    {
+      "batched": false,
+      "sweep": false,
+      "cpuMeanMs": 1.3789062481373549,
+      "cpuMedianMs": 1.2000000476837158,
+      "cpuP95Ms": 2.399999976158142,
+      "worldMeanMs": 0.049609377048909664,
+      "draws": 146,
+      "triangles": 521825,
+      "gpuSamples": [],
+      "gpuMeanMs": null
+    },
+    {
+      "batched": false,
+      "sweep": true,
+      "cpuMeanMs": 1.717578120995313,
+      "cpuMedianMs": 1.5,
+      "cpuP95Ms": 3,
+      "worldMeanMs": 0.047656253445893526,
+      "draws": 153.2421875,
+      "triangles": 571148.84375,
+      "gpuSamples": [],
+      "gpuMeanMs": null
+    },
+    {
+      "batched": true,
+      "sweep": false,
+      "cpuMeanMs": 1.0999999986961484,
+      "cpuMedianMs": 0.8999999761581421,
+      "cpuP95Ms": 2,
+      "worldMeanMs": 0.03359375149011612,
+      "draws": 131,
+      "triangles": 551137,
+      "gpuSamples": [],
+      "gpuMeanMs": null
+    },
+    {
+      "batched": true,
+      "sweep": true,
+      "cpuMeanMs": 1.1671874984167516,
+      "cpuMedianMs": 1,
+      "cpuP95Ms": 2.0999999046325684,
+      "worldMeanMs": 0.036328124813735485,
+      "draws": 137.1796875,
+      "triangles": 593286.84375,
+      "gpuSamples": [],
+      "gpuMeanMs": null
+    },
+    {
+      "batched": false,
+      "sweep": false,
+      "cpuMeanMs": 1.3089843774214387,
+      "cpuMedianMs": 1,
+      "cpuP95Ms": 2.600000023841858,
+      "worldMeanMs": 0.036328122951090336,
+      "draws": 146,
+      "triangles": 521825,
+      "gpuSamples": [],
+      "gpuMeanMs": null
+    },
+    {
+      "batched": false,
+      "sweep": true,
+      "cpuMeanMs": 2.289843750651926,
+      "cpuMedianMs": 2.200000047683716,
+      "cpuP95Ms": 3.6999999284744263,
+      "worldMeanMs": 0.06796874897554517,
+      "draws": 153.2421875,
+      "triangles": 571148.84375,
+      "gpuSamples": [
+        2.732448,
+        3.337088,
+        4.1034880000000005
+      ],
+      "gpuMeanMs": 3.3910080000000007
+    },
+    {
+      "batched": true,
+      "sweep": false,
+      "cpuMeanMs": 1.1003906233236194,
+      "cpuMedianMs": 0.8999999761581421,
+      "cpuP95Ms": 2.100000023841858,
+      "worldMeanMs": 0.035546877421438694,
+      "draws": 131,
+      "triangles": 551137,
+      "gpuSamples": [],
+      "gpuMeanMs": null
+    },
+    {
+      "batched": true,
+      "sweep": true,
+      "cpuMeanMs": 2.116796873509884,
+      "cpuMedianMs": 2,
+      "cpuP95Ms": 3.6999999284744263,
+      "worldMeanMs": 0.060546877793967724,
+      "draws": 137.1796875,
+      "triangles": 593286.84375,
+      "gpuSamples": [],
+      "gpuMeanMs": null
+    }
+  ]
+}

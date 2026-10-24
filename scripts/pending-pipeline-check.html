@@ -1,0 +1,127 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Pending WebGPU pipeline regression</title>
+  </head>
+  <body>
+    <canvas></canvas>
+    <pre id="status">Starting</pre>
+    <script type="module">
+      import * as THREE from "three/webgpu";
+      import { RenderPreparation } from "/src/core/RenderPreparation.ts";
+      import { installPendingPipelineGuard } from "/src/core/PendingPipelineGuard.ts";
+      const status = document.querySelector("#status"),
+        errors = [];
+      const guarded = new URLSearchParams(location.search).get("guard") !== "0";
+      try {
+        const renderer = new THREE.WebGPURenderer({
+          canvas: document.querySelector("canvas"),
+          logarithmicDepthBuffer: true,
+        });
+        await renderer.init();
+        renderer.setSize(320, 180);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        if (!renderer.backend.isWebGPUBackend)
+          throw new Error("Native WebGPU required for this regression");
+        if (guarded) installPendingPipelineGuard(renderer);
+        const scene = new THREE.Scene(),
+          camera = new THREE.PerspectiveCamera(60, 320 / 180, 0.1, 100);
+        camera.position.z = 5;
+        renderer.render(scene, camera);
+        const geometry = new THREE.BoxGeometry(),
+          material = new THREE.MeshBasicNodeMaterial({ color: 0x88bb55 });
+        const source = new THREE.InstancedMesh(geometry, material, 1),
+          visible = new THREE.InstancedMesh(geometry, material, 1);
+        source.setMatrixAt(0, new THREE.Matrix4());
+        visible.setMatrixAt(0, new THREE.Matrix4());
+        scene.add(source, visible);
+        const device = renderer.backend.device,
+          native = device.createRenderPipelineAsync;
+        device.addEventListener("uncapturederror", (event) =>
+          errors.push(event.error.message),
+        );
+        const trace = [],
+          backend = renderer.backend,
+          create = backend.createRenderPipeline,
+          draw = backend.draw;
+        backend.createRenderPipeline = function (object, promises) {
+          trace.push({
+            operation: "create",
+            async: promises !== null,
+            key: object.pipeline.cacheKey,
+          });
+          return create.call(this, object, promises);
+        };
+        backend.draw = function (object, info) {
+          trace.push({
+            operation: "draw",
+            native: !!this.get(object.pipeline).pipeline,
+            key: object.pipeline.cacheKey,
+          });
+          return draw.call(this, object, info);
+        };
+        let release;
+        const gate = new Promise((resolve) => (release = resolve));
+        let asyncCreates = 0;
+        const nativePromises = [];
+        // Hold actual native compilation completion so the cache-reuse race is reliable.
+        device.createRenderPipelineAsync = function (descriptor) {
+          asyncCreates++;
+          const promise = native
+            .call(this, descriptor)
+            .then(async (pipeline) => {
+              await gate;
+              return pipeline;
+            });
+          nativePromises.push(promise);
+          return promise;
+        };
+        const prep = new RenderPreparation(renderer, scene, camera);
+        prep.enqueue(source);
+        prep.update();
+        // Clearing a streaming queue reveals its old mesh before native compilation
+        // finishes (e.g. a world/settings change during preparation).
+        prep.clear();
+        let during = null;
+        try {
+          renderer.render(scene, camera);
+        } catch (error) {
+          during = String(error);
+        }
+        release();
+        device.createRenderPipelineAsync = native;
+        await Promise.all(nativePromises);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        for (let i = 0; i < 200 && prep.pending; i++)
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        let after = null;
+        try {
+          renderer.render(scene, camera);
+          await device.queue.onSubmittedWorkDone();
+        } catch (error) {
+          after = String(error);
+        }
+        status.textContent = JSON.stringify(
+          {
+            guarded,
+            asyncCreates,
+            during,
+            after,
+            pending: prep.pending,
+            preparationFailures: prep.failures,
+            errors,
+            trace,
+          },
+          null,
+          2,
+        );
+        prep.dispose();
+        geometry.dispose();
+        material.dispose();
+        renderer.dispose();
+      } catch (error) {
+        status.textContent = JSON.stringify({ error: String(error), errors });
+      }
+    </script>
+  </body>
+</html>

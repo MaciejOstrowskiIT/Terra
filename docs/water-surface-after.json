@@ -1,0 +1,15 @@
+{
+  "label": "after",
+  "backend": "WebGPU",
+  "width": 1920,
+  "height": 1080,
+  "frames": 2873,
+  "fps": 239.41267645539344,
+  "cpuSubmitMs": 0.2242951633371711,
+  "gpuMs": 0.06821093877551014,
+  "gpuSamples": 49,
+  "p99Ms": 4.300000000001091,
+  "draws": 3,
+  "triangles": 15486,
+  "waterVertices": 8055
+}

@@ -1,0 +1,55 @@
+{
+  "type": "Lifecycle and CPU-work check; task-driven, not FPS or frame intervals; excludes gameplay physics/UI",
+  "backend": "WebGPU",
+  "seed": "alpine-asasd",
+  "renderDistance": 64,
+  "detailDistance": 6,
+  "travelMeters": 718,
+  "steps": 15828,
+  "startupSteps": 14792,
+  "settlingSteps": 674,
+  "maxQueue": 511,
+  "initial": {
+    "near": 121,
+    "horizon": 260,
+    "regional": {
+      "batches": 113,
+      "sources": 317,
+      "instances": 4478,
+      "rebuildMs": 0,
+      "rebuilt": 153
+    }
+  },
+  "final": {
+    "near": 121,
+    "horizon": 266,
+    "regional": {
+      "batches": 15,
+      "sources": 23,
+      "instances": 178,
+      "rebuildMs": 0,
+      "rebuilt": 267
+    },
+    "regionalPool": {
+      "created": 124,
+      "reused": 143,
+      "evicted": 0,
+      "active": 15,
+      "idle": 109,
+      "bytes": 9650176,
+      "idleBytes": 8482816
+    }
+  },
+  "travelCPU": {
+    "mean": 2.1830555544959176,
+    "p95": 8.5,
+    "p99": 12.899999976158142,
+    "max": 29.700000047683716
+  },
+  "streamWork": {
+    "p95": 0.3999999761581421,
+    "max": 1.7999999523162842
+  },
+  "failures": 0,
+  "errors": []
+}

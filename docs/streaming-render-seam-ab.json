@@ -1,0 +1,323 @@
+{
+  "note": "Real World renderer CPU submission throughput, no gameplay FPS claim. GPU completion and task yields outside timing. Detailed probes add overhead; nested operation times overlap and include warmup.",
+  "sharedUniforms": true,
+  "backend": "WebGPU",
+  "size": [
+    1920,
+    1080
+  ],
+  "seed": "benek1",
+  "position": [
+    -196,
+    49,
+    -833
+  ],
+  "chunks": 57,
+  "middle": 32,
+  "horizon": 82,
+  "regional": {
+    "batches": 107,
+    "sources": 348,
+    "instances": 10550,
+    "rebuildMs": 0,
+    "rebuilt": 114
+  },
+  "startupSteps": 733,
+  "preparationFailures": 0,
+  "pixelParity": {
+    "size": [
+      640,
+      360
+    ],
+    "maxChannelDifference": 0,
+    "differentChannels": 0,
+    "channels": 921600
+  },
+  "errors": [],
+  "reports": [
+    {
+      "shared": true,
+      "legacySeamUploads": true,
+      "sweep": false,
+      "detailed": false,
+      "cpuMeanMs": 0.9164062500931323,
+      "cpuMedianMs": 0.8999999761581421,
+      "cpuP95Ms": 1.2000000476837158,
+      "draws": 132,
+      "triangles": 532726,
+      "operations": null
+    },
+    {
+      "shared": true,
+      "legacySeamUploads": true,
+      "sweep": true,
+      "detailed": false,
+      "cpuMeanMs": 0.9972656252793968,
+      "cpuMedianMs": 1,
+      "cpuP95Ms": 1.2000000476837158,
+      "draws": 137.578125,
+      "triangles": 571401.2578125,
+      "operations": null
+    },
+    {
+      "shared": true,
+      "legacySeamUploads": false,
+      "sweep": false,
+      "detailed": false,
+      "cpuMeanMs": 0.6871093716472387,
+      "cpuMedianMs": 0.6999999284744263,
+      "cpuP95Ms": 1.0999999046325684,
+      "draws": 132,
+      "triangles": 532726,
+      "operations": null
+    },
+    {
+      "shared": true,
+      "legacySeamUploads": false,
+      "sweep": true,
+      "detailed": false,
+      "cpuMeanMs": 0.7734375018626451,
+      "cpuMedianMs": 0.7999999523162842,
+      "cpuP95Ms": 1,
+      "draws": 137.578125,
+      "triangles": 571401.2578125,
+      "operations": null
+    },
+    {
+      "shared": true,
+      "legacySeamUploads": true,
+      "sweep": false,
+      "detailed": false,
+      "cpuMeanMs": 0.8667968749068677,
+      "cpuMedianMs": 0.8999999761581421,
+      "cpuP95Ms": 1.100000023841858,
+      "draws": 132,
+      "triangles": 532726,
+      "operations": null
+    },
+    {
+      "shared": true,
+      "legacySeamUploads": true,
+      "sweep": true,
+      "detailed": false,
+      "cpuMeanMs": 1.0093750008381903,
+      "cpuMedianMs": 1,
+      "cpuP95Ms": 1.5,
+      "draws": 137.578125,
+      "triangles": 571401.2578125,
+      "operations": null
+    },
+    {
+      "shared": true,
+      "legacySeamUploads": false,
+      "sweep": false,
+      "detailed": false,
+      "cpuMeanMs": 0.5949218762107193,
+      "cpuMedianMs": 0.6000000238418579,
+      "cpuP95Ms": 0.8000000715255737,
+      "draws": 132,
+      "triangles": 532726,
+      "operations": null
+    },
+    {
+      "shared": true,
+      "legacySeamUploads": false,
+      "sweep": true,
+      "detailed": false,
+      "cpuMeanMs": 0.8457031263969839,
+      "cpuMedianMs": 0.7999999523162842,
+      "cpuP95Ms": 1.399999976158142,
+      "draws": 137.578125,
+      "triangles": 571401.2578125,
+      "operations": null
+    },
+    {
+      "shared": true,
+      "legacySeamUploads": true,
+      "sweep": false,
+      "detailed": true,
+      "cpuMeanMs": 1.3253906262107193,
+      "cpuMedianMs": 1.2999999523162842,
+      "cpuP95Ms": 1.600000023841858,
+      "draws": 132,
+      "triangles": 532726,
+      "operations": {
+        "project/cull": {
+          "ms": 109.9000016450882,
+          "calls": 128512
+        },
+        "material monitor": {
+          "ms": 5.300000071525574,
+          "calls": 33792
+        },
+        "geometry": {
+          "ms": 85.3000009059906,
+          "calls": 33792
+        },
+        "node updates": {
+          "ms": 43.299999356269836,
+          "calls": 33792
+        },
+        "bindings": {
+          "ms": 33.40000140666962,
+          "calls": 33792
+        },
+        "pipeline": {
+          "ms": 11.00000011920929,
+          "calls": 33792
+        },
+        "backend draw": {
+          "ms": 35.39999961853027,
+          "calls": 33792
+        },
+        "uniform upload": {
+          "ms": 3.1000001430511475,
+          "calls": 4366
+        },
+        "attribute upload": {
+          "ms": 53.60000014305115,
+          "calls": 1024
+        }
+      }
+    },
+    {
+      "shared": true,
+      "legacySeamUploads": true,
+      "sweep": true,
+      "detailed": true,
+      "cpuMeanMs": 1.2949218777939677,
+      "cpuMedianMs": 1.2999999523162842,
+      "cpuP95Ms": 1.600000023841858,
+      "draws": 137.578125,
+      "triangles": 571401.2578125,
+      "operations": {
+        "project/cull": {
+          "ms": 99.10000324249268,
+          "calls": 128512
+        },
+        "material monitor": {
+          "ms": 4.299999713897705,
+          "calls": 35220
+        },
+        "geometry": {
+          "ms": 77.39999890327454,
+          "calls": 35220
+        },
+        "node updates": {
+          "ms": 37.30000030994415,
+          "calls": 35220
+        },
+        "uniform upload": {
+          "ms": 20.999999165534973,
+          "calls": 47540
+        },
+        "bindings": {
+          "ms": 57.299999475479126,
+          "calls": 35220
+        },
+        "pipeline": {
+          "ms": 10.300000429153442,
+          "calls": 35220
+        },
+        "backend draw": {
+          "ms": 35.799999952316284,
+          "calls": 35220
+        },
+        "attribute upload": {
+          "ms": 47.90000009536743,
+          "calls": 1024
+        }
+      }
+    },
+    {
+      "shared": true,
+      "legacySeamUploads": false,
+      "sweep": false,
+      "detailed": true,
+      "cpuMeanMs": 1.0093750013038516,
+      "cpuMedianMs": 1,
+      "cpuP95Ms": 1.3000000715255737,
+      "draws": 132,
+      "triangles": 532726,
+      "operations": {
+        "project/cull": {
+          "ms": 99.60000157356262,
+          "calls": 128512
+        },
+        "material monitor": {
+          "ms": 4.699999690055847,
+          "calls": 33792
+        },
+        "geometry": {
+          "ms": 26.399999976158142,
+          "calls": 33792
+        },
+        "node updates": {
+          "ms": 40.700000643730164,
+          "calls": 33792
+        },
+        "bindings": {
+          "ms": 27.30000078678131,
+          "calls": 33792
+        },
+        "pipeline": {
+          "ms": 11.000000357627869,
+          "calls": 33792
+        },
+        "backend draw": {
+          "ms": 40.499998331069946,
+          "calls": 33792
+        },
+        "uniform upload": {
+          "ms": 1.7000000476837158,
+          "calls": 4366
+        }
+      }
+    },
+    {
+      "shared": true,
+      "legacySeamUploads": false,
+      "sweep": true,
+      "detailed": true,
+      "cpuMeanMs": 1.3082031235098839,
+      "cpuMedianMs": 1.2999999523162842,
+      "cpuP95Ms": 2,
+      "draws": 137.578125,
+      "triangles": 571401.2578125,
+      "operations": {
+        "project/cull": {
+          "ms": 111.89999842643738,
+          "calls": 128512
+        },
+        "material monitor": {
+          "ms": 6.09999942779541,
+          "calls": 35220
+        },
+        "geometry": {
+          "ms": 33.70000100135803,
+          "calls": 35220
+        },
+        "node updates": {
+          "ms": 50.00000035762787,
+          "calls": 35220
+        },
+        "uniform upload": {
+          "ms": 27.999999046325684,
+          "calls": 47540
+        },
+        "bindings": {
+          "ms": 70.4999988079071,
+          "calls": 35220
+        },
+        "pipeline": {
+          "ms": 10.40000033378601,
+          "calls": 35220
+        },
+        "backend draw": {
+          "ms": 42.79999816417694,
+          "calls": 35220
+        }
+      }
+    }
+  ]
+}

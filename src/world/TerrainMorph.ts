@@ -42,7 +42,12 @@ export class TerrainMorph {
         z = attribute.getZ(i),
         target = attribute.getY(i),
         offset = target - sample(current, ownN, x, z);
-      this.from[i] = sample(previous, n, x, z) + offset;
+      // Shared LOD edges remain anchored; the transition strip follows these
+      // vertices while only the interior morphs. Equal-LOD neighbors cannot tear.
+      this.from[i] =
+        x === 0 || z === 0 || x === size || z === size
+          ? target
+          : sample(previous, n, x, z) + offset;
       this.target[i] = target;
       attribute.setY(i, this.from[i]);
     }

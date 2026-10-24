@@ -1,9 +1,12 @@
 import * as THREE from "three/webgpu";
-import { attribute, uniform } from "three/tsl";
+import { attribute, renderGroup, uniform } from "three/tsl";
 import { terrainMaterial } from "./SurfaceMaterials";
 import { distantTerrainIndices, HORIZON_SPAN } from "./DistantTerrainData";
 import { profiler } from "../profiling/PerformanceProfiler";
 import { DistantVegetation } from "./DistantVegetation";
+import { freezeWorldTransforms } from "./StaticWorldTransforms";
+import { DistantTerrainBatches } from "./DistantTerrainBatches";
+import type { StreamingBudget } from "../core/StreamingBudget";
 import type {
   ChunkData,
   ChunkRequest,
@@ -16,13 +19,15 @@ interface Patch {
   mesh: THREE.Mesh;
   geometry: THREE.BufferGeometry;
   data: ChunkData;
+  surfaceIndices: Uint32Array;
 }
 /** Independent horizon: bounded coarse heightfields, one worker, no gameplay entities. */
 export class DistantTerrain {
   readonly vegetation: DistantVegetation;
   readonly patches = new Map<string, Patch>();
   readonly material = terrainMaterial();
-  private clock = uniform(0);
+  readonly batches: DistantTerrainBatches;
+  private clock = uniform(0).setGroup(renderGroup);
   private worker: Worker;
   private queue: { x: number; z: number; key: string }[] = [];
   private ready: ChunkResponse[] = [];
@@ -36,11 +41,19 @@ export class DistantTerrain {
   private failures = 0;
   private running: ChunkRequest | null = null;
   generationMs = 0;
+  surfaceRevision = 0;
+  streamingBudget?: StreamingBudget;
   error = "";
   constructor(
     private scene: THREE.Scene,
     private config: WorldConfig,
   ) {
+    this.batches = new DistantTerrainBatches(
+      scene,
+      config.chunkSize * HORIZON_SPAN,
+      this.material,
+    );
+    this.batches.setEnabled(true);
     this.vegetation = new DistantVegetation(scene, config);
     this.material.alphaHash = true;
     this.material.opacityNode = this.clock
@@ -91,6 +104,7 @@ export class DistantTerrain {
     coverage: Iterable<string>,
     revision: number,
   ): void {
+    const streamingStart = performance.now();
     this.clock.value = performance.now() / 1000;
     if (revision !== this.coverageRevision) {
       this.coverageRevision = revision;
@@ -160,14 +174,18 @@ export class DistantTerrain {
       );
     }
     // Bound attachment and retirement work; no synchronous world-wide rebuilding.
-    const response = this.ready.shift();
+    const response =
+      this.ready.length &&
+      (!this.streamingBudget || this.streamingBudget.permit("horizon"))
+        ? this.ready.shift()
+        : undefined;
     if (response?.data && this.wanted.has(`${response.x},${response.z}`)) {
       this.generationMs = response.generationMs ?? 0;
       this.vegetation.stats.generationMs = response.forestGenerationMs ?? 0;
       const patch = this.createPatch(response.x, response.z, response.data);
       this.mask(patch);
       this.patches.set(`${patch.x},${patch.z}`, patch);
-      this.scene.add(patch.mesh);
+      this.batches.add(`${patch.x},${patch.z}`, patch.x, patch.z, patch.mesh);
       this.vegetation.attach(
         `${patch.x},${patch.z}`,
         patch.mesh.position.x,
@@ -182,9 +200,11 @@ export class DistantTerrain {
       if (!key) break;
       const patch = this.patches.get(key);
       if (patch && !this.wanted.has(key)) {
+        this.batches.remove(key);
         patch.mesh.removeFromParent();
         patch.geometry.dispose();
         this.patches.delete(key);
+        this.surfaceRevision++;
         this.vegetation.remove(key);
       }
     }
@@ -201,26 +221,26 @@ export class DistantTerrain {
         this.worker.postMessage(this.running);
       }
     }
+    this.batches.flush();
+    profiler.setCounter("horizon.sectors", this.batches.stats.sectors);
+    profiler.setCounter("horizon.batchBytes", this.batches.stats.bytes);
+    profiler.setCounter("horizon.batchUpdateMs", this.batches.stats.updateMs);
     profiler.setCounter("horizon.patches", this.patches.size);
     profiler.setCounter("horizon.queued", this.queued);
     profiler.setCounter("horizon.generationMs", this.generationMs);
+    this.streamingBudget?.charge(streamingStart);
   }
   private createPatch(x: number, z: number, data: ChunkData): Patch {
     const base = data.positions.length / 3,
-      positions = new Float32Array(data.positions.length * 2),
+      positions = data.positions.slice(),
       normals = new Float32Array(positions.length),
       colors = new Float32Array(positions.length);
     positions.set(data.positions);
-    positions.set(data.positions, data.positions.length);
     normals.set(data.normals);
-    normals.set(data.normals, data.normals.length);
     colors.set(data.colors);
-    colors.set(data.colors, data.colors.length);
-    for (let i = base; i < base * 2; i++)
-      positions[i * 3 + 1] -= this.config.chunkSize;
     const geometry = new THREE.BufferGeometry();
     geometry.setIndex(
-      new THREE.BufferAttribute(new Uint32Array(32 * 32 * 30), 1),
+      new THREE.BufferAttribute(new Uint32Array(32 * 32 * 6), 1),
     );
     for (const [name, array] of [
       ["position", positions],
@@ -232,7 +252,7 @@ export class DistantTerrain {
     geometry.setAttribute(
       "streamBirth",
       new THREE.BufferAttribute(
-        new Float32Array(base * 2).fill(this.clock.value),
+        new Float32Array(base).fill(this.clock.value),
         1,
       ),
     );
@@ -246,14 +266,18 @@ export class DistantTerrain {
     mesh.updateMatrix();
     mesh.matrixAutoUpdate = false;
     mesh.name = "Distant terrain heightfield";
-    return { x, z, mesh, geometry, data };
+    freezeWorldTransforms(mesh);
+    return { x, z, mesh, geometry, data, surfaceIndices: data.indices };
   }
   private mask(patch: Patch): void {
     const indices = distantTerrainIndices(patch.x, patch.z, this.covered);
+    patch.surfaceIndices = indices;
+    this.surfaceRevision++;
     patch.geometry.index!.array.set(indices);
     patch.geometry.index!.needsUpdate = true;
     patch.geometry.setDrawRange(0, indices.length);
     patch.mesh.visible = indices.length > 0;
+    this.batches.changed(`${patch.x},${patch.z}`);
   }
   applyAppearance(): void {
     this.material.wireframe = this.config.wireframe;
@@ -289,6 +313,8 @@ export class DistantTerrain {
     };
   }
   reset(): void {
+    this.surfaceRevision++;
+    this.batches.clear();
     this.vegetation.clear();
     this.epoch++;
     this.signature = "";
@@ -308,6 +334,7 @@ export class DistantTerrain {
     this.patches.clear();
   }
   dispose(): void {
+    this.batches.clear();
     this.vegetation.dispose();
     this.epoch++;
     this.running = null;

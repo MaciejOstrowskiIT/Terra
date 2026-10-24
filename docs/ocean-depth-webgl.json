@@ -1,0 +1,15 @@
+{
+  "depth": "log",
+  "backend": "WebGL 2",
+  "frames": 2860,
+  "cpuMs": 0.22363636239425286,
+  "gpuMs": 0.9494210612244898,
+  "samples": 49,
+  "p99Ms": 4.5,
+  "draws": 3,
+  "triangles": 6403,
+  "width": 1920,
+  "height": 1080,
+  "near": 0.06,
+  "far": 24000
+}

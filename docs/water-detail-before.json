@@ -1,0 +1,15 @@
+{
+  "label": "texture-before",
+  "backend": "WebGPU",
+  "width": 1920,
+  "height": 1080,
+  "frames": 2875,
+  "fps": 239.573351110372,
+  "cpuSubmitMs": 0.3034086974600087,
+  "gpuMs": 0.09763526530612242,
+  "gpuSamples": 49,
+  "p99Ms": 4.400000000001455,
+  "draws": 3,
+  "triangles": 15486,
+  "waterVertices": 8055
+}

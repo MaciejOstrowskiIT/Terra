@@ -1,0 +1,142 @@
+<!doctype html><html><head><meta charset="utf-8"><title>World render submission benchmark</title></head>
+<body style="margin:0;background:#123;color:white"><canvas></canvas><pre id="status" style="position:fixed;top:0;left:0;background:#123e;max-width:800px;white-space:pre-wrap"></pre>
+<script type="module">
+import * as THREE from 'three/webgpu';
+import { createRenderer } from '/src/core/Renderer.ts';
+import { World } from '/src/world/World.ts';
+import { defaultConfig } from '/src/world/types.ts';
+import { RenderPreparation } from '/src/core/RenderPreparation.ts';
+import { objectGroup, renderGroup, time } from 'three/tsl';
+import { waterSky } from '/src/world/WaterSurfaceDetail.ts';
+const q = new URLSearchParams(location.search);
+const status = document.querySelector('#status');
+const errors=[];
+let phaseLabel='startup';
+window.addEventListener('unhandledrejection',event=>errors.push(String(event.reason)));
+const logError=console.error;
+console.error=(...args)=>{errors.push(args.map(String).join(' ').slice(0,4000));logError(...args);};
+try {
+ const renderer = await createRenderer(document.querySelector('canvas'));
+ renderer.backend.device?.addEventListener('uncapturederror',event=>errors.push(event.error.message));
+ renderer.setPixelRatio(1); renderer.setSize(1920,1080);
+ const config = {...defaultConfig,seed:'benek1',generatorVersion:2,waterVersion:5,
+   renderDistance:32,detailDistance:4,adaptiveQuality:false};
+ const scene = new THREE.Scene();
+ const camera = new THREE.PerspectiveCamera(62,1920/1080,0.06,24000);
+ camera.position.set(-196,49,-833); camera.lookAt(250,0,-640);
+ const base = camera.quaternion.clone(), yaw = new THREE.Quaternion();
+ const world = new World(scene,config); world.distant.vegetation.adaptive=false;
+ const shared = q.get('uniforms') !== 'object';
+ const sharedNodes=[...Object.values(waterSky),
+     world.chunks.detailResources.fadeStart,world.chunks.detailResources.fadeEnd,
+     world.distant.clock,world.distant.vegetation.clock,world.distant.vegetation.density,
+     world.distant.vegetation.reach,world.distant.vegetation.nearEnd];
+ const programKeys=new Map();
+ function configureSharing(enabled,refresh=false){
+   for(const node of sharedNodes)node.setGroup(enabled?renderGroup:objectGroup);
+   if(refresh){
+     const materials=new Set();scene.traverse(o=>{if(o.isMesh)for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);});
+     for(const m of materials){
+       if(!programKeys.has(m))programKeys.set(m,m.customProgramCacheKey.bind(m));
+       const original=programKeys.get(m);
+       m.customProgramCacheKey=()=>`${original()}:benchmark-sharing-${enabled}`;
+       m.needsUpdate=true;
+     }
+   }
+ }
+ configureSharing(shared);
+ const preparation = new RenderPreparation(renderer,scene,camera);
+ preparation.streamingBudget=world.streaming;
+ world.chunks.prepareDecorations = root => preparation.enqueue(root);
+ const yieldTask = () => new Promise(resolve => {
+   const channel=new MessageChannel();channel.port1.onmessage=()=>{
+     channel.port1.close();channel.port2.close();resolve();};channel.port2.postMessage(0);
+ });
+ const flushGPU=async()=>{if(renderer.backend.device) await renderer.backend.device.queue.onSubmittedWorkDone();};
+ let stable=0,steps=0;
+ const started=performance.now();
+ while(stable<40){
+   world.update(camera,12); preparation.update();renderer.info.reset();renderer.render(scene,camera);
+   stable=(!world.chunks.queued&&!world.distant.queued&&!preparation.pending)?stable+1:0;
+   if(++steps%32===0){status.textContent=`Preparing real world: ${steps} steps, ${world.chunks.queued+world.distant.queued+preparation.pending} queued`;await flushGPU();}
+   if(performance.now()-started>120000)throw Error('World did not settle');
+   await yieldTask();
+ }
+ const operations={},undo=[];
+ const seamAB=q.has('seamAB'), seamStatic=world.seams.mesh.geometry;
+ const seamDynamic=seamAB?seamStatic.clone():null;
+ if(seamDynamic){for(const a of Object.values(seamDynamic.attributes))a.setUsage(THREE.DynamicDrawUsage);seamDynamic.index.setUsage(THREE.DynamicDrawUsage);}
+ function probe(target,key,label){
+   if(!target||typeof target[key]!=='function')return;
+   const original=target[key],owned=Object.hasOwn(target,key);
+   target[key]=function(...args){const start=performance.now();try{return original.apply(this,args);}
+     finally{const row=operations[label]??={ms:0,calls:0};row.ms+=performance.now()-start;row.calls++;}};
+   undo.push(()=>{if(owned)target[key]=original;else delete target[key];});
+ }
+ const reports=[];
+ const paired=q.has('ab')||seamAB,passes=paired?12:4;
+ for(let pass=0;pass<passes;pass++){
+   phaseLabel=`pass ${pass}`;
+   status.textContent=`Measuring renderer: phase ${pass+1}/${passes}`;
+   const sweep=pass%2===1, detailed=pass>=(paired?8:2);
+   const phaseSharing=paired&&!seamAB?Math.floor(pass/2)%2===1:shared;
+   const legacySeamUploads=seamAB&&Math.floor(pass/2)%2===0;
+   if(seamAB)world.seams.mesh.geometry=legacySeamUploads?seamDynamic:seamStatic;
+   if(paired&&!seamAB)configureSharing(phaseSharing,true);
+   if(pass===(paired?8:2)){
+     for(const [target,key,label] of [
+       [renderer,'_projectObject','project/cull'],[renderer,'_renderObjectDirect','render object'],
+       [renderer._nodes,'needsRefresh','material monitor'],[renderer._nodes,'updateForRender','node updates'],
+       [renderer._bindings,'updateForRender','bindings'],[renderer._geometries,'updateForRender','geometry'],
+       [renderer._pipelines,'updateForRender','pipeline'],[renderer.backend,'draw','backend draw'],
+       [renderer.backend,'updateBinding','uniform upload'],[renderer.backend,'updateAttribute','attribute upload'],
+     ])probe(target,key,label);
+   }
+   const rows=[];for(const key of Object.keys(operations))delete operations[key];
+   for(let i=-64;i<256;i++){
+     if(i===0)for(const key of Object.keys(operations))delete operations[key];
+     phaseLabel=`pass ${pass} / frame ${i}`;
+     camera.quaternion.copy(base);
+     if(sweep)camera.quaternion.multiply(yaw.setFromAxisAngle(THREE.Object3D.DEFAULT_UP,Math.sin((i<0?(i+64)*255/63:i)/255*Math.PI*2)*0.6));
+     camera.updateMatrixWorld();world.update(camera,12);preparation.update();renderer.info.reset();
+     const start=performance.now();renderer.render(scene,camera);const cpu=performance.now()-start;
+     if(i>=0)rows.push({cpu,draws:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles});
+     if(i%32===31)await yieldTask();
+   }
+   await flushGPU();
+   const mean=key=>rows.reduce((s,r)=>s+r[key],0)/rows.length;
+   const sorted=rows.map(r=>r.cpu).sort((a,b)=>a-b);
+   reports.push({shared:phaseSharing,legacySeamUploads,sweep,detailed,cpuMeanMs:mean('cpu'),cpuMedianMs:sorted[128],cpuP95Ms:sorted[243],draws:mean('draws'),triangles:mean('triangles'),
+     operations:detailed?structuredClone(operations):null});
+ }
+ for(const restore of undo)restore();
+ world.seams.mesh.geometry=seamStatic;seamDynamic?.dispose();
+ // Pixel parity uses a fixed shader clock after the performance measurement.
+ // Keep the identical meshes/camera; only change the uniform buffer frequency.
+ const parityTarget=new THREE.RenderTarget(640,360);
+ camera.quaternion.copy(base);camera.updateMatrixWorld();
+ time.onRenderUpdate(()=>123);
+ const pixels=[];
+ for(const enabled of [false,true]){
+   configureSharing(enabled,true);
+   renderer.setRenderTarget(parityTarget);
+   for(let i=0;i<3;i++){
+     world.update(camera,12);world.distant.clock.value=1000;world.distant.vegetation.clock.value=1000;
+     renderer.render(scene,camera);
+   }
+   pixels.push(await renderer.readRenderTargetPixelsAsync(parityTarget,0,0,640,360));
+ }
+ renderer.setRenderTarget(null);parityTarget.dispose();
+ let maxChannelDifference=0,differentChannels=0;
+ for(let i=0;i<pixels[0].length;i++){
+   const difference=Math.abs(pixels[0][i]-pixels[1][i]);maxChannelDifference=Math.max(maxChannelDifference,difference);
+   if(difference)differentChannels++;
+ }
+ const pixelParity={size:[640,360],maxChannelDifference,differentChannels,channels:pixels[0].length};
+ status.textContent=JSON.stringify({note:'Real World renderer CPU submission throughput, no gameplay FPS claim. GPU completion and task yields outside timing. Detailed probes add overhead; nested operation times overlap and include warmup.',
+   sharedUniforms:shared,backend:renderer.backend.isWebGPUBackend?'WebGPU':'WebGL',size:[1920,1080],seed:config.seed,position:camera.position.toArray(),
+   chunks:world.chunks.chunks.size,middle:world.chunks.distantChunks.size,horizon:world.distant.patches.size,regional:world.chunks.regional.stats,
+   startupSteps:steps,preparationFailures:preparation.failures,pixelParity,errors,reports},null,2);
+ renderer.setAnimationLoop(null);
+} catch(error){await new Promise(resolve=>setTimeout(resolve,100));status.textContent=JSON.stringify({error:String(error),phaseLabel,stack:error.stack,errors});}
+</script></body></html>

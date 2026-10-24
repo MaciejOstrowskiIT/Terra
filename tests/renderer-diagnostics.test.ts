@@ -4,6 +4,36 @@ import { PerformanceProfiler } from "../src/profiling/PerformanceProfiler";
 import { RendererDiagnostics } from "../src/profiling/RendererDiagnostics";
 
 describe("renderer initialization diagnostics", () => {
+  it("separates uniform uploads from geometry uploads only during detailed capture", () => {
+    let time = 0;
+    const p = new PerformanceProfiler(() => time);
+    p.enabled = p.detailed = true;
+    const backend = {
+      updateBinding(binding: { buffer: Float32Array }) {
+        time += 5;
+        return binding.buffer.length;
+      },
+    };
+    const original = backend.updateBinding;
+    const d = new RendererDiagnostics(
+      { backend } as unknown as WebGPURenderer,
+      p,
+    );
+    d.install();
+    expect(backend.updateBinding({ buffer: new Float32Array(16) })).toBe(16);
+    expect(p.counters.get("render.uniforms.upload.calls")).toBe(1);
+    expect(p.counters.has("render.attributes.upload.calls")).toBe(false);
+    expect(d.slow.at(0)).toMatchObject({
+      operation: "uniforms.upload",
+      bytes: 64,
+      duration: 5,
+    });
+    p.recording = false;
+    backend.updateBinding({ buffer: new Float32Array(16) });
+    expect(p.counters.get("render.uniforms.upload.calls")).toBe(1);
+    d.dispose();
+    expect(backend.updateBinding).toBe(original);
+  });
   it("attributes actual shader-build work, returns results and restores all methods", () => {
     let time = 0;
     const p = new PerformanceProfiler(() => time);

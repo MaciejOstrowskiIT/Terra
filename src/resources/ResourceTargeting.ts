@@ -3,6 +3,7 @@ import * as THREE from "three/webgpu";
 import { PLAYER_QUERY, type PhysicsWorld } from "../physics/PhysicsWorld";
 import type { TerrainPhysicsManager } from "../physics/TerrainPhysicsManager";
 import { type TerrainChunk, type ChunkResource } from "../world/TerrainChunk";
+import { profiler } from "../profiling/PerformanceProfiler";
 
 export interface HarvestChunk {
   readonly group: THREE.Group;
@@ -13,6 +14,10 @@ export interface HarvestChunk {
   ): ChunkResource | undefined;
   hideResource(id: string): boolean;
   setResourceReaction(id: string, amount: number): void;
+  raycastResources?(
+    raycaster: THREE.Raycaster,
+    hits: THREE.Intersection[],
+  ): number;
 }
 export interface HarvestTarget {
   resource: ChunkResource;
@@ -33,6 +38,22 @@ export class ResourceTargeting {
   private owners = new Map<THREE.Object3D, HarvestChunk>();
   extras: () => Iterable<HarvestChunk> = () => [];
   private ray: RAPIER.Ray;
+  private candidates = 0;
+  private population = 0;
+  private collect(chunk: HarvestChunk): void {
+    this.meshes.length = 0;
+    for (const mesh of chunk.resourceMeshes) {
+      this.meshes.push(mesh);
+      this.owners.set(mesh, chunk);
+      this.population += mesh.count;
+    }
+    if (chunk.raycastResources)
+      this.candidates += chunk.raycastResources(this.raycaster, this.hits);
+    else {
+      this.raycaster.intersectObjects(this.meshes, false, this.hits);
+      for (const mesh of this.meshes) this.candidates += mesh.count;
+    }
+  }
   constructor(
     private camera: THREE.PerspectiveCamera,
     private physics: PhysicsWorld,
@@ -70,18 +91,14 @@ export class ResourceTargeting {
       ) {
         const chunk = this.chunks.get(`${x},${z}`);
         if (!chunk) continue;
-        for (const mesh of chunk.resourceMeshes) {
-          this.meshes.push(mesh);
-          this.owners.set(mesh, chunk);
-        }
+        this.collect(chunk);
       }
     }
-    for (const chunk of this.extras())
-      for (const mesh of chunk.resourceMeshes) {
-        this.meshes.push(mesh);
-        this.owners.set(mesh, chunk);
-      }
-    this.raycaster.intersectObjects(this.meshes, false, this.hits);
+    for (const chunk of this.extras()) this.collect(chunk);
+    this.hits.sort((a, b) => a.distance - b.distance);
+    profiler.setCounter("targeting.raycastCandidates", this.candidates);
+    profiler.setCounter("targeting.instancePopulation", this.population);
+    this.candidates = this.population = 0;
     const solid = this.physics.world.castRay(
       this.ray,
       this.reach,

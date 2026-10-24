@@ -1,0 +1,203 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Dense forest batching A/B</title>
+  </head>
+  <body style="margin: 0; background: #111; color: white">
+    <canvas></canvas>
+    <pre
+      id="status"
+      style="
+        position: fixed;
+        top: 0;
+        left: 0;
+        background: #111d;
+        white-space: pre-wrap;
+        max-width: 600px;
+      "
+    ></pre>
+    <button id="capture" style="position: fixed; right: 12px; top: 12px">
+      Hide metrics
+    </button>
+    <script type="module">
+      import * as THREE from "three/webgpu";
+      import {
+        TerrainChunk,
+        DetailResources,
+      } from "/src/world/TerrainChunk.ts";
+      import { Sky } from "/src/world/Sky.ts";
+      import { createRenderer } from "/src/core/Renderer.ts";
+      import { RendererMetricsCollector } from "/src/profiling/RendererMetrics.ts";
+      import { seededRandom } from "/src/utils/SeededRandom.ts";
+      import { RegionalVegetationBatches } from "/src/world/RegionalVegetationBatches.ts";
+      const renderer = await createRenderer(document.querySelector("canvas"));
+      renderer.setPixelRatio(1);
+      renderer.setSize(2560, 1305);
+      renderer.domElement.style = "width:100vw;height:100vh";
+      const camera = new THREE.PerspectiveCamera(65, 2560 / 1305, 0.1, 30000);
+      camera.position.set(180, 300, 620);
+      camera.lookAt(0, 30, 0);
+      const resources = new DetailResources();
+      resources.updateFade(10000, true);
+      const terrain = new THREE.MeshStandardNodeMaterial({
+          color: "#8a9a65",
+          roughness: 1,
+        }),
+        before = new THREE.Scene(),
+        after = new THREE.Scene(),
+        sky0 = new Sky(before),
+        sky1 = new Sky(after);
+      sky0.update(camera, 9);
+      sky1.update(camera, 9);
+      const regional = new RegionalVegetationBatches(after, 128, () => {});
+      const species = ["pine", "oak", "birch", "autumn"],
+        chunks = [],
+        oldMeshes = [],
+        random = seededRandom("dense-forest-parity");
+      for (let z = -3; z <= 3; z++)
+        for (let x = -3; x <= 3; x++) {
+          const details = Array.from({ length: 36 }, (_, i) => ({
+            kind: "tree",
+            species: species[i % 4],
+            x: 14 + (i % 6) * 20,
+            y: 0,
+            z: 14 + Math.floor(i / 6) * 20,
+            scale: 0.9 + random() * 0.3,
+            rotation: random() * Math.PI * 2,
+            tint: random(),
+            spawnIndex: i,
+          }));
+          const data = {
+            positions: new Float32Array([
+              0, 0, 0, 128, 0, 0, 0, 0, 128, 128, 0, 128,
+            ]),
+            normals: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]),
+            colors: new Float32Array(12).fill(1),
+            indices: new Uint32Array([0, 2, 1, 1, 2, 3]),
+            gridResolution: 1,
+            details,
+          };
+          const chunk = new TerrainChunk(
+            data,
+            x,
+            z,
+            128,
+            terrain,
+            resources,
+            "dense",
+            () => false,
+            () => false,
+            2,
+          );
+          chunks.push(chunk);
+          after.add(chunk.group);
+          regional.add(chunk, x, z);
+          const root = new THREE.Group();
+          root.position.set(x * 128, 0, z * 128);
+          root.matrixAutoUpdate = false;
+          root.updateMatrix();
+          root.add(new THREE.Mesh(chunk.terrainMesh.geometry, terrain));
+          before.add(root);
+          // Reference: current per-chunk batches, not the older per-species baseline.
+          for (const source of chunk.vegetationMeshes) {
+            const mesh = new THREE.InstancedMesh(
+              source.geometry,
+              source.material,
+              1024,
+            );
+            mesh.count = source.count;
+            mesh.instanceMatrix.array.set(source.instanceMatrix.array);
+            mesh.instanceColor = source.instanceColor.clone();
+            mesh.computeBoundingSphere();
+            if (mesh.boundingSphere) mesh.boundingSphere.radius += 1;
+            root.add(mesh);
+            oldMeshes.push(mesh);
+          }
+        }
+      while (regional.pending) regional.update(Infinity);
+      const status = document.querySelector("#status"),
+        collector = new RendererMetricsCollector(renderer);
+      document.querySelector("#capture").onclick = () =>
+        (status.hidden = !status.hidden);
+      // Warm both real render contexts before timing. No gameplay/streaming/profiler UI in this component test.
+      renderer.render(before, camera);
+      renderer.render(after, camera);
+      const target = renderer.getRenderTarget(),
+        buffer = renderer._frameBufferTarget;
+      if (buffer) renderer.setRenderTarget(buffer);
+      await renderer.compileAsync(before, camera);
+      await renderer.compileAsync(after, camera);
+      renderer.setRenderTarget(target);
+      // Fixed render-call batches avoid background RAF throttling. No FPS claim.
+      const reports = [];
+      let id = 0,
+        lastGpu = -1;
+      const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
+      for (let phase = 0; phase < 4; phase++) {
+        const merged = phase % 2 === 1,
+          scene = merged ? after : before,
+          rows = [],
+          gpus = [];
+        for (let i = 0; i < 32; i++) {
+          renderer.info.reset();
+          renderer.render(scene, camera);
+        }
+        for (let block = 0; block < 8; block++) {
+          for (let i = 0; i < 64; i++) {
+            collector.beforeRender(performance.now(), true, ++id);
+            renderer.info.reset();
+            const start = performance.now();
+            renderer.render(scene, camera);
+            const cpu = performance.now() - start;
+            collector.afterRender();
+            const m = collector.snapshot();
+            rows.push({ cpu, draws: m.draws, triangles: m.triangles });
+            if (m.gpuFrame !== lastGpu && m.gpu !== null) {
+              gpus.push(m.gpu);
+              lastGpu = m.gpuFrame;
+            }
+          }
+          status.textContent = JSON.stringify({
+            phase,
+            merged,
+            block,
+            mode: "CPU submission throughput; not game FPS",
+          });
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        const times = rows.map((r) => r.cpu).sort((a, b) => a - b);
+        reports.push({
+          merged,
+          samples: rows.length,
+          cpuSubmitMs: mean(times),
+          cpuP95: times[Math.floor(times.length * 0.95)],
+          gpuMs: gpus.length ? mean(gpus) : null,
+          gpuSamples: gpus.length,
+          draws: mean(rows.map((r) => r.draws)),
+          triangles: mean(rows.map((r) => r.triangles)),
+        });
+      }
+      status.textContent = JSON.stringify(
+        {
+          type: "Fixed render-call batches; CPU throughput, not FPS; per-chunk versus regional 2x2; identical models/transforms/colors",
+          dimensions: [2560, 1305],
+          trees: 1764,
+          chunks: 49,
+          backend: collector.snapshot().backend,
+          reports,
+        },
+        null,
+        2,
+      );
+      collector.dispose();
+      for (const c of chunks) c.dispose();
+      regional.dispose();
+      for (const m of oldMeshes) m.dispose();
+      resources.dispose();
+      terrain.dispose();
+      sky0.dispose();
+      sky1.dispose();
+      renderer.dispose();
+    </script>
+  </body>
+</html>

@@ -3,17 +3,29 @@ import type { Vector3 } from "three/webgpu";
 import { groups, Layers, type PhysicsWorld } from "./PhysicsWorld";
 import type { ChunkData, WorldConfig } from "../world/types";
 import { isHarvestable, resourceId } from "../resources/ResourceIdentity";
+import { terrainColliderTiles } from "./TerrainColliderGeometry";
+import type { StreamingBudget } from "../core/StreamingBudget";
+
+export interface TerrainPhysicsOptions {
+  /** Client-only opt-in; undefined preserves synchronous authoritative loading. */
+  activationBudgetMs?: number;
+  streamingBudget?: StreamingBudget;
+}
 
 interface Entry {
   data: ChunkData;
   x: number;
   z: number;
   colliders: RAPIER.Collider[];
+  ready: boolean;
+  work: Generator<void> | null;
 }
 /** Stores exact render buffers. Only a 3×3 neighborhood needs active collision. */
 export class TerrainPhysicsManager {
   private entries = new Map<string, Entry>();
   private center = "";
+  private pending = new Set<Entry>();
+  readonly diagnostics = { queued: 0, sliceMs: 0, created: 0, completed: 0 };
   private localRadius = 1;
   /** Client opt-in; server updateMany retains its existing per-player safety neighborhoods. */
   setLocalSimulationDistance(distance: number): void {
@@ -42,7 +54,15 @@ export class TerrainPhysicsManager {
     readonly physics: PhysicsWorld,
     private config: WorldConfig,
     private isRemoved: (id: string) => boolean = () => false,
-  ) {}
+    private options: TerrainPhysicsOptions = {},
+  ) {
+    if (
+      options.activationBudgetMs !== undefined &&
+      (!Number.isFinite(options.activationBudgetMs) ||
+        options.activationBudgetMs < 0)
+    )
+      throw new Error("Invalid terrain collision activation budget");
+  }
   externalResource: (handle: number) => string | undefined = () => undefined;
   removeExternalResource: (id: string) => void = () => {};
   resourceForCollider(handle: number): string | undefined {
@@ -61,10 +81,19 @@ export class TerrainPhysicsManager {
     this.physics.world.removeCollider(item.collider, false);
   }
   add(key: string, data: ChunkData, x: number, z: number): void {
+    // Surface cuts/replacements must not leave the player without collision.
+    const replacingReady = this.entries.get(key)?.ready ?? false;
     this.remove(key);
-    const entry: Entry = { data, x, z, colliders: [] };
+    const entry: Entry = {
+      data,
+      x,
+      z,
+      colliders: [],
+      ready: false,
+      work: null,
+    };
     this.entries.set(key, entry);
-    if (this.wanted(x, z)) this.activate(entry);
+    if (this.wanted(x, z)) this.activate(entry, replacingReady);
   }
   remove(key: string): void {
     const entry = this.entries.get(key);
@@ -73,7 +102,21 @@ export class TerrainPhysicsManager {
     this.entries.delete(key);
   }
   update(position: Pick<Vector3, "x" | "z">): void {
+    const x = Math.floor(position.x / this.config.chunkSize);
+    const z = Math.floor(position.z / this.config.chunkSize);
+    // The client calls this every render frame. Reconcile only on a chunk or
+    // radius change; updateMany keeps the server's union of player focuses.
+    if (
+      this.center &&
+      this.focuses.length === 1 &&
+      x === this.focusX &&
+      z === this.focusZ
+    ) {
+      this.processPending();
+      return;
+    }
     this.updateMany([position]);
+    this.processPending();
   }
   /** Union of collision neighbourhoods; a second player must never unload the
    * first player's ground. The single-player adapter calls this with one focus. */
@@ -108,28 +151,88 @@ export class TerrainPhysicsManager {
         cx <= Math.floor((x + radius) / size);
         cx++
       ) {
-        if (!this.entries.get(`${cx},${cz}`)?.colliders.length) return false;
+        if (!this.entries.get(`${cx},${cz}`)?.ready) return false;
       }
     }
     return true;
   }
-  private activate(entry: Entry): void {
-    if (entry.colliders.length) return;
+  private activate(entry: Entry, immediate = false): void {
+    if (entry.ready || entry.work) return;
+    entry.work = this.createColliders(entry);
+    if (this.options.activationBudgetMs === undefined || immediate) {
+      while (!entry.work.next().done) {
+        /* synchronous server / safe replacement */
+      }
+      entry.work = null;
+    } else {
+      this.pending.add(entry);
+      this.diagnostics.queued = this.pending.size;
+    }
+  }
+  private processPending(): void {
+    const budget = this.options.activationBudgetMs;
+    if (budget === undefined) return;
+    this.diagnostics.created = 0;
+    if (!this.pending.size) {
+      this.diagnostics.sliceMs = 0;
+      return;
+    }
+    const start = performance.now(),
+      deadline =
+        this.options.streamingBudget?.deadline(budget) ?? start + budget;
+    let steps = 0;
+    do {
+      let nearest: Entry | undefined,
+        distance = Infinity;
+      for (const entry of this.pending) {
+        const d = (entry.x - this.focusX) ** 2 + (entry.z - this.focusZ) ** 2;
+        if (d < distance) {
+          distance = d;
+          nearest = entry;
+        }
+      }
+      if (!nearest) break;
+      const before = nearest.colliders.length;
+      const done = nearest.work!.next().done;
+      this.diagnostics.created += nearest.colliders.length - before;
+      if (done) {
+        nearest.work = null;
+        this.pending.delete(nearest);
+        this.diagnostics.completed++;
+      }
+      steps++;
+    } while (steps < 256 && performance.now() < deadline);
+    this.diagnostics.queued = this.pending.size;
+    this.diagnostics.sliceMs = performance.now() - start;
+    this.options.streamingBudget?.charge(start);
+  }
+  private *createColliders(entry: Entry): Generator<void> {
     const ox = entry.x * this.config.chunkSize,
       oz = entry.z * this.config.chunkSize;
     // Identical vertex/index buffers, including triangle diagonal and heights.
-    entry.colliders.push(
-      this.physics.world.createCollider(
-        RAPIER.ColliderDesc.trimesh(
-          entry.data.positions,
-          entry.data.indices,
-          RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES,
-        )
-          .setTranslation(ox, 0, oz)
-          .setCollisionGroups(groups(Layers.terrain))
-          .setFriction(0.8),
-      ),
-    );
+    const meshes =
+      this.options.activationBudgetMs === undefined
+        ? [entry.data]
+        : terrainColliderTiles(entry.data, this.config.chunkSize);
+    for (const mesh of meshes) {
+      if (!mesh) {
+        yield;
+        continue;
+      }
+      entry.colliders.push(
+        this.physics.world.createCollider(
+          RAPIER.ColliderDesc.trimesh(
+            mesh.positions,
+            mesh.indices,
+            RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES,
+          )
+            .setTranslation(ox, 0, oz)
+            .setCollisionGroups(groups(Layers.terrain))
+            .setFriction(0.8),
+        ),
+      );
+      yield;
+    }
     for (const spring of entry.data.riverSprings ?? []) {
       entry.colliders.push(
         this.physics.world.createCollider(
@@ -143,8 +246,11 @@ export class TerrainPhysicsManager {
             .setFriction(0.9),
         ),
       );
+      yield;
     }
     for (let index = 0; index < entry.data.details.length; index++) {
+      // Also bound scans through non-colliding grass/food decorations.
+      if (index % 32 === 0) yield;
       const d = entry.data.details[index];
       if (!isHarvestable(d.kind)) continue;
       const id = resourceId(
@@ -199,7 +305,9 @@ export class TerrainPhysicsManager {
         this.resourceColliders.set(id, { collider, entry });
         this.colliderResources.set(collider.handle, id);
       }
+      yield;
     }
+    entry.ready = true;
   }
   private rockVertices(
     scale: number,
@@ -264,6 +372,11 @@ export class TerrainPhysicsManager {
     return result;
   }
   private deactivate(entry: Entry): void {
+    this.pending.delete(entry);
+    this.diagnostics.queued = this.pending.size;
+    entry.work?.return(undefined);
+    entry.work = null;
+    entry.ready = false;
     entry.colliders.forEach((collider) => {
       const id = this.colliderResources.get(collider.handle);
       if (id) this.resourceColliders.delete(id);
@@ -276,6 +389,9 @@ export class TerrainPhysicsManager {
     for (const entry of this.entries.values()) this.deactivate(entry);
     this.entries.clear();
     this.center = "";
+    this.diagnostics.sliceMs = 0;
+    this.diagnostics.created = 0;
+    this.diagnostics.completed = 0;
   }
   dispose(): void {
     this.reset();

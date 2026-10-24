@@ -1,0 +1,15 @@
+{
+  "depth": "standard",
+  "backend": "WebGPU",
+  "frames": 2874,
+  "cpuMs": 0.215240084096302,
+  "gpuMs": 0.05216130612244898,
+  "samples": 49,
+  "p99Ms": 4.300000000001091,
+  "draws": 3,
+  "triangles": 6403,
+  "width": 1920,
+  "height": 1080,
+  "near": 0.06,
+  "far": 24000
+}

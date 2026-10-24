@@ -180,6 +180,7 @@ export class UndergroundWorldManager {
       [...this.regions.values()].map((r) => r.data.network),
     );
     const changed = new Set<string>();
+    let visualChanged = false;
     const refresh = (
       data: ChunkData,
       geometry: THREE.BufferGeometry,
@@ -195,10 +196,11 @@ export class UndergroundWorldManager {
           this.world.generator.height(px, pz),
         )
       ) {
-        const replacement = terrainGeometry(data, size);
+        const replacement = terrainGeometry(data, size, false);
         geometry.dispose();
         geometry.copy(replacement);
         replacement.dispose();
+        visualChanged = true;
         resetCaveSkirts(geometry);
         if (physical) {
           this.terrainPhysics.add(key, data, x, z);
@@ -223,6 +225,7 @@ export class UndergroundWorldManager {
       const [x, z] = key.split(",").map(Number);
       refresh(chunk.data, chunk.mesh.geometry, x, z, chunk.morph, false, key);
     }
+    if (visualChanged) this.world.chunks.revision++;
     if (changed.size) this.world.chunks.refreshDetails(changed);
   }
   private attach(data: CaveData): void {

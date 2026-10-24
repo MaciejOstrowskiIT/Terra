@@ -1,0 +1,15 @@
+{
+  "label": "after-webgl",
+  "backend": "WebGL 2",
+  "width": 1920,
+  "height": 1080,
+  "frames": 2866,
+  "fps": 238.82537248758518,
+  "cpuSubmitMs": 0.1726448005175807,
+  "gpuMs": 0.8558752653061221,
+  "gpuSamples": 49,
+  "p99Ms": 4.399999999999636,
+  "draws": 3,
+  "triangles": 15486,
+  "waterVertices": 8055
+}

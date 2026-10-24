@@ -1,0 +1,54 @@
+{
+  "guarded": false,
+  "asyncCreates": 1,
+  "during": null,
+  "after": null,
+  "pending": 0,
+  "preparationFailures": 0,
+  "errors": [
+    "No pipeline set.\n - While encoding [RenderPassEncoder (unlabeled)].DrawIndexed(36, 1, 0, 0, 0).\n - While finishing [CommandEncoder \"renderContext_0\"].\n",
+    "[Invalid CommandBuffer from CommandEncoder \"renderContext_0\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"renderContext_0\"]])\n"
+  ],
+  "trace": [
+    {
+      "operation": "create",
+      "async": true,
+      "key": "2,3,false,1,false,204,205,100,,,,true,true,true,3,false,519,7680,7680,7680,255,255,0,false,1,srgb-linear,rgba16float,depth24plus,triangle-list,normal,3,position,3,uv,2,index,,"
+    },
+    {
+      "operation": "draw",
+      "native": false,
+      "key": "2,3,false,1,false,204,205,100,,,,true,true,true,3,false,519,7680,7680,7680,255,255,0,false,1,srgb-linear,rgba16float,depth24plus,triangle-list,normal,3,position,3,uv,2,index,,"
+    },
+    {
+      "operation": "create",
+      "async": false,
+      "key": "4,3,false,1,false,204,205,100,,,,true,true,true,3,false,519,7680,7680,7680,255,255,0,false,1,srgb-linear,rgba16float,depth24plus,triangle-list,normal,3,position,3,uv,2,index,,"
+    },
+    {
+      "operation": "draw",
+      "native": true,
+      "key": "4,3,false,1,false,204,205,100,,,,true,true,true,3,false,519,7680,7680,7680,255,255,0,false,1,srgb-linear,rgba16float,depth24plus,triangle-list,normal,3,position,3,uv,2,index,,"
+    },
+    {
+      "operation": "draw",
+      "native": true,
+      "key": "0,1,false,1,false,204,205,100,,,,true,true,true,3,false,519,7680,7680,7680,255,255,0,false,1,srgb,bgra8unorm,depth24plus,triangle-list,position,3,uv,2,,"
+    },
+    {
+      "operation": "draw",
+      "native": true,
+      "key": "2,3,false,1,false,204,205,100,,,,true,true,true,3,false,519,7680,7680,7680,255,255,0,false,1,srgb-linear,rgba16float,depth24plus,triangle-list,normal,3,position,3,uv,2,index,,"
+    },
+    {
+      "operation": "draw",
+      "native": true,
+      "key": "4,3,false,1,false,204,205,100,,,,true,true,true,3,false,519,7680,7680,7680,255,255,0,false,1,srgb-linear,rgba16float,depth24plus,triangle-list,normal,3,position,3,uv,2,index,,"
+    },
+    {
+      "operation": "draw",
+      "native": true,
+      "key": "0,1,false,1,false,204,205,100,,,,true,true,true,3,false,519,7680,7680,7680,255,255,0,false,1,srgb,bgra8unorm,depth24plus,triangle-list,position,3,uv,2,,"
+    }
+  ]
+}

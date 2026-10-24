@@ -74,6 +74,34 @@ describe("fixed-step Rapier character and terrain lifecycle", () => {
   const run = (frames: number, input = idle, dt = FIXED_DT) =>
     simulate(() => ({ physics, player }), frames, input, dt);
 
+  it("keeps local collision focus valid after radius changes, resets and multi-player updates", () => {
+    const generator = new TerrainGenerator(config);
+    terrain.update({ x: 10, z: 10 });
+    terrain.add("2,0", generator.generateChunk(2, 0), 2, 0);
+    expect(terrain.hasSupport(2.5 * config.chunkSize, 10)).toBe(false);
+    terrain.setLocalSimulationDistance(256);
+    terrain.update({ x: 10, z: 10 });
+    expect(terrain.hasSupport(2.5 * config.chunkSize, 10)).toBe(true);
+    terrain.setLocalSimulationDistance(160);
+    terrain.updateMany([
+      { x: 10, z: 10 },
+      { x: 2.5 * config.chunkSize, z: 10 },
+    ]);
+    expect(terrain.hasSupport(2.5 * config.chunkSize, 10)).toBe(true);
+    terrain.update({ x: 10, z: 10 });
+    expect(terrain.hasSupport(2.5 * config.chunkSize, 10)).toBe(false);
+    terrain.reset();
+    terrain.update({ x: -1, z: -1 });
+    terrain.add("-2,-2", generator.generateChunk(-2, -2), -2, -2);
+    expect(
+      terrain.hasSupport(-1.5 * config.chunkSize, -1.5 * config.chunkSize),
+    ).toBe(true);
+    terrain.update({ x: config.chunkSize, z: config.chunkSize });
+    expect(
+      terrain.hasSupport(-1.5 * config.chunkSize, -1.5 * config.chunkSize),
+    ).toBe(false);
+  });
+
   it("lands on the actual terrain mesh and remains grounded without height teleporting", () => {
     run(120);
     expect(player.grounded).toBe(true);

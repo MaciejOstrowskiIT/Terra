@@ -268,11 +268,13 @@ export class EngineProfiler {
       b = this.bindings;
     for (const z of b.zones) i.wrap(z.target, z.method, z.name);
     for (const [target, method, name] of [
+      [b.scene, "updateMatrixWorld", "render.world-matrices"],
       [b.world, "update", "world.update"],
       [b.world.chunks, "update", "terrain.streaming"],
       [b.world.chunks, "attachNext", "chunks.attach"],
       [b.world.chunks, "refreshDetails", "chunks.details.rebuild"],
       [b.terrainPhysics, "update", "terrain.physics.activation"],
+      [b.terrainPhysics, "processPending", "terrain.colliders.streaming"],
       [b.terrainPhysics, "activate", "terrain.colliders.create"],
       [b.terrainPhysics, "deactivate", "terrain.colliders.remove"],
       [b.physics, "advance", "physics.advance"],
@@ -520,6 +522,11 @@ export class EngineProfiler {
     if (!profiler.enabled && this.comparison.phase === "idle") return;
     const now = performance.now(),
       b = this.bindings;
+    const collision = b.terrainPhysics.diagnostics;
+    profiler.setCounter("terrain.colliders.queued", collision.queued);
+    profiler.setCounter("terrain.colliders.sliceMs", collision.sliceMs);
+    profiler.setCounter("terrain.colliders.createdThisFrame", collision.created);
+    profiler.setCounter("terrain.colliders.completed", collision.completed);
     const r = this.render.snapshot(),
       heap =
         (performance as Performance & { memory?: { usedJSHeapSize: number } })
@@ -534,6 +541,7 @@ export class EngineProfiler {
         b.world.chunks.queued +
         b.world.distant.queued +
         b.underground.streaming.queued +
+        collision.queued +
         (b.preparation?.pending ?? 0),
     });
     if (profiler.enabled && now - this.lastMemory > 1000) {

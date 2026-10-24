@@ -1,12 +1,14 @@
 import { vegetationWeather } from "../weather/WeatherUniforms";
 import { profileObject } from "../profiling/ProfileTags";
-import { cameraPosition, positionWorld, uniform } from "three/tsl";
+import { cameraPosition, positionWorld, renderGroup, uniform } from "three/tsl";
 import { TerrainMorph } from "./TerrainMorph";
 import { RiverSpringMeshes } from "./RiverSpringMeshes";
 import { inlandWaterGeometry } from "./SurfaceMaterials";
 import { VegetationModels, type VegetationModel } from "./VegetationModels";
 import { terrainGeometry } from "./TerrainGeometry";
 import { VegetationBatchPool } from "./VegetationBatchPool";
+import { InstanceRaycastIndex } from "../resources/InstanceRaycastIndex";
+import { freezeWorldTransforms } from "./StaticWorldTransforms";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { FoodKind } from "../survival/SurvivalService";
 import * as THREE from "three/webgpu";
@@ -66,8 +68,8 @@ function berryGeometry(): THREE.BufferGeometry {
 export class DetailResources {
   readonly batches = new VegetationBatchPool();
   readonly vegetation = new VegetationModels();
-  private fadeStart = uniform(180);
-  private fadeEnd = uniform(256);
+  private fadeStart = uniform(180).setGroup(renderGroup);
+  private fadeEnd = uniform(256).setGroup(renderGroup);
   private fading = false;
   updateFade(distance: number, enabled = true): void {
     if (!enabled) {
@@ -190,6 +192,7 @@ export class TerrainChunk {
   >();
   readonly resourceInstances = new Map<string, ChunkResource>();
   readonly resourceMeshes: THREE.InstancedMesh[] = [];
+  private raycastIndices = new Map<THREE.InstancedMesh, InstanceRaycastIndex>();
   readonly terrainMesh: THREE.Mesh;
   readonly morph: TerrainMorph;
   private springMeshes: RiverSpringMeshes;
@@ -212,6 +215,22 @@ export class TerrainChunk {
     { mesh: THREE.InstancedMesh; index: number }[]
   >();
   private dummy = new THREE.Object3D();
+  private boundsMatrix = new THREE.Matrix4();
+  private detailWork: Generator<void> | null = null;
+  onBatchDispose: () => void = () => {};
+  onInstanceChanged: (mesh: THREE.InstancedMesh, index: number) => void =
+    () => {};
+  get vegetationMeshes(): readonly THREE.InstancedMesh[] {
+    return this.instances;
+  }
+  get detailsPending(): boolean {
+    return this.detailWork !== null;
+  }
+  advanceDetails(deadline: number): void {
+    while (this.detailWork && performance.now() < deadline) {
+      if (this.detailWork.next().done) this.detailWork = null;
+    }
+  }
   private zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
   constructor(
     readonly data: ChunkData,
@@ -225,8 +244,9 @@ export class TerrainChunk {
     isFoodRemoved: (id: string) => boolean = () => false,
     version: 1 | 2 = 1,
     waterMaterial?: THREE.Material,
+    deferDetails = false,
   ) {
-    this.geometry = terrainGeometry(data, size);
+    this.geometry = terrainGeometry(data, size, false);
     this.morph = new TerrainMorph(this.geometry);
     this.terrainMesh = new THREE.Mesh(this.geometry, material);
     this.group.add(this.terrainMesh);
@@ -247,19 +267,45 @@ export class TerrainChunk {
       this.waterMesh = new THREE.Mesh(this.waterGeometry, waterMaterial);
       this.group.add(this.waterMesh);
     }
-    const indexed = data.details
-      .map((d, index) => {
-        const food = ["berries", "mushrooms", "edible-plant"].includes(d.kind);
-        if (food) {
-          const id = `f${version}:${encodeURIComponent(seed)}:${size}:${x},${z}:${d.kind}:${d.spawnIndex ?? index}`;
-          this.foodInstances.set(id, {
-            id,
-            kind: d.kind as FoodKind,
-            detail: d,
-            removed: false,
-          });
-          return { detail: d, id };
-        }
+    this.detailWork = this.buildDetails(
+      data,
+      x,
+      z,
+      size,
+      resources,
+      seed,
+      isRemoved,
+      isFoodRemoved,
+      version,
+    );
+    freezeWorldTransforms(this.group);
+    if (!deferDetails) this.advanceDetails(Infinity);
+  }
+  private *buildDetails(
+    data: ChunkData,
+    x: number,
+    z: number,
+    size: number,
+    resources: DetailResources,
+    seed: string,
+    isRemoved: (id: string) => boolean,
+    isFoodRemoved: (id: string) => boolean,
+    version: 1 | 2,
+  ): Generator<void> {
+    const indexed: { detail: Detail; id: string }[] = [];
+    for (let index = 0; index < data.details.length; index++) {
+      const d = data.details[index];
+      const food = ["berries", "mushrooms", "edible-plant"].includes(d.kind);
+      if (food) {
+        const id = `f${version}:${encodeURIComponent(seed)}:${size}:${x},${z}:${d.kind}:${d.spawnIndex ?? index}`;
+        this.foodInstances.set(id, {
+          id,
+          kind: d.kind as FoodKind,
+          detail: d,
+          removed: false,
+        });
+        if (!isRemoved(id)) indexed.push({ detail: d, id });
+      } else {
         const id = isHarvestable(d.kind)
           ? resourceId(seed, d.kind, x, z, d.spawnIndex ?? index, size, version)
           : "";
@@ -272,9 +318,10 @@ export class TerrainChunk {
             chunkZ: z,
             removed: false,
           });
-        return { detail: d, id };
-      })
-      .filter((item) => !item.id || !isRemoved(item.id));
+        if (!id || !isRemoved(id)) indexed.push({ detail: d, id });
+      }
+      if ((index + 1) % 64 === 0) yield;
+    }
     for (const kind of [
       "tree",
       "rock",
@@ -338,9 +385,10 @@ export class TerrainChunk {
         this.addInstances(kind, items, resources, ids);
         if (kind === "tree") this.addInstances("trunk", items, resources, ids);
       }
+      yield;
     }
     for (const batch of this.batchesToBuild.values())
-      this.createInstances(
+      yield* this.createInstances(
         batch.kind,
         batch.items,
         resources,
@@ -348,9 +396,18 @@ export class TerrainChunk {
         batch.models,
       );
     this.batchesToBuild.clear();
-    for (const id of this.foodInstances.keys())
-      if (isFoodRemoved(id)) this.setFoodRemoved(id, true);
-    this.group.updateMatrixWorld(true);
+    for (const [id, food] of this.foodInstances)
+      if (food.removed || isFoodRemoved(id)) {
+        food.removed = false;
+        this.setFoodRemoved(id, true);
+      }
+    for (const [id, resource] of this.resourceInstances)
+      if (resource.removed || isRemoved(id)) {
+        resource.removed = false;
+        this.hideResource(id);
+      }
+    for (const mesh of this.instances) mesh.visible = true;
+    freezeWorldTransforms(this.group);
   }
   private addInstances(
     kind: DetailKind | "trunk",
@@ -373,13 +430,13 @@ export class TerrainChunk {
       batch.models.push(model);
     }
   }
-  private createInstances(
+  private *createInstances(
     kind: DetailKind | "trunk",
     items: Detail[],
     resources: DetailResources,
     ids: string[],
     models: (VegetationModel | undefined)[],
-  ): void {
+  ): Generator<void> {
     const model = models[0];
     // Three's InstanceNode uses count-sized uniform arrays for <=1000 instances.
     // A different vegetation count then produces a new shader/pipeline per chunk.
@@ -390,6 +447,13 @@ export class TerrainChunk {
       model?.material ?? resources.materials[kind],
       items.length,
     );
+    this.instances.push(mesh);
+    mesh.visible = false;
+    mesh.userData.regionalEligible = ![
+      "berries",
+      "mushrooms",
+      "edible-plant",
+    ].includes(kind);
     profileObject(
       mesh,
       "Vegetation",
@@ -404,14 +468,23 @@ export class TerrainChunk {
     );
     mesh.count = items.length;
     const dummy = this.dummy,
-      color = new THREE.Color();
-    items.forEach((d, i) => {
+      color = new THREE.Color(),
+      partSphere = new THREE.Sphere();
+    if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+    mesh.boundingSphere = new THREE.Sphere().makeEmpty();
+    for (let i = 0; i < items.length; i++) {
+      const d = items[i];
       const model = models[i];
       dummy.position.set(d.x, d.y, d.z);
       dummy.rotation.set(0, d.rotation, kind === "rock" ? d.tint * 0.5 : 0);
       dummy.scale.set(d.scale, d.scale * (0.8 + d.tint * 0.4), d.scale);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
+      mesh.getMatrixAt(i, this.boundsMatrix);
+      partSphere
+        .copy(mesh.geometry.boundingSphere!)
+        .applyMatrix4(this.boundsMatrix);
+      mesh.boundingSphere.union(partSphere);
       color.setRGB(
         0.8 + d.tint * 0.2,
         0.85 + d.tint * 0.15,
@@ -419,25 +492,26 @@ export class TerrainChunk {
       );
       if (model) color.copy(model.color).multiplyScalar(0.85 + d.tint * 0.3);
       mesh.setColorAt(i, color);
-    });
+      if ((i + 1) % 64 === 0) yield;
+    }
     mesh.instanceMatrix.addUpdateRange(0, items.length * 16);
     mesh.instanceMatrix.needsUpdate = true;
     mesh.instanceColor!.addUpdateRange(0, items.length * 3);
     mesh.instanceColor!.needsUpdate = true;
-    mesh.computeBoundingSphere();
     if (kind !== "grass") {
       if (!["berries", "mushrooms", "edible-plant"].includes(kind)) {
         this.resourceMeshes.push(mesh);
         this.instanceIds.set(mesh, ids);
       }
-      ids.forEach((id, index) => {
+      for (let index = 0; index < ids.length; index++) {
+        const id = ids[index];
         const entries = this.instanceAddresses.get(id) ?? [];
         entries.push({ mesh, index });
         this.instanceAddresses.set(id, entries);
-      });
+        if ((index + 1) % 64 === 0) yield;
+      }
       if (mesh.boundingSphere) mesh.boundingSphere.radius += 1;
     }
-    this.instances.push(mesh);
     this.group.add(mesh);
   }
   setFoodRemoved(id: string, removed: boolean): void {
@@ -451,6 +525,7 @@ export class TerrainChunk {
     this.dummy.updateMatrix();
     for (const { mesh, index } of this.instanceAddresses.get(id) ?? []) {
       mesh.setMatrixAt(index, removed ? this.zeroMatrix : this.dummy.matrix);
+      this.onInstanceChanged(mesh, index);
       mesh.instanceMatrix.addUpdateRange(index * 16, 16);
       mesh.instanceMatrix.needsUpdate = true;
     }
@@ -467,12 +542,28 @@ export class TerrainChunk {
     if (this.waterMesh) this.waterMesh.visible = visible;
     this.springMeshes.waterVisible(visible);
   }
+  raycastResources(
+    raycaster: THREE.Raycaster,
+    hits: THREE.Intersection[],
+  ): number {
+    if (this.detailsPending) return 0;
+    let tested = 0;
+    for (const mesh of this.resourceMeshes) {
+      let index = this.raycastIndices.get(mesh);
+      if (!index)
+        this.raycastIndices.set(mesh, (index = new InstanceRaycastIndex(mesh)));
+      tested += index.raycast(raycaster, hits);
+    }
+    return tested;
+  }
   hideResource(id: string): boolean {
     const resource = this.resourceInstances.get(id);
     if (!resource || resource.removed) return false;
     resource.removed = true;
     for (const { mesh, index } of this.instanceAddresses.get(id) ?? []) {
       mesh.setMatrixAt(index, this.zeroMatrix);
+      this.onInstanceChanged(mesh, index);
+      this.raycastIndices.get(mesh)?.refit(index);
       mesh.instanceMatrix.addUpdateRange(index * 16, 16);
       mesh.instanceMatrix.needsUpdate = true;
     }
@@ -492,11 +583,17 @@ export class TerrainChunk {
     this.dummy.updateMatrix();
     for (const { mesh, index } of this.instanceAddresses.get(id) ?? []) {
       mesh.setMatrixAt(index, this.dummy.matrix);
+      this.onInstanceChanged(mesh, index);
+      this.raycastIndices.get(mesh)?.refit(index);
       mesh.instanceMatrix.addUpdateRange(index * 16, 16);
       mesh.instanceMatrix.needsUpdate = true;
     }
   }
   dispose(): void {
+    this.onBatchDispose();
+    this.detailWork?.return(undefined);
+    this.detailWork = null;
+    this.batchesToBuild.clear();
     this.springMeshes.dispose();
     this.group.removeFromParent();
     this.geometry.dispose();
@@ -508,6 +605,7 @@ export class TerrainChunk {
     this.instanceAddresses.clear();
     this.instanceIds.clear();
     this.resourceMeshes.length = 0;
+    this.raycastIndices.clear();
     this.group.clear();
   }
 }

@@ -481,3 +481,23 @@ The horizon is now a separate worker-generated heightfield, without distant game
 Distant forests now reuse the same horizon worker and biome/habitat rules. Static instanced stands provide middle-distance trees and far silhouettes out to 4 km, with fog, continuous LOD morphing and adaptive density/range. Settings exposes **Distant forests** and **Adaptive forest quality** without changing near trees or server simulation. See [implementation, controls, benchmark and compromises](docs/distant-vegetation.md).
 
 Vegetation streaming now uses bounded mesh/buffer pools, reuses prepared render state, and merges compatible trunk/crown batches without changing models, density, resource IDs or world distance. See [pooling architecture, validation and before/after measurements](docs/vegetation-pooling.md).
+
+The shared renderer uses logarithmic depth to stabilize distant ocean/beach intersections with the first-person 6 cm–24 km camera range. See [ocean depth precision and measured cost](docs/ocean-depth-stability.md); no render-distance or geometry reduction is involved.
+
+Water surfaces also use a small shared mip-filtered normal map and angle-dependent sky color for moving ripples and highlights, without reflection passes or geometric waves. See [water surface detail and measurements](docs/water-surface-detail.md).
+
+World-anchored chunk transforms now update once, and short resource-targeting rays use a conservative instance grid before exact triangle tests. Distances, content and server authority are unchanged. See [CPU optimization measurements and tradeoffs](docs/world-cpu-optimization.md).
+
+Compatible near vegetation now batches across 2×2 chunks while retaining original interaction IDs. Chunk details and refreshes are processed incrementally under a soft CPU budget, with collision ground prioritized. See [regional batching, streaming budget and measurements](docs/regional-batching.md).
+
+Client terrain collision now streams under a separate soft 1 ms budget. Large surface meshes use exact triangle partitions; the player waits safely until ground and resource collision are complete. Authoritative server loading remains synchronous. See [collider streaming measurements and limits](docs/collider-streaming.md).
+
+Object-independent LOD, forest and water-sky uniforms now share buffers per render call. Detailed diagnostics separate uniform uploads from geometry uploads. See [render submission measurements and pixel-parity validation](docs/render-submit-uniforms.md).
+
+Distant terrain patches now batch into static 2×2 sectors while preserving worker generation, near-terrain masks and landscape detail. See [sector batching measurements, memory and culling tradeoffs](docs/horizon-sector-batching.md).
+
+The WebGPU renderer also defers draws that reference an unfinished asynchronous pipeline, preventing invalid GPU submissions during streamed material preparation and queue resets. The same report includes the native before/after regression check.
+
+Live terrain now joins LOD boundaries with one batched transition-strip mesh instead of downward walls. Detailed terrain and collision data stay intact, and render distance is unchanged. See [terrain seam architecture, measurements and validation](docs/terrain-seams.md).
+
+Terrain transitions now cache local surface plans and reuse vertex ranges. Client collider/chunk/horizon/material streaming shares a soft CPU budget, and unchanged seam buffers no longer upload every frame. See [client streaming changes, controlled renderer comparison and remaining limits](docs/client-streaming-optimization.md).

@@ -1,12 +1,23 @@
 import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
+  plugins: [react(), tailwindcss()],
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          physics: ["@dimforge/rapier3d-compat"],
-          three: ["three/webgpu", "three/tsl"],
+        codeSplitting: {
+          groups: [
+            {
+              name: "physics",
+              test: /node_modules[/\\]@dimforge[/\\]rapier3d-compat/,
+            },
+            {
+              name: "three",
+              test: /node_modules[/\\]three[/\\]/,
+            },
+          ],
         },
       },
     },
