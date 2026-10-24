@@ -13,7 +13,7 @@ function fixture(fence = () => Promise.resolve()) {
   const title = { textContent: "" },
     detail = { textContent: "" };
   const root = {
-    dataset: {},
+    dataset: {} as Record<string, string>,
     classList,
     setAttribute: vi.fn(),
     querySelector: (s: string) => (s === "h2" ? title : detail),
@@ -39,7 +39,17 @@ function fixture(fence = () => Promise.resolve()) {
   const renderer = {
     backend: { device: { queue: { onSubmittedWorkDone: fence } } },
   };
-  const loader = new WorldLoadingScreen();
+  const loader = new WorldLoadingScreen({
+    show(visible, heading, text) {
+      if (visible) classes.delete("hidden");
+      else classes.add("hidden");
+      if (heading) title.textContent = heading;
+      if (text) detail.textContent = text;
+    },
+    report(value) {
+      root.dataset.startupReport = value;
+    },
+  });
   loader.begin();
   const render = () =>
     loader.afterRender(

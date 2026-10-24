@@ -1,3 +1,4 @@
+import { mountTouchLayout } from "./react/features/touch/TouchLayout";
 import type { InputManager } from "../core/InputManager";
 
 /** Owns each pointer independently; captures never migrate between controls. */
@@ -9,6 +10,7 @@ export class TouchControls {
     { element: HTMLElement; kind: string; x: number; y: number }
   >();
   private readonly media = matchMedia("(any-pointer: coarse)");
+  private presentation: ReturnType<typeof mountTouchLayout>;
   private sensitivity = 1;
   private deadZone = 0.14;
   enabled = false;
@@ -18,19 +20,7 @@ export class TouchControls {
     canvas: HTMLCanvasElement,
   ) {
     this.root.id = "touch-controls";
-    this.root.innerHTML = `<div class="touch-tools"><button data-action="inventory" aria-label="Open inventory">▣<small>Pack</small></button><button data-action="building">⌂<small>Build</small></button><button data-action="skills">☆<small>Skills</small></button><button data-action="pause">Ⅱ<small>Menu</small></button><details class="touch-preferences"><summary aria-label="Touch settings">⚙</summary><label>Look sensitivity<input type="range" min="0.3" max="3" step="0.1" value="1" data-pref="sensitivity"></label><label>Joystick dead zone<input type="range" min="0.05" max="0.4" step="0.01" value="0.14" data-pref="deadZone"></label></details></div><div class="touch-stick" role="group" aria-label="Movement joystick; push fully to sprint" data-control="move"><span></span></div><div class="touch-actions">${[
-      ["Mouse0", "Attack"],
-      ["KeyE", "Interact"],
-      ["Space", "Jump"],
-      ["AltLeft", "Dodge"],
-      ["KeyC", "Crouch / Dive"],
-      ["Mouse2", "Block"],
-    ]
-      .map(
-        ([code, label]) =>
-          `<button data-control="${code}" aria-label="${label}">${label}</button>`,
-      )
-      .join("")}</div>`;
+    this.presentation = mountTouchLayout(this.root);
     document.body.append(this.root);
     try {
       const saved = JSON.parse(
@@ -43,9 +33,6 @@ export class TouchControls {
     } catch {
       /* Defaults also work in private browsing. */
     }
-    this.root
-      .querySelector('[data-control="KeyE"]')!
-      .setAttribute("data-control", "interact");
     const opts = { signal: this.abort.signal };
     const update = () => {
       this.enabled =
@@ -54,14 +41,7 @@ export class TouchControls {
       if (!this.enabled) this.reset();
     };
     this.media.addEventListener("change", update, opts);
-    const mode = document.createElement("select");
-    mode.setAttribute("aria-label", "Input mode");
-    mode.innerHTML =
-      '<option value="auto">Automatic input</option><option value="touch">Touch controls</option><option value="mouse">Mouse / keyboard</option>';
-    const preference = document.createElement("label");
-    preference.className = "input-mode-choice";
-    preference.append(mode);
-    document.body.append(preference);
+    const { mode, preference } = this.presentation;
     try {
       const saved = localStorage.getItem("terra-input-mode");
       if (saved === "touch" || saved === "mouse") this.mode = saved;
@@ -219,6 +199,7 @@ export class TouchControls {
   dispose(): void {
     this.reset();
     this.abort.abort();
+    this.presentation.dispose();
     this.root.remove();
     document.body.classList.remove("touch-input");
   }

@@ -1,3 +1,5 @@
+import { mountMultiplayerHUD } from "../ui/react/features/multiplayer/MultiplayerHUD";
+import { uiBindings } from "../ui/react/bridge/UIBindings";
 import * as THREE from "three/webgpu";
 import { ProgressionUI } from "../progression/ProgressionUI";
 import { TestToolsSettings } from "../debug/TestToolsSettings";
@@ -80,7 +82,7 @@ export class MultiplayerGame {
   private underwater!: WaterPresentation;
   private preparation!: RenderPreparation;
   private rendering = false;
-  private graphicsMetrics = document.createElement("p");
+
   private lastDraws = 0;
   private lastTriangles = 0;
   private fpsElapsed = 0;
@@ -104,9 +106,7 @@ export class MultiplayerGame {
   private accumulator = 0;
   private ready = false;
   private self?: SelfState;
-  private hud = document.createElement("section");
-  private message = document.createElement("p");
-  private metrics = document.createElement("pre");
+  private hud?: ReturnType<typeof mountMultiplayerHUD>;
   private receivedAt = 0;
   private hudAt = 0;
   constructor(readonly session: MultiplayerSession) {}
@@ -400,7 +400,7 @@ export class MultiplayerGame {
       this.projectiles.snapshot(s);
     };
     this.session.onStatus = (state) => {
-      this.message.textContent = state;
+      uiBindings.text("mp-message", state);
       if (state !== "Connected") {
         this.input.release();
         this.prediction.reset();
@@ -410,7 +410,7 @@ export class MultiplayerGame {
         this.remotes.reset();
         this.animals.resetInterpolation();
       }
-      recover.hidden = state !== "Disconnected";
+      uiBindings.hidden("mp-recover", state !== "Disconnected");
     };
     this.testTools = new TestToolsSettings(
       store,
@@ -451,130 +451,37 @@ export class MultiplayerGame {
       "stage-six",
       "production-game",
     );
+    this.input.onLookHintChange = (text) => uiBindings.text("look-hint", text);
     this.startup.begin();
     this.world.chunks.startupLoading = true;
-    this.hud.className = "multiplayer-hud";
-    const enter = document.createElement("button");
-    enter.textContent = "Enter shared world";
-    enter.onclick = () => this.input.lock();
-    const disconnect = document.createElement("button");
-    disconnect.textContent = "Disconnect";
-    disconnect.onclick = () => {
-      void this.session.disconnect().finally(() => location.reload());
-    };
-    const recover = document.createElement("button");
-    recover.textContent = "Rejoin saved character";
-    recover.hidden = true;
-    recover.onclick = () => location.reload();
-    const network = document.createElement("button");
-    const settings = document.createElement("button");
-    const graphicsPanel = document.createElement("details");
-    graphicsPanel.innerHTML = "<summary>Graphics / view distance</summary>";
-    for (const [key, label, min, max, step] of [
-      ["renderDistance", "Landscape distance (chunks)", 2, 64, 1],
-      ["detailDistance", "Detailed terrain (chunks)", 2, 6, 1],
-      ["simulationDistance", "Local physics distance (m)", 96, 256, 16],
-      ["objectDetail", "Object detail reach", 0.5, 1.5, 0.1],
-    ] as const) {
-      const row = document.createElement("label"),
-        field = document.createElement("input");
-      row.textContent = label;
-      field.type = "number";
-      field.min = String(min);
-      field.max = String(max);
-      field.step = String(step);
-      field.value = String(graphics[key] ?? min);
-      field.onchange = () => {
-        const value = Number(field.value);
-        if (!Number.isFinite(value)) return;
-        graphics[key] = Math.max(min, Math.min(max, value));
+    this.hud = mountMultiplayerHUD({
+      enter: () => this.input.lock(),
+      disconnect: () => {
+        void this.session.disconnect().finally(() => location.reload());
+      },
+      settings: () => this.testTools.show(),
+      drop: () =>
+        this.session.room?.connection.close(4010, "Development reconnect test"),
+      resync: () => this.session.room?.send("resync"),
+      graphics,
+      changeGraphics: (key, value) => {
+        graphics[key] = value;
         this.world.applyAppearance();
         saveGraphicsPreferences(graphics);
-      };
-      row.append(field);
-      graphicsPanel.append(row);
-    }
-    this.hud.append(graphicsPanel);
-    for (const [key, label] of [
-      ["enabled", "Distant forests"],
-      ["adaptive", "Adaptive forest quality"],
-    ] as const) {
-      const row = document.createElement("label"),
-        field = document.createElement("input");
-      row.textContent = label;
-      field.type = "checkbox";
-      field.checked = this.world.distant.vegetation[key];
-      field.onchange = () => {
-        this.world.distant.vegetation[key] = field.checked;
-      };
-      row.append(field);
-      graphicsPanel.append(row);
-    }
-    graphicsPanel.append(this.graphicsMetrics);
-    settings.textContent = "Settings / Test tools";
-    settings.onclick = () => this.testTools.show();
-    network.textContent = "Network";
-    network.onclick = () => {
-      this.metrics.hidden = !this.metrics.hidden;
-    };
+      },
+      forest: this.world.distant.vegetation,
+      simulation: this.session.simulation,
+    });
     addEventListener(
       "keydown",
       (e) => {
         if (e.code === "F8") {
           e.preventDefault();
-          network.click();
+          this.hud?.toggleNetwork();
         }
       },
       { signal: this.abort.signal },
     );
-    this.metrics.hidden = true;
-    if (import.meta.env.DEV) {
-      const controls = document.createElement("details"),
-        summary = document.createElement("summary");
-      summary.textContent = "Network simulation (development)";
-      controls.append(summary);
-      for (const [key, label, max] of [
-        ["latencyMs", "One-way message delay (ms)", 1000],
-        ["jitterMs", "Message jitter (ms)", 500],
-        ["inputLossPercent", "Input omission (%)", 50],
-      ] as const) {
-        const row = document.createElement("label"),
-          input = document.createElement("input");
-        row.textContent = label;
-        input.type = "number";
-        input.min = "0";
-        input.max = String(max);
-        input.value = "0";
-        input.onchange = () => {
-          this.session.simulation[key] = Math.max(
-            0,
-            Math.min(max, Number(input.value) || 0),
-          );
-        };
-        row.append(input);
-        controls.append(row);
-      }
-      const drop = document.createElement("button");
-      drop.textContent = "Simulate disconnect / reconnect";
-      drop.onclick = () =>
-        this.session.room?.connection.close(4010, "Development reconnect test");
-      controls.append(drop);
-      const resync = document.createElement("button");
-      resync.textContent = "Resync nearby world";
-      resync.onclick = () => this.session.room?.send("resync");
-      controls.append(resync);
-      this.hud.append(controls);
-    }
-    this.hud.append(
-      settings,
-      enter,
-      network,
-      disconnect,
-      recover,
-      this.message,
-      this.metrics,
-    );
-    document.body.append(this.hud);
     addEventListener(
       "resize",
       () => {
@@ -790,37 +697,43 @@ export class MultiplayerGame {
     }
     if (time >= this.hudAt) {
       this.hudAt = time + 100;
-      this.graphicsMetrics.textContent = `${this.recentFPS} FPS · ${this.lastDraws} draws · ${this.lastTriangles} triangles · ${this.world.chunks.loadedCount} chunks + ${this.world.distant.patches.size} horizon · gen ${this.world.chunks.generationMs.toFixed(1)} / ${this.world.distant.generationMs.toFixed(1)} ms`;
-      document
-        .querySelector("#health-bar")
-        ?.setAttribute(
-          "style",
-          `width:${(100 * store.survival.stats.health) / store.survival.stats.config.maxHealth}%`,
-        );
-      document
-        .querySelector("#health-bar")
-        ?.parentElement?.setAttribute(
-          "aria-valuenow",
-          String(Math.round(store.survival.stats.health)),
-        );
-      const hp = document.querySelector("#health-value");
-      if (hp) hp.textContent = String(Math.round(store.survival.stats.health));
-      const stamina = document.querySelector("#stamina-bar");
-      if (stamina)
-        (stamina as HTMLElement).style.width =
-          `${(100 * this.player.stats.stamina) / this.player.stats.config.maxStamina}%`;
-      const staminaValue = document.querySelector("#stamina-value");
-      if (staminaValue)
-        staminaValue.textContent = String(
-          Math.round(this.player.stats.stamina),
-        );
-      const movement = document.querySelector("#movement-state");
-      if (movement) movement.textContent = this.player.state;
-      this.message.textContent = this.ready
+      uiBindings.text(
+        "mp-graphics",
+        `${this.recentFPS} FPS · ${this.lastDraws} draws · ${this.lastTriangles} triangles · ${this.world.chunks.loadedCount} chunks + ${this.world.distant.patches.size} horizon · gen ${this.world.chunks.generationMs.toFixed(1)} / ${this.world.distant.generationMs.toFixed(1)} ms`,
+      );
+      uiBindings.style(
+        "health-bar",
+        "transform",
+        `scaleX(${store.survival.stats.health / store.survival.stats.config.maxHealth})`,
+      );
+      uiBindings.attribute(
+        "health-track",
+        "aria-valuenow",
+        String(Math.round(store.survival.stats.health)),
+      );
+      uiBindings.text(
+        "health-value",
+        String(Math.round(store.survival.stats.health)),
+      );
+      uiBindings.style(
+        "stamina-bar",
+        "transform",
+        `scaleX(${this.player.stats.stamina / this.player.stats.config.maxStamina})`,
+      );
+      uiBindings.text(
+        "stamina-value",
+        String(Math.round(this.player.stats.stamina)),
+      );
+      uiBindings.text("movement-state", this.player.state);
+      const message = this.ready
         ? `${this.session.state} · ${this.session.room?.state.players.size ?? 0} nearby players · ${this.player.state} · TAB pack · B build · ${fish && fish.phase !== "idle" ? `${fish.message} ${Math.round(fish.progress * 100)}%` : (this.interaction.current?.prompt ?? store.notice)}`
         : "Loading collision terrain…";
-      this.message.textContent += ` · ${this.world.chunks.loadedCount} chunks + ${this.world.distant.patches.size} landscape · ${this.world.config.renderDistance * this.world.config.chunkSize} m`;
-      if (!this.metrics.hidden) this.metrics.textContent = networkReport();
+      uiBindings.text(
+        "mp-message",
+        message +
+          ` · ${this.world.chunks.loadedCount} chunks + ${this.world.distant.patches.size} landscape · ${this.world.config.renderDistance * this.world.config.chunkSize} m`,
+      );
+      if (this.hud?.networkOpen) uiBindings.text("mp-network", networkReport());
     }
     this.preparation.update();
     this.world.streaming.report();
@@ -852,7 +765,7 @@ export class MultiplayerGame {
           this.startup.fail(
             `Rendering error: ${String(error)}. Reload to retry.`,
           );
-          this.message.textContent = `Rendering error: ${String(error)}`;
+          uiBindings.text("mp-message", `Rendering error: ${String(error)}`);
         })
         .finally(() => {
           this.lastDraws = this.renderer.info.render.drawCalls;
@@ -893,7 +806,7 @@ export class MultiplayerGame {
     this.world?.dispose();
     this.physics?.dispose();
     this.renderer?.dispose();
-    this.hud.remove();
+    this.hud?.dispose();
     document.body.classList.remove(
       "multiplayer-game",
       "exploring",

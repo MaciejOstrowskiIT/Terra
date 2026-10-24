@@ -1,3 +1,4 @@
+import { uiBindings } from "../ui/react/bridge/UIBindings";
 import { wildlifeWeatherPolicy } from "../weather/WeatherExposure";
 import type { WeatherSample } from "../weather/WeatherState";
 import * as THREE from "three/webgpu";
@@ -61,7 +62,6 @@ export class AnimalWorld {
   private spawnCache = new Map<string, AnimalSpawn[]>();
   private direction = new THREE.Vector3();
   private audioDirection = new THREE.Vector3();
-  private hud = document.createElement("div");
   private hudElapsed = 1;
   constructor(
     private store: WorldMutationStore,
@@ -80,11 +80,7 @@ export class AnimalWorld {
     this.controller.enableSnapToGround(0.2);
     this.controller.setMaxSlopeClimbAngle(Math.PI / 4);
     this.controller.setSlideEnabled(true);
-    this.hud.id = "animal-target";
-    this.hud.hidden = true;
-    this.hud.innerHTML =
-      '<div><strong></strong><span></span></div><div class="animal-health"><i></i></div><small></small>';
-    document.body.append(this.hud);
+    uiBindings.hidden("animal-target", true);
   }
   private playerPosition(): Vec3 {
     return [
@@ -734,17 +730,24 @@ export class AnimalWorld {
     if (!this.externalTargetHUD && this.hudElapsed >= 0.05) {
       this.hudElapsed = 0;
       const a = targeting ? this.rayTarget(this.player.collider) : null;
-      this.hud.hidden = !a;
+      uiBindings.hidden("animal-target", !a);
       if (a) {
-        this.hud.querySelector("strong")!.textContent = a.ai.definition.name;
-        this.hud.querySelector("span")!.textContent = a.ai.record.dead
-          ? "CARCASS"
-          : `${Math.ceil(a.ai.record.health)} / ${a.ai.definition.health}`;
-        (this.hud.querySelector("i") as HTMLElement).style.transform =
-          `scaleX(${a.ai.record.health / a.ai.definition.health})`;
-        this.hud.querySelector("small")!.textContent = a.ai.record.dead
-          ? "E / LMB · harvest carcass"
-          : "LMB · melee attack";
+        uiBindings.text("animal-name", a.ai.definition.name);
+        uiBindings.text(
+          "animal-health-text",
+          a.ai.record.dead
+            ? "CARCASS"
+            : `${Math.ceil(a.ai.record.health)} / ${a.ai.definition.health}`,
+        );
+        uiBindings.style(
+          "animal-health-fill",
+          "transform",
+          `scaleX(${a.ai.record.health / a.ai.definition.health})`,
+        );
+        uiBindings.text(
+          "animal-action",
+          a.ai.record.dead ? "E / LMB · harvest carcass" : "LMB · melee attack",
+        );
       }
     }
   }
@@ -813,13 +816,13 @@ export class AnimalWorld {
     this.spawnCache.clear();
     this.renderer.clear();
     this.accumulator = 0;
-    this.hud.hidden = true;
+    uiBindings.hidden("animal-target", true);
   }
   dispose(): void {
     this.clear();
     this.physics.world.removeCharacterController(this.controller);
     this.renderer.dispose();
     this.audio.dispose();
-    this.hud.remove();
+    uiBindings.hidden("animal-target", true);
   }
 }

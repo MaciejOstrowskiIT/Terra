@@ -4,7 +4,30 @@ import {
   WorldMutationStore,
   IndexedDBMutationRepository,
 } from "../src/persistence/WorldMutationStore";
-import { stationWorkspace } from "../src/ui/StationWorkspaceView";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createStationView } from "../src/ui/react/features/stations/StationView";
+import { StationWorkspace } from "../src/ui/react/features/stations/StationWorkspace";
+import { ViewStore } from "../src/ui/react/bridge/ViewStore";
+import { createStorageView } from "../src/ui/react/features/storage/StorageView";
+import { StorageWorkspace } from "../src/ui/react/features/storage/StorageWorkspace";
+import {
+  createCampfireView,
+  CampfireWorkspace,
+} from "../src/ui/react/features/campfire/CampfireWorkspace";
+
+function stationWorkspace(
+  ...args: Parameters<typeof createStationView>
+): string {
+  const view = createStationView(...args);
+  if (!view) return "";
+  return renderToStaticMarkup(
+    createElement(StationWorkspace, {
+      view,
+      live: new ViewStore({ status: "", fuel: "", progress: 0 }),
+    }),
+  );
+}
 import { materialRequirements } from "../src/ui/WorkspaceParts";
 const stores: WorldMutationStore[] = [];
 afterEach(() => {
@@ -61,7 +84,7 @@ it("renders actual repair costs, previews immediate repair and disables fully re
   const html = stationWorkspace(store, id, "repair", "", 0, 1, "");
   expect(html).toContain("Restores 50 durability");
   expect(html).toContain("No fuel or queue is required");
-  expect(html).toContain('data-station-action="repair-item" >');
+  expect(html).toContain('data-station-action="repair-item">');
   expect(
     store.stations.improve(id, 0, store.inventory.get(0)!.uid, true).ok,
   ).toBe(true);
@@ -87,4 +110,67 @@ it("escapes search markup and disables production when ingredients are missing",
   expect(
     materialRequirements([{ itemId: "wood", quantity: 5 }], () => 2),
   ).toContain("material-card missing");
+});
+
+it("renders React storage addresses and hides the unused fuel slot without mutating storage", async () => {
+  const { store, id } = await setup("terra:repair-station");
+  store.inventory.add("wood", 100);
+  const before = store.buildings.snapshot();
+  const view = createStorageView(store, id);
+  const fuel = view.slots.find(
+    (s) => s.side === "container" && s.zone === "fuel",
+  );
+  expect(fuel?.appearance.hidden).toBe(true);
+  expect(view.slots.filter((s) => s.side === "player")).toHaveLength(36);
+  const html = renderToStaticMarkup(
+    createElement(StorageWorkspace, {
+      store: new ViewStore(view),
+      onClose() {},
+      onMobileTab() {},
+    }),
+  );
+  expect(html).toContain('data-storage-side="player"');
+  expect(html).toContain('data-storage-slot="0"');
+  expect(html).toContain('data-station-zone="output"');
+  expect(store.buildings.snapshot()).toEqual(before);
+});
+
+it("reflects atomic transfers in storage snapshots without retaining previous item state", async () => {
+  const { store, id } = await setup("storage-box");
+  store.inventory.add("wood", 100);
+  const before = createStorageView(store, id);
+  const uid = store.inventory.get(0)!.uid;
+  expect(
+    store.buildings.transfer(id, "player", 0, "container", 0, 30, uid).ok,
+  ).toBe(true);
+  const after = createStorageView(store, id);
+  expect(before.slots[0].appearance.quantity).toBe("100");
+  expect(after.slots[0].appearance.quantity).toBe("70");
+  expect(
+    after.slots.find((s) => s.side === "container" && s.appearance.slot === 0)
+      ?.appearance.quantity,
+  ).toBe("30");
+});
+
+it("shows the real campfire cooking job and cancellation through React", async () => {
+  const { store, id } = await setup("campfire");
+  store.inventory.add("wood", 5);
+  store.inventory.add("raw-meat", 1);
+  expect(store.survival.addFuel(id)).toBe(true);
+  expect(store.survival.cook(id, "raw-meat")).toBe(true);
+  const view = createCampfireView(store, id)!;
+  expect(view.busy).toBe(true);
+  expect(view.canCancel).toBe(true);
+  expect(view.canCollect).toBe(false);
+  const html = renderToStaticMarkup(
+    createElement(CampfireWorkspace, {
+      store: new ViewStore({ view, notice: "Ready" }),
+      onClose() {},
+      onAction() {},
+    }),
+  );
+  expect(html).toContain('id="cook-meat" disabled');
+  expect(store.survival.takeFireItem(id, true)).toBe(true);
+  expect(createCampfireView(store, id)?.busy).toBe(false);
+  expect(store.inventory.count("raw-meat")).toBe(1);
 });

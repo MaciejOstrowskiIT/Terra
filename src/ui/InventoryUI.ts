@@ -1,25 +1,24 @@
-import { CraftingViewStore, createCraftingView } from "./react/features/inventory/CraftingViewStore";
+import {
+  CraftingViewStore,
+  createCraftingView,
+} from "./react/features/inventory/CraftingViewStore";
 import { mountCraftingWorkspace } from "./react/features/inventory/CraftingWorkspace";
-import { workspaceTabs } from "./MobileWorkspace";
+import { uiBindings } from "./react/bridge/UIBindings";
 import { mountInventoryWorkspace } from "./react/features/inventory/mountInventoryWorkspace";
 import { mountInventoryPresentation } from "./react/features/inventory/InventoryPresentation";
-import { createInventoryView, InventoryViewStore } from "./react/features/inventory/InventoryViewStore";
-import { flushSync } from "react-dom";
 import {
-  itemMaximum,
-  effectiveItem,
-} from "../crafting/EquipmentStats";
+  createInventoryView,
+  InventoryViewStore,
+} from "./react/features/inventory/InventoryViewStore";
+import { flushSync } from "react-dom";
+import { itemMaximum, effectiveItem } from "../crafting/EquipmentStats";
 import type { WorldMutationStore } from "../persistence/WorldMutationStore";
 import {
   CURSOR_SLOT,
   type OperationResult,
 } from "../inventory/InventoryService";
 import { ITEMS } from "../items/ItemRegistry";
-import { itemIcon } from "./ItemIcons";
-import {
-  EquipmentPanel,
-  containWorkspaceFocus,
-} from "./WorkspaceParts";
+import { EquipmentPanel, containWorkspaceFocus } from "./WorkspaceParts";
 export class InventoryUI {
   readonly root = document.createElement("section");
   isOpen = false;
@@ -64,93 +63,48 @@ export class InventoryUI {
     this.root.setAttribute("role", "dialog");
     this.root.setAttribute("aria-modal", "true");
     this.root.setAttribute("aria-label", "Inventory and crafting");
-    this.root.innerHTML = `<div class="inventory-shell">
-      <div class="inventory-body"><section class="pack-column" aria-label="Backpack">
-        <div class="inventory-section-heading"><h2>Inventory <span>30 SLOTS</span></h2><span id="pack-capacity"></span></div>
-        <div id="inventory-grid" class="inventory-grid" role="group" aria-label="Main inventory slots"></div>
-        <div class="inventory-section-heading hotbar-heading"><h2>Quick access <span>1 — 6</span></h2><span>Selected slot equips your tool</span></div>
-        <div id="inventory-hotbar" class="inventory-grid" role="group" aria-label="Inventory hotbar"></div>
-        <div class="inventory-section-heading"><h2>Armor <span>HEAD / CHEST / LEGS</span></h2><span id="armor-defense"></span></div><div id="inventory-armor" class="inventory-grid" role="group" aria-label="Armor equipment slots"></div>
-        <div id="character-attributes" class="item-facts"></div><div id="selected-item-details" class="selected-item-details"></div>
-        <div class="item-actions"></div>
-        <button id="recover-supplies" hidden>Recover migrated supplies</button>
-      </section><section class="craft-column" aria-label="Crafting"></section></div>
-      <div id="drop-confirmation" class="drop-confirmation" role="alertdialog" aria-label="Confirm item drop" hidden><div><h2>Leave this item behind?</h2><p id="drop-description"></p><p>It will be removed permanently. World drops arrive in a later stage.</p><button id="cancel-drop">Keep item</button><button id="confirm-drop" class="danger-action">Remove item</button></div></div>
-    </div>`;
+    this.unmountWorkspace = mountInventoryWorkspace(this.root, () =>
+      this.onClose(),
+    );
     this.equipment = new EquipmentPanel(store);
-    // Move the existing controls; their IDs, delegated handlers and inventory addresses stay intact.
-    for (const id of [
-      "inventory-armor",
-      "armor-defense",
-      "character-attributes",
-    ])
-      this.root.querySelector(`#${id}`)!.remove();
-    this.root.querySelector(".inventory-body")!.prepend(this.equipment.root);
-    // The former armor heading has no controls after moving equipment to its own column.
-    for (const heading of this.root.querySelectorAll(
-      ".pack-column .inventory-section-heading",
-    ))
-      if (heading.textContent?.includes("HEAD / CHEST / LEGS"))
-        heading.remove();
+    this.root
+      .querySelector("[data-equipment-host]")!
+      .append(this.equipment.root);
     this.tooltip.id = "item-tooltip";
     this.tooltip.hidden = true;
     this.tooltip.setAttribute("role", "tooltip");
     this.cursor.id = "cursor-item";
     this.cursor.hidden = true;
-    this.unmountWorkspace = mountInventoryWorkspace(
-      this.root,
-      this.root.querySelector<HTMLElement>(".inventory-body")!,
-      this.root.querySelector<HTMLElement>("#drop-confirmation")!,
-      () => this.onClose(),
+    this.viewStore = new InventoryViewStore(
+      createInventoryView(store, {
+        selected: this.selected,
+        search: this.packSearch,
+        category: this.packCategory,
+      }),
     );
-    this.viewStore = new InventoryViewStore(createInventoryView(store, {
-      selected: this.selected, search: this.packSearch, category: this.packCategory,
-    }));
-    this.unmountPresentation = mountInventoryPresentation(this.root, this.viewStore, this.tooltip);
-    this.craftingView = new CraftingViewStore(createCraftingView(store.crafting, store.attributes.crafting, {
-      recipe: this.recipe, category: this.category, search: this.search, quantity: this.quantity,
-    }));
-    this.unmountCrafting = mountCraftingWorkspace(this.root.querySelector<HTMLElement>(".craft-column")!, this.craftingView);
+    this.unmountPresentation = mountInventoryPresentation(
+      this.root,
+      this.viewStore,
+      this.tooltip,
+      this.cursor,
+    );
+    this.craftingView = new CraftingViewStore(
+      createCraftingView(store.crafting, store.attributes.crafting, {
+        recipe: this.recipe,
+        category: this.category,
+        search: this.search,
+        quantity: this.quantity,
+      }),
+    );
+    this.unmountCrafting = mountCraftingWorkspace(
+      this.root.querySelector<HTMLElement>(".craft-column")!,
+      this.craftingView,
+    );
     document.body.append(this.root, this.tooltip, this.cursor);
     const opts = { signal: this.abort.signal };
-    workspaceTabs(
-      this.root,
-      this.root.querySelector(".inventory-body")!,
-      [
-        ["pack", "Inventory"],
-        ["craft", "Crafting"],
-        ["equipment", "Equipment"],
-      ],
-      this.abort.signal,
-    );
-    const sheet = document.createElement("details");
-    sheet.className = "mobile-item-sheet";
-    const compact = matchMedia("(max-width: 600px)");
-    sheet.open = !compact.matches;
-    compact.addEventListener(
-      "change",
-      () => {
-        sheet.open = !compact.matches;
-        this.root
-          .querySelector(compact.matches ? ".inventory-body" : ".pack-column")!
-          .append(sheet);
-      },
-      opts,
-    );
-    sheet.innerHTML =
-      "<summary>Selected item · actions <span>⌃</span></summary>";
-    sheet.append(
-      this.root.querySelector("#selected-item-details")!,
-      this.root.querySelector(".item-actions")!,
-    );
-    this.root
-      .querySelector(compact.matches ? ".inventory-body" : ".pack-column")!
-      .append(sheet);
-    const search = document.createElement("input");
-    search.type = "search";
-    search.className = "pack-search";
-    search.placeholder = "Search inventory…";
-    search.setAttribute("aria-label", "Search inventory");
+    const sheet =
+      this.root.querySelector<HTMLDetailsElement>(".mobile-item-sheet")!;
+    const search = this.root.querySelector<HTMLInputElement>(".pack-search")!;
     search.addEventListener(
       "input",
       () => {
@@ -159,20 +113,7 @@ export class InventoryUI {
       },
       opts,
     );
-    this.root.querySelector("#inventory-grid")!.before(search);
-    const filter = document.createElement("select");
-    filter.className = "pack-filter";
-    filter.setAttribute("aria-label", "Filter inventory");
-    filter.innerHTML = [
-      ["all", "All items"],
-      ["tool", "Tools & weapons"],
-      ["resource", "Materials"],
-      ["consumable", "Food & supplies"],
-      ["placeable", "Placeables"],
-      ["armor", "Armor"],
-    ]
-      .map(([id, label]) => `<option value="${id}">${label}</option>`)
-      .join("");
+    const filter = this.root.querySelector<HTMLSelectElement>(".pack-filter")!;
     filter.addEventListener(
       "change",
       () => {
@@ -181,7 +122,6 @@ export class InventoryUI {
       },
       opts,
     );
-    search.before(filter);
     this.root.addEventListener(
       "click",
       (event) => {
@@ -316,7 +256,11 @@ export class InventoryUI {
         const a = this.store.inventory.get(dragPress.slot);
         if (a) {
           this.cursor.hidden = false;
-          this.cursor.innerHTML = `${itemIcon(ITEMS[a.itemId].icon)}<b>${a.quantity}</b>`;
+          this.viewStore.setCursor({
+            icon: ITEMS[a.itemId].icon,
+            quantity: a.quantity,
+            name: "",
+          });
         }
         this.root.classList.add("dragging-item");
       },
@@ -504,7 +448,7 @@ export class InventoryUI {
           "drop-description",
           `${a.quantity} × ${ITEMS[a.itemId].name}`,
         );
-        this.element("drop-confirmation").hidden = false;
+        uiBindings.hidden("drop-confirmation", false);
       },
       opts,
     );
@@ -622,9 +566,15 @@ export class InventoryUI {
     );
     this.revision = this.store.revision;
     this.craftRevision = this.store.crafting.revision;
-    flushSync(() => this.viewStore.publish(createInventoryView(this.store, {
-      selected: this.selected, search: this.packSearch, category: this.packCategory,
-    })));
+    flushSync(() =>
+      this.viewStore.publish(
+        createInventoryView(this.store, {
+          selected: this.selected,
+          search: this.packSearch,
+          category: this.packCategory,
+        }),
+      ),
+    );
     const armorNames = ["Head", "Chest", "Legs"];
     this.text(
       "armor-defense",
@@ -643,14 +593,12 @@ export class InventoryUI {
     );
     const held = this.store.inventory.get(CURSOR_SLOT);
     const recovery = Object.entries(this.store.inventory.recovery);
-    this.element("recover-supplies").hidden = !recovery.length;
+    uiBindings.hidden("recover-supplies", !recovery.length);
     this.text(
       "recover-supplies",
       `Recover saved supplies (${recovery.map(([id, q]) => `${q} ${ITEMS[id].name}`).join(", ")})`,
     );
     this.cursor.hidden = !held;
-    if (held)
-      this.cursor.innerHTML = `${itemIcon(ITEMS[held.itemId].icon)}<b>${held.quantity}</b><span>${ITEMS[held.itemId].name}</span>`;
     this.renderCrafting();
     this.tooltip.hidden = true;
   }
@@ -659,17 +607,29 @@ export class InventoryUI {
     this.input("craft-quantity").value = "1";
   }
   private renderCrafting(): void {
-    const view = createCraftingView(this.store.crafting, this.store.attributes.crafting, {
-      recipe: this.recipe, category: this.category, search: this.search, quantity: this.quantity,
-    });
+    const view = createCraftingView(
+      this.store.crafting,
+      this.store.attributes.crafting,
+      {
+        recipe: this.recipe,
+        category: this.category,
+        search: this.search,
+        quantity: this.quantity,
+      },
+    );
     this.recipe = view.recipe;
     this.quantity = view.quantity;
-    this.input("craft-quantity").value = Number.isFinite(this.quantity) ? String(this.quantity) : "";
+    this.input("craft-quantity").value = Number.isFinite(this.quantity)
+      ? String(this.quantity)
+      : "";
     flushSync(() => this.craftingView.publish(view));
     this.updateProgress();
   }
   private updateProgress(): void {
-    this.craftingView.tick(this.store.crafting.jobs, this.store.survival.clockMs);
+    this.craftingView.tick(
+      this.store.crafting.jobs,
+      this.store.survival.clockMs,
+    );
   }
   private showTooltip(slot: HTMLElement): void {
     const i = Number(slot.dataset.slot);
@@ -688,8 +648,15 @@ export class InventoryUI {
     ]
       .filter(Boolean)
       .join(" · ");
-    flushSync(() => this.viewStore.setTooltip({ icon: d.icon, name: d.name,
-      category: d.category.toUpperCase(), description: d.description, facts }));
+    flushSync(() =>
+      this.viewStore.setTooltip({
+        icon: d.icon,
+        name: d.name,
+        category: d.category.toUpperCase(),
+        description: d.description,
+        facts,
+      }),
+    );
     const rect = slot.getBoundingClientRect();
     const width = Math.min(318, innerWidth - 20);
     const preferRight = rect.right + width + 16 < innerWidth;
@@ -699,7 +666,7 @@ export class InventoryUI {
   }
   private dismissDrop(): void {
     this.pendingDrop = null;
-    this.element("drop-confirmation").hidden = true;
+    uiBindings.hidden("drop-confirmation", true);
   }
   private element(id: string): HTMLElement {
     return this.root.querySelector<HTMLElement>(`#${id}`)!;
@@ -708,12 +675,13 @@ export class InventoryUI {
     return this.element(id) as HTMLInputElement;
   }
   private text(id: string, value: string): void {
-    this.element(id).textContent = value;
+    uiBindings.text(id, value);
   }
   dispose(): void {
     this.abort.abort();
     this.unmountCrafting();
     this.unmountPresentation();
+    this.equipment.dispose();
     this.unmountWorkspace();
     this.root.remove();
     this.tooltip.remove();

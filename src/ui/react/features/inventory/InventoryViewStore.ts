@@ -37,6 +37,7 @@ export interface InventoryView {
   details: ItemDetailsView | null;
   useDisabled: boolean;
   tooltip: TooltipView | null;
+  cursor: { icon: string; quantity: number; name: string } | null;
 }
 export interface TooltipView {
   icon: string;
@@ -143,6 +144,13 @@ export function createInventoryView(
       definition.category !== "consumable" ||
       source.survival.dead,
     tooltip: null,
+    cursor: held
+      ? {
+          icon: ITEMS[held.itemId].icon,
+          quantity: held.quantity,
+          name: ITEMS[held.itemId].name,
+        }
+      : null,
   };
 }
 
@@ -178,6 +186,7 @@ export class InventoryViewStore {
       next.useDisabled === previous.useDisabled &&
       next.details === previous.details &&
       next.tooltip === previous.tooltip &&
+      JSON.stringify(next.cursor) === JSON.stringify(previous.cursor) &&
       next.slots.every((slot, i) => slot === previous.slots[i])
     )
       return;
@@ -188,6 +197,11 @@ export class InventoryViewStore {
     if (this.snapshot.tooltip && sameFields(tooltip, this.snapshot.tooltip))
       return;
     this.snapshot = { ...this.snapshot, tooltip };
+    for (const listener of this.listeners) listener();
+  }
+  setCursor(cursor: InventoryView["cursor"]): void {
+    if (JSON.stringify(cursor) === JSON.stringify(this.snapshot.cursor)) return;
+    this.snapshot = { ...this.snapshot, cursor };
     for (const listener of this.listeners) listener();
   }
 }

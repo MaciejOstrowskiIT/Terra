@@ -1,3 +1,4 @@
+import { uiBindings } from "../ui/react/bridge/UIBindings";
 import * as THREE from "three/webgpu";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { AnimalRenderer, type AnimalVisual } from "../wildlife/AnimalRenderer";
@@ -17,7 +18,6 @@ export class RemoteWildlife {
   >();
   private renderer: AnimalRenderer;
   private buffers = new Map<string, InterpolationBuffer>();
-  private hud = document.createElement("div");
   constructor(
     scene: THREE.Scene,
     private physics: PhysicsWorld,
@@ -25,11 +25,7 @@ export class RemoteWildlife {
     private delay = 120,
   ) {
     this.renderer = new AnimalRenderer(scene);
-    this.hud.id = "animal-target";
-    this.hud.hidden = true;
-    this.hud.innerHTML =
-      '<div><strong></strong><span></span></div><div class="animal-health"><i></i></div><small></small>';
-    document.body.append(this.hud);
+    uiBindings.hidden("animal-target", true);
   }
   snapshot(animals: NearbyWorld["animals"]): void {
     const seen = new Set<string>();
@@ -172,7 +168,7 @@ export class RemoteWildlife {
     return target;
   }
   dispose(): void {
-    this.hud.remove();
+    uiBindings.hidden("animal-target", true);
     this.renderer.dispose();
     for (const a of this.active.values())
       this.physics.world.removeCollider(a.collider, false);

@@ -18,10 +18,14 @@ function ItemArt({ icon, className }: { icon: string; className: string }) {
   );
 }
 
-const InventorySlot = memo(function InventorySlot({
+export const InventorySlot = memo(function InventorySlot({
   view,
+  storageSide,
+  stationZone,
 }: {
   view: SlotView;
+  storageSide?: "player" | "container";
+  stationZone?: "input" | "fuel" | "output";
 }) {
   const classes = [
     "inventory-slot",
@@ -38,6 +42,9 @@ const InventorySlot = memo(function InventorySlot({
       className={classes}
       draggable={false}
       data-slot={view.slot}
+      data-storage-side={storageSide}
+      data-storage-slot={storageSide ? view.slot : undefined}
+      data-station-zone={stationZone}
       data-item-category={view.category}
       aria-label={view.ariaLabel}
       title={view.name}
@@ -98,6 +105,7 @@ interface PresentationTargets {
   details: HTMLElement;
   actions: HTMLElement;
   tooltip: HTMLElement;
+  cursor: HTMLElement;
 }
 
 function InventoryPresentation({
@@ -110,6 +118,16 @@ function InventoryPresentation({
   const view = useSyncExternalStore(store.subscribe, store.getSnapshot);
   return (
     <>
+      {createPortal(
+        view.cursor && (
+          <>
+            <ItemArt icon={view.cursor.icon} className="cursor-art" />
+            <b>{view.cursor.quantity}</b>
+            <span>{view.cursor.name}</span>
+          </>
+        ),
+        targets.cursor,
+      )}
       {createPortal(
         view.slots
           .filter((s) => s.slot < 30)
@@ -181,6 +199,7 @@ export function mountInventoryPresentation(
   container: HTMLElement,
   store: InventoryViewStore,
   tooltip: HTMLElement,
+  cursor: HTMLElement,
 ): () => void {
   const target = (selector: string): HTMLElement =>
     container.querySelector<HTMLElement>(selector)!;
@@ -191,6 +210,7 @@ export function mountInventoryPresentation(
     details: target("#selected-item-details"),
     actions: target(".item-actions"),
     tooltip,
+    cursor,
   };
   for (const element of Object.values(targets)) element.replaceChildren();
   const host = document.createElement("div");

@@ -1,3 +1,7 @@
+import {
+  loadingPresenter,
+  type LoadingPresenter,
+} from "./react/features/loading/LoadingOverlay";
 import type { WebGPURenderer, Vector3 } from "three/webgpu";
 import type { World } from "../world/World";
 import type { RenderPreparation } from "../core/RenderPreparation";
@@ -15,6 +19,7 @@ export class WorldLoadingScreen {
   private disposed = false;
   private failure = "";
   private startedAt = 0;
+  constructor(private presentation: LoadingPresenter = loadingPresenter) {}
   get ready(): boolean {
     return this.gate.ready;
   }
@@ -27,11 +32,6 @@ export class WorldLoadingScreen {
     this.gpu = "waiting";
     this.lastText = "";
     document.body.classList.add("world-loading");
-    const root = document.getElementById("loading");
-    root?.classList.remove("hidden", "recoverable-error");
-    root?.setAttribute("aria-hidden", "false");
-    root?.setAttribute("role", "status");
-    root?.setAttribute("aria-live", "polite");
     this.text(
       "Preparing your world",
       "Loading terrain, vegetation and safe ground…",
@@ -41,11 +41,7 @@ export class WorldLoadingScreen {
     const key = title + detail;
     if (key === this.lastText) return;
     this.lastText = key;
-    const root = document.getElementById("loading");
-    const h = root?.querySelector("h2"),
-      p = root?.querySelector("p");
-    if (h) h.textContent = title;
-    if (p) p.textContent = detail;
+    this.presentation.show(true, title, detail);
   }
   fail(detail: string): void {
     if (this.disposed || this.ready) return;
@@ -137,9 +133,8 @@ export class WorldLoadingScreen {
         start: this.startedAt,
         end: performance.now(),
       });
-      const root = document.getElementById("loading");
-      if (root)
-        root.dataset.startupReport = JSON.stringify({
+      this.presentation.report(
+        JSON.stringify({
           elapsedMs: performance.now() - this.startedAt,
           navigationMs: performance.now(),
           frameMs,
@@ -149,9 +144,9 @@ export class WorldLoadingScreen {
           cache: world.chunks.cacheStats,
           horizonCache: world.distant.cacheStats,
           preparation: preparation.stats,
-        });
-      root?.classList.add("hidden");
-      root?.setAttribute("aria-hidden", "true");
+        }),
+      );
+      this.presentation.show(false);
       document.body.classList.remove("world-loading");
     }
     return ready;

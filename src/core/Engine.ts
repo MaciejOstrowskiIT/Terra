@@ -1,3 +1,4 @@
+import { GamePresentation } from "../ui/GamePresentation";
 import { StationEffects } from "../crafting/StationEffects";
 import { ProgressionUI } from "../progression/ProgressionUI";
 import type { TestToolsSettings } from "../debug/TestToolsSettings";
@@ -82,11 +83,10 @@ import { stationRegistry } from "../crafting/StationRegistry";
 import { snapPlacement, worldPoint } from "../building/BuildingSnapping";
 import { terrainPlacementCheck, rotation } from "../building/BuildingPhysics";
 import type { BuildingPlacement } from "../building/BuildingTypes";
-import { SkillsStore } from "../ui/react/features/skills/SkillsStore";
-import { connectSkillsStore, unmountGameUI } from "../ui/react/mountGameUI";
 import { GameUIController } from "../ui/react/bridge/GameUIController.ts";
 
 export class Engine {
+  private readonly view = new GamePresentation();
   private readonly uiController = new GameUIController();
   private water!: WaterVolumeSystem;
   private waterPresentation!: WaterPresentation;
@@ -121,7 +121,6 @@ export class Engine {
   private effects!: HarvestEffects;
   private inventoryUI!: InventoryUI;
   private skillsUI!: ProgressionUI;
-  private reactSkillsStore?: SkillsStore;
   private testTools!: TestToolsSettings;
   private heldItems!: HeldItemRenderer;
   private buildings!: BuildingWorld;
@@ -169,9 +168,7 @@ export class Engine {
   };
   async start(): Promise<void> {
     restoreGraphicsPreferences(this.config);
-    this.renderer = await createRenderer(
-      document.querySelector<HTMLCanvasElement>("#world")!,
-    );
+    this.renderer = await createRenderer(this.view.canvas);
     this.quality = new AdaptiveResolution(this.renderer, this.config);
     this.setLoading(
       true,
@@ -511,27 +508,10 @@ export class Engine {
     this.skillsUI = new ProgressionUI(this.mutations, closeSkills, () =>
       this.input.onToggleSkills(),
     );
-    this.reactSkillsStore = new SkillsStore(this.mutations.progression);
-    connectSkillsStore(this.reactSkillsStore, this.uiController, () => {
-      if (this.inventoryUI.isOpen) {
-        this.toggleInventory();
-        return;
-      }
-      if (!this.uiController.closePanel()) return;
-      this.input.resumeAfterOverlay();
-    }, {
-      onToggleSkills: () => this.input.onToggleSkills(),
-      onToggleInventory: () => this.toggleInventory(),
-    });
     this.input.onToggleSkills = () => {
-      if (this.uiController.getScreen().type === "panel") {
-        const screen = this.uiController.getScreen();
-
-        if (screen.type === "panel" && screen.panel === "skills") {
-          this.uiController.closePanel();
-          this.input.resumeAfterOverlay();
-          return;
-        }
+      if (this.skillsUI.isOpen) {
+        closeSkills();
+        return;
       }
 
       if (
@@ -539,7 +519,8 @@ export class Engine {
         this.loadingSave ||
         this.failed ||
         this.mutations.survival.dead
-      ) return;
+      )
+        return;
 
       if (this.inventoryUI.isOpen && !this.inventoryUI.hide()) return;
       if (this.containerUI.isOpen && !this.containerUI.hide()) return;
@@ -554,7 +535,7 @@ export class Engine {
       this.player.stopMovement();
       this.controls.stop();
 
-      this.uiController.openPanel("skills");
+      this.skillsUI.show();
     };
     this.input.onEscape = () => {
       if (!this.uiController.closePanel()) return false;
@@ -618,15 +599,7 @@ export class Engine {
     this.input.onActiveChange = (active) => {
       if (active) this.metrics.reset();
 
-      document.body.classList.toggle(
-        "flying",
-        active
-      );
-      document.getElementById("explore-label")!.textContent = active
-        ? "Exploring"
-        : "Enter world";
-      if (!active)
-        document.querySelector<HTMLElement>(".world-card")!.scrollTop = 0;
+      this.view.setActive(active);
     };
     this.syncSeed();
     this.beginSpawn(
@@ -644,11 +617,7 @@ export class Engine {
     await this.weather.renderer.warm(this.renderer);
     await this.underground.warm(this.renderer, this.camera);
     performance.measure("terra.effectsWarmup", "terra.warmup.start");
-    document.body.classList.add("stage-three", "stage-six");
-    if (!import.meta.env.DEV) {
-      document.body.classList.add("production-game");
-      document.getElementById("home")!.hidden = true;
-    }
+    this.view.initialize(!import.meta.env.DEV);
     this.renderPreparation = new RenderPreparation(
       this.renderer,
       this.scene,
@@ -746,9 +715,7 @@ export class Engine {
     const backend = this.renderer.backend as unknown as {
       isWebGPUBackend?: boolean;
     };
-    document.getElementById("backend")!.textContent = backend.isWebGPUBackend
-      ? "WebGPU"
-      : "WebGL 2";
+    this.view.setBackend(Boolean(backend.isWebGPUBackend));
     this.renderer.setAnimationLoop((time: number) => {
       try {
         this.frame(time);
@@ -772,728 +739,191 @@ export class Engine {
       this.survivalHUD.message(`Unable to load settings: ${String(error)}`);
     }));
   }
+  private settingsContext() {
+    const owner = this;
+    return {
+      get disposed() {
+        return owner.disposed;
+      },
+      get panel() {
+        return owner.panel;
+      },
+      set panel(value: Engine["panel"]) {
+        owner.panel = value;
+      },
+      get view() {
+        return owner.view;
+      },
+      get config() {
+        return owner.config;
+      },
+      get controls() {
+        return owner.controls;
+      },
+      get regenerate() {
+        return owner.regenerate.bind(owner);
+      },
+      get world() {
+        return owner.world;
+      },
+      get quality() {
+        return owner.quality;
+      },
+      get weather() {
+        return owner.weather;
+      },
+      get testTools() {
+        return owner.testTools;
+      },
+      set testTools(value: Engine["testTools"]) {
+        owner.testTools = value;
+      },
+      get mutations() {
+        return owner.mutations;
+      },
+      get inventoryUI() {
+        return owner.inventoryUI;
+      },
+      get containerUI() {
+        return owner.containerUI;
+      },
+      get skillsUI() {
+        return owner.skillsUI;
+      },
+      get uiController() {
+        return owner.uiController;
+      },
+      get fireUI() {
+        return owner.fireUI;
+      },
+      get builder() {
+        return owner.builder;
+      },
+      get flying() {
+        return owner.flying;
+      },
+      get toggleFly() {
+        return owner.toggleFly.bind(owner);
+      },
+      get input() {
+        return owner.input;
+      },
+      get player() {
+        return owner.player;
+      },
+      get underground() {
+        return owner.underground;
+      },
+      get camera() {
+        return owner.camera;
+      },
+      get physicsDebug() {
+        return owner.physicsDebug;
+      },
+      get profiling() {
+        return owner.profiling;
+      },
+      get waterDebug() {
+        return owner.waterDebug;
+      },
+      set waterDebug(value: Engine["waterDebug"]) {
+        owner.waterDebug = value;
+      },
+      get scene() {
+        return owner.scene;
+      },
+      get survivalHUD() {
+        return owner.survivalHUD;
+      },
+      get inspectWater() {
+        return owner.inspectWater.bind(owner);
+      },
+      get inspectSpring() {
+        return owner.inspectSpring.bind(owner);
+      },
+      get beginSpawn() {
+        return owner.beginSpawn.bind(owner);
+      },
+      get exploration() {
+        return owner.exploration;
+      },
+      set exploration(value: Engine["exploration"]) {
+        owner.exploration = value;
+      },
+      get inspectPlacedBuilding() {
+        return owner.inspectPlacedBuilding.bind(owner);
+      },
+      get combat() {
+        return owner.combat;
+      },
+      get respawn() {
+        return owner.respawn.bind(owner);
+      },
+      get look() {
+        return owner.look;
+      },
+      get approachResource() {
+        return owner.approachResource.bind(owner);
+      },
+      get resetSavedWorld() {
+        return owner.resetSavedWorld.bind(owner);
+      },
+      get createVerticalDemo() {
+        return owner.createVerticalDemo.bind(owner);
+      },
+      get inspectBuildingSite() {
+        return owner.inspectBuildingSite.bind(owner);
+      },
+      get completeTestShelter() {
+        return owner.completeTestShelter.bind(owner);
+      },
+      get animalDebug() {
+        return owner.animalDebug;
+      },
+      set animalDebug(value: Engine["animalDebug"]) {
+        owner.animalDebug = value;
+      },
+      get animals() {
+        return owner.animals;
+      },
+      get animalMetrics() {
+        return owner.animalMetrics;
+      },
+      set animalMetrics(value: Engine["animalMetrics"]) {
+        owner.animalMetrics = value;
+      },
+      get feetPosition() {
+        return owner.feetPosition.bind(owner);
+      },
+      get food() {
+        return owner.food;
+      },
+    };
+  }
   private async buildSettings(): Promise<void> {
-    const [{ DebugPanel }, { TestToolsSettings, localTestTools }] =
-      await Promise.all([
-        import("../debug/DebugPanel"),
-        import("../debug/TestToolsSettings"),
-      ]);
-    if (this.disposed) return;
-    this.panel = new DebugPanel(
-      document.getElementById("gui-container")!,
-      this.config,
-      this.controls,
-      () => this.regenerate(),
-      () => this.world.applyAppearance(),
-      () => this.world.applyAppearance(),
-      this.quality,
-      this.world.distant.vegetation,
-    );
-    this.weather.controls(this.panel.gui);
-    this.testTools = new TestToolsSettings(
-      this.mutations,
-      localTestTools(this.mutations),
-      () => {
-        if (this.inventoryUI.isOpen && !this.inventoryUI.hide()) return false;
-        if (this.containerUI.isOpen && !this.containerUI.hide()) return false;
-        this.skillsUI.hide();
-        this.uiController.closePanel();
-        this.fireUI.hide();
-        this.builder.exit();
-        if (this.flying) this.toggleFly();
-        document.body.classList.remove("settings-open");
-        document
-          .getElementById("settings")
-          ?.setAttribute("aria-expanded", "false");
-        this.input.release();
-        this.input.suspended = true;
-        this.input.externalOverlay = true;
-        this.player.stopMovement();
-        this.controls.stop();
-        return true;
-      },
-      () => {
-        this.input.externalOverlay = false;
-        this.input.resumeAfterOverlay();
-      },
-    );
-    const testing = this.panel.gui.addFolder("Testing & sandbox");
-    testing
-      .add({ open: () => this.testTools.show() }, "open")
-      .name("Items & free building…");
-    testing.close();
-    this.underground.controls(this.panel.gui, this.camera, this.physicsDebug);
-    addModControls(this.panel.gui);
-    const performanceTools = this.panel.gui.addFolder("Performance profiler");
-    performanceTools
-      .add({ hud: () => this.profiling.toggleHUD() }, "hud")
-      .name("Toggle HUD (F9)");
-    performanceTools
-      .add({ tools: () => this.profiling.togglePanel() }, "tools")
-      .name("Open DevTools (F10)");
-    performanceTools.close();
-    const inputSettings = this.panel.gui.addFolder("Controls");
-    inputSettings
-      .add(this.input, "useKey", { F: "KeyF", G: "KeyG", Q: "KeyQ" })
-      .name("Use food / drink")
-      .onChange((key: string) => {
-        try {
-          localStorage.setItem("terra-use-key", key);
-        } catch {}
-      });
-    inputSettings
-      .add(this.input, "lookMode", {
-        "Normal (PC)": "normal",
-        "Rotate 90° (Android Pad)": "swap-90",
-        "Rotate 270° (Android Pad)": "swap-270",
-        "Swap X / Y": "swap",
-      })
-      .name("Touchpad / Look axes")
-      .onChange((val: string) => {
-        try {
-          localStorage.setItem("terra-look-mode", val);
-        } catch {}
-      });
-    inputSettings
-      .add(this.input, "invertX")
-      .name("Invert X")
-      .onChange((val: boolean) => {
-        try {
-          localStorage.setItem("terra-invert-x", String(val));
-        } catch {}
-      });
-    inputSettings
-      .add(this.input, "invertY")
-      .name("Invert Y")
-      .onChange((val: boolean) => {
-        try {
-          localStorage.setItem("terra-invert-y", String(val));
-        } catch {}
-      });
-    inputSettings.close();
-    const combatSettings = this.panel.gui.addFolder("Combat");
-    combatSettings
-      .add(this.mutations.combatSettings, "cameraShake")
-      .name("Camera shake")
-      .listen()
-      .onChange(() => this.mutations.survival.onChange());
-    combatSettings
-      .add(this.mutations.combatSettings, "floatingNumbers")
-      .name("Damage numbers")
-      .listen()
-      .onChange(() => this.mutations.survival.onChange());
-    combatSettings.close();
-    if (import.meta.env.DEV) {
-      const { WaterDebugView } = await import("../water/WaterDebugView");
-      if (this.disposed) return;
-      this.waterDebug = new WaterDebugView(this.scene);
-      const waterWorkshop = this.panel.gui.addFolder(
-        "Water & fishing workshop",
-      );
-      for (const option of Object.keys(
-        this.waterDebug.options,
-      ) as (keyof WaterDebugView["options"])[])
-        waterWorkshop
-          .add(this.waterDebug.options, option)
-          .name("Show " + option);
-      for (const key of Object.keys(
-        this.waterDebug.diagnostics,
-      ) as (keyof WaterDebugView["diagnostics"])[])
-        waterWorkshop.add(this.waterDebug.diagnostics, key).listen().disable();
-      waterWorkshop
-        .add(
-          {
-            supplies: () => {
-              const result = this.mutations.inventory.atomic(
-                (d) =>
-                  addToDraft(
-                    d,
-                    "fishing-rod",
-                    1,
-                    [30, 31, 32, 33, 34, 35],
-                    this.mutations.inventory.isLocked,
-                  ) === 0 &&
-                  ["fishing-line", "fishing-bait"].every(
-                    (id) =>
-                      addToDraft(
-                        d,
-                        id,
-                        20,
-                        undefined,
-                        this.mutations.inventory.isLocked,
-                      ) === 0,
-                  ),
-              );
-              this.survivalHUD.message(
-                result.ok
-                  ? "Fishing rod in hotbar; line and bait in pack."
-                  : "Free a hotbar slot and pack space.",
-              );
-            },
-          },
-          "supplies",
-        )
-        .name("Grant fishing supplies");
-      waterWorkshop
-        .add({ inspect: () => this.inspectWater() }, "inspect")
-        .name("Inspect nearest water");
-      waterWorkshop
-        .add({ inspect: () => this.inspectSpring() }, "inspect")
-        .name("Inspect nearest spring");
-      const waterLocation = {
-        x: 0,
-        z: 0,
-        inspect: () => {
-          const { x, z } = waterLocation;
-          if (!Number.isFinite(x) || !Number.isFinite(z)) return;
-          const y = this.world.generator.height(x, z);
-          this.beginSpawn(false, [x, y + 0.1, z]);
-        },
-      };
-      waterWorkshop.add(waterLocation, "x").name("Inspect world X");
-      waterWorkshop.add(waterLocation, "z").name("Inspect world Z");
-      waterWorkshop.add(waterLocation, "inspect").name("Inspect coordinates");
-      waterWorkshop.close();
-      const { WorldExplorationView } =
-        await import("../debug/WorldExplorationView");
-      if (this.disposed) return;
-      this.exploration = new WorldExplorationView(
-        this.world,
-        this.camera,
-        this.panel.gui,
-      );
-      const craftingWorkshop = this.panel.gui.addFolder("Crafting workshop");
-      craftingWorkshop
-        .add(
-          {
-            supplies: () => {
-              const items = [
-                "workbench",
-                "furnace",
-                "forge",
-                "charcoal-kiln",
-                "repair-station",
-              ];
-              const result = this.mutations.inventory.atomic(
-                (d) =>
-                  items.every(
-                    (id) =>
-                      addToDraft(
-                        d,
-                        id,
-                        1,
-                        undefined,
-                        this.mutations.inventory.isLocked,
-                      ) === 0,
-                  ) &&
-                  Object.entries({
-                    wood: 100,
-                    stone: 100,
-                    fiber: 80,
-                    "copper-ore": 12,
-                    "tin-ore": 8,
-                    "iron-ore": 8,
-                    charcoal: 6,
-                  }).every(
-                    ([id, q]) =>
-                      addToDraft(
-                        d,
-                        id,
-                        q,
-                        undefined,
-                        this.mutations.inventory.isLocked,
-                      ) === 0,
-                  ),
-              );
-              this.survivalHUD.message(
-                result.ok
-                  ? "Station supplies added. Craft/upgrade stations through E."
-                  : "Free space for station supplies.",
-              );
-            },
-          },
-          "supplies",
-        )
-        .name("Grant station supplies");
-      for (const station of stationRegistry.all())
-        craftingWorkshop
-          .add(
-            {
-              inspect: () =>
-                this.inspectPlacedBuilding(station.id as BuildingType),
-            },
-            "inspect",
-          )
-          .name("Inspect nearest " + station.name);
-      craftingWorkshop.close();
-      const combatWorkshop = this.panel.gui.addFolder("Combat workshop");
-      combatWorkshop
-        .add(this.combat.hitboxes, "debug")
-        .name("Show attack sweeps");
-      combatWorkshop
-        .add(
-          {
-            grant: () => {
-              const result = this.mutations.inventory.atomic((d) =>
-                [
-                  "stone-spear",
-                  "wooden-bow",
-                  "iron-sword",
-                  "leather-hood",
-                  "leather-chestpiece",
-                  "leather-pants",
-                  "wooden-arrow",
-                  "stone-arrow",
-                ].every(
-                  (id) =>
-                    addToDraft(
-                      d,
-                      id,
-                      id.endsWith("-arrow") ? 30 : 1,
-                      undefined,
-                      this.mutations.inventory.isLocked,
-                    ) === 0,
-                ),
-              );
-              this.survivalHUD.message(
-                result.ok
-                  ? "Combat equipment added to your pack."
-                  : "Make room in your pack first.",
-              );
-            },
-          },
-          "grant",
-        )
-        .name("Grant combat equipment");
-      for (const key of [
-        "dodgeCost",
-        "dodgeSpeed",
-        "blockMultiplier",
-        "blockStamina",
-      ] as const)
-        combatWorkshop.add(
-          this.combat.defense,
-          key,
-          0,
-          key === "dodgeSpeed" ? 20 : key === "dodgeCost" ? 50 : 1,
-          0.05,
-        );
-      combatWorkshop.close();
-      const playerFolder = this.panel.gui.addFolder("Player & physics");
-      playerFolder
-        .add({ respawn: () => this.respawn() }, "respawn")
-        .name("Respawn safely");
-      playerFolder
-        .add({ toggle: () => this.toggleFly() }, "toggle")
-        .name("Toggle debug flight (F3)");
-      playerFolder
-        .add(this.look, "sensitivity", 0.0003, 0.005, 0.0001)
-        .name("Mouse sensitivity");
-      playerFolder
-        .add(this.look, "smoothing", 8, 60, 1)
-        .name("Mouse smoothing");
-      playerFolder
-        .add(this.physicsDebug, "enabled")
-        .name("Show physics colliders");
-      const movement = playerFolder.addFolder("Movement tuning");
-      movement.add(this.player.config, "walkSpeed", 1, 10, 0.1);
-      movement.add(this.player.config, "sprintSpeed", 2, 15, 0.1);
-      movement.add(this.player.config, "crouchSpeed", 1, 5, 0.1);
-      movement.add(this.player.config, "jumpVelocity", 2, 9, 0.1);
-      movement.add(this.player.config, "gravity", -25, -3, 0.1);
-      movement.close();
-      const stats = playerFolder.addFolder("Stamina tuning");
-      stats.add(this.player.stats.config, "sprintDrain", 1, 40, 1);
-      stats.add(this.player.stats.config, "jumpCost", 0, 40, 1);
-      stats.add(this.player.stats.config, "regeneration", 1, 50, 1);
-      stats.add(this.player.stats.config, "regenerationDelay", 0, 3, 0.1);
-      stats.close();
-      playerFolder.close();
-      const gathering = this.panel.gui.addFolder("Resources & save");
-      gathering
-        .add({ grant: () => this.mutations.grantDeveloperLoadout() }, "grant")
-        .name("Grant developer tools");
-      gathering
-        .add(
-          {
-            supplies: () =>
-              this.mutations.inventory.atomic((d) =>
-                ["wood", "stone", "fiber"].every(
-                  (id) =>
-                    addToDraft(
-                      d,
-                      id,
-                      100,
-                      undefined,
-                      this.mutations.inventory.isLocked,
-                    ) === 0,
-                ),
-              ),
-          },
-          "supplies",
-        )
-        .name("Grant test supplies");
-      gathering
-        .add({ tree: () => this.approachResource("tree") }, "tree")
-        .name("Inspect nearest tree");
-      gathering
-        .add({ rock: () => this.approachResource("rock") }, "rock")
-        .name("Inspect nearest boulder");
-      gathering
-        .add({ bush: () => this.approachResource("bush") }, "bush")
-        .name("Inspect nearest fiber bush");
-      gathering
-        .add(
-          {
-            save: () => {
-              void this.mutations.flush().catch(() => {});
-            },
-          },
-          "save",
-        )
-        .name("Save progress now");
-      gathering
-        .add(
-          {
-            reset: () => {
-              if (
-                window.confirm(
-                  `Reset all local progress for seed “${this.mutations.seed}”? Inventory, crafting jobs, buildings, storage contents and resource changes will be removed. This cannot be undone.`,
-                )
-              )
-                void this.resetSavedWorld();
-            },
-          },
-          "reset",
-        )
-        .name("Reset saved world progress");
-      const durability = gathering.addFolder("Untouched resource tuning");
-      durability
-        .add(RESOURCE_DEFINITIONS.tree, "maxHealth", 20, 360, 10)
-        .name("Tree health");
-      durability
-        .add(RESOURCE_DEFINITIONS.rock, "maxHealth", 20, 360, 10)
-        .name("Rock durability");
-      durability
-        .add(RESOURCE_DEFINITIONS.tree, "yield", 1, 100, 1)
-        .name("Wood per tree");
-      durability
-        .add(RESOURCE_DEFINITIONS.rock, "yield", 1, 100, 1)
-        .name("Stone per boulder");
-      durability
-        .add(RESOURCE_DEFINITIONS.bush, "yield", 1, 100, 1)
-        .name("Fiber per bush");
-      durability.close();
-      gathering.close();
-      const construction = this.panel.gui.addFolder("Building workshop");
-      construction.add(this.builder, "showSnapPoints").name("Show snap points");
-      construction
-        .add({ demo: () => this.createVerticalDemo() }, "demo")
-        .name("Build vertical access demo");
-      construction
-        .add(
-          {
-            supplies: () => {
-              const result = this.mutations.inventory.atomic(
-                (d) =>
-                  addToDraft(
-                    d,
-                    "wood",
-                    1000,
-                    undefined,
-                    this.mutations.inventory.isLocked,
-                  ) === 0 &&
-                  addToDraft(
-                    d,
-                    "wooden-storage-box",
-                    2,
-                    undefined,
-                    this.mutations.inventory.isLocked,
-                  ) === 0 &&
-                  addToDraft(
-                    d,
-                    "campfire",
-                    2,
-                    undefined,
-                    this.mutations.inventory.isLocked,
-                  ) === 0,
-              );
-              this.survivalHUD.message(
-                result.ok
-                  ? "Building supplies added to this seed."
-                  : "Make room in your pack first.",
-              );
-            },
-          },
-          "supplies",
-        )
-        .name("Grant building supplies");
-      construction
-        .add({ site: () => this.inspectBuildingSite() }, "site")
-        .name("Inspect clear building site");
-      construction
-        .add({ shelter: () => this.completeTestShelter() }, "shelter")
-        .name("Complete nearest test shelter");
-      for (const [type, label] of [
-        ["door", "door"],
-        ["storage-box", "storage box"],
-        ["campfire", "campfire"],
-        ["ladder", "ladder"],
-        ["hatch", "hatch"],
-      ] as const)
-        construction
-          .add({ inspect: () => this.inspectPlacedBuilding(type) }, "inspect")
-          .name(`Inspect nearest ${label}`);
-      construction.close();
-      const { AnimalDebugView } = await import("../wildlife/AnimalDebugView");
-      if (this.disposed) return;
-      this.animalDebug = new AnimalDebugView(this.scene);
-      const wildlife = this.panel.gui.addFolder("Wildlife & navigation"),
-        spawnChoice = { species: "deer" as Species };
-      wildlife
-        .add(spawnChoice, "species", ["deer", "boar", "wolf", "rabbit"])
-        .name("Animal species");
-      wildlife
-        .add(
-          {
-            spawn: () =>
-              this.survivalHUD.message(
-                this.animals.spawn(spawnChoice.species)
-                  ? "Animal spawned safely ahead."
-                  : "No safe spawn space, or population limit reached.",
-              ),
-          },
-          "spawn",
-        )
-        .name("Spawn selected animal");
-      wildlife
-        .add({ remove: () => this.animals.removeNearby() }, "remove")
-        .name("Remove nearby animals");
-      wildlife.add(this.animals, "aiEnabled").name("Animal AI enabled");
-      wildlife
-        .add(this.animals.config, "density", 0.25, 3, 0.25)
-        .name("Spawn density");
-      wildlife
-        .add(this.animals.config, "maxActive", 5, 50, 1)
-        .name("Active animal limit");
-      wildlife
-        .add(this.config, "simulationDistance", 96, 256, 16)
-        .name("Simulation radius")
-        .listen()
-        .onFinishChange(() => saveGraphicsPreferences(this.config));
-      for (const key of [
-        "perception",
-        "ranges",
-        "states",
-        "targets",
-        "paths",
-        "collisions",
-      ] as const)
-        wildlife.add(this.animalDebug.options, key).name(`Show ${key}`);
-      const counts = { active: 0, aiMilliseconds: 0 };
-      wildlife.add(counts, "active").name("Active animals").listen().disable();
-      wildlife
-        .add(counts, "aiMilliseconds")
-        .name("AI + navigation ms / tick")
-        .listen()
-        .disable();
-      wildlife.onOpenClose(() => {
-        counts.active = this.animals.active.size;
-        counts.aiMilliseconds = Number(this.animals.averageAI.toFixed(2));
-      });
-      this.animalMetrics = counts;
-      wildlife.close();
-      const survival = this.mutations.survival,
-        needs = this.panel.gui.addFolder("Survival workshop");
-      for (const key of ["health", "hunger", "thirst", "wetness"] as const)
-        needs
-          .add(survival.stats, key, 0, 100, 1)
-          .listen()
-          .onFinishChange(() => survival.onChange());
-      needs
-        .add(survival.stats, "bodyTemperature", 28, 41, 0.1)
-        .listen()
-        .onFinishChange(() => survival.onChange());
-      needs.add(survival, "needsEnabled").name("Needs drain enabled");
-      needs.add(survival, "timeSpeed", 0.1, 100, 1).name("World time speed");
-      const clock = { hour: 9 };
-      needs
-        .add(clock, "hour", 0, 23.99, 0.1)
-        .name("Set hour")
-        .onChange((hour: number) => {
-          const day = Math.floor(survival.state.elapsed / 86400);
-          survival.state.elapsed = day * 86400 + ((hour - 9 + 24) % 24) * 3600;
-          survival.onChange();
-        });
-      needs
-        .add(survival.config, "dayDuration", 120, 7200, 60)
-        .name("Real seconds per day");
-      needs
-        .add(survival.config, "hungerDuration", 60, 3600, 60)
-        .name("Hunger duration");
-      needs
-        .add(survival.config, "thirstDuration", 60, 3600, 60)
-        .name("Thirst duration");
-      needs
-        .add(
-          { kill: () => survival.die(this.feetPosition(), "A deliberate end") },
-          "kill",
-        )
-        .name("Kill player");
-      needs
-        .add({ respawn: () => this.respawn() }, "respawn")
-        .name("Respawn player");
-      needs
-        .add(
-          {
-            grant: () =>
-              this.mutations.inventory.atomic((d) =>
-                [
-                  "berries",
-                  "mushrooms",
-                  "cooked-mushrooms",
-                  "clean-water",
-                  "dirty-water",
-                  "sleeping-bag",
-                ].every(
-                  (id) =>
-                    addToDraft(
-                      d,
-                      id,
-                      id.includes("water") || id === "sleeping-bag" ? 1 : 10,
-                      undefined,
-                      this.mutations.inventory.isLocked,
-                    ) === 0,
-                ),
-              ),
-          },
-          "grant",
-        )
-        .name("Grant survival supplies");
-      needs
-        .add(
-          {
-            spawn: () =>
-              this.food.spawn(this.world.generator, this.player.position),
-          },
-          "spawn",
-        )
-        .name("Spawn food plants nearby");
-      needs
-        .add(
-          {
-            poison: () => {
-              survival.effects.refresh("food-poisoning", 60);
-              survival.onChange();
-            },
-          },
-          "poison",
-        )
-        .name("Apply food poisoning");
-      needs
-        .add(
-          {
-            clear: () => {
-              survival.effects.clear();
-              survival.onChange();
-            },
-          },
-          "clear",
-        )
-        .name("Clear status effects");
-      needs.close();
-    }
-    const progress = this.panel.gui.addFolder("Local progress");
-    progress
-      .add(
-        {
-          save: () => {
-            this.mutations.survival.onChange();
-            void this.mutations
-              .flush()
-              .then(() => this.survivalHUD.message("Progress saved."))
-              .catch(() =>
-                this.survivalHUD.message(
-                  "Local save failed. Free browser storage and retry.",
-                ),
-              );
-          },
-        },
-        "save",
-      )
-      .name("Save progress now");
-    progress.close();
+    const { buildGameSettings } = await import("../ui/GameSettings");
+    await buildGameSettings(this.settingsContext());
   }
   private bindUI(): void {
+    this.input.onLookHintChange = (text) => this.view.setLookHint(text);
     const opts = { signal: this.aborted.signal };
-    document.getElementById("explore")!.addEventListener(
-      "click",
-      () => {
-        if (this.spawn.ready && !this.mutations.survival.dead)
-          this.input.lock();
+    this.view.bind(
+      {
+        explore: () => {
+          if (this.spawn.ready && !this.mutations.survival.dead)
+            this.input.lock();
+        },
+        respawn: () => this.respawn(),
+        inventory: () => this.toggleInventory(),
+        regenerate: (seed) => {
+          this.config.seed = seed || defaultConfig.seed;
+          void this.regenerate();
+        },
+        settings: (open) => {
+          if (open) void this.prepareSettings();
+        },
       },
-      opts,
-    );
-    if (import.meta.env.DEV)
-      document
-        .getElementById("home")!
-        .addEventListener("click", () => this.respawn(), opts);
-    document
-      .getElementById("open-inventory")!
-      .addEventListener("click", () => this.toggleInventory(), opts);
-    document.getElementById("regenerate")!.addEventListener(
-      "click",
-      () => {
-        this.config.seed =
-          document
-            .querySelector<HTMLInputElement>("#seed-input")!
-            .value.trim() || defaultConfig.seed;
-        this.regenerate();
-      },
-      opts,
-    );
-    document.getElementById("seed-input")!.addEventListener(
-      "keydown",
-      (e) => {
-        if (e.key === "Enter") document.getElementById("regenerate")!.click();
-      },
-      opts,
-    );
-    const showSettings = (open: boolean) => {
-      if (open) void this.prepareSettings();
-      document.body.classList.toggle("settings-open", open);
-      document
-        .getElementById("settings")!
-        .setAttribute("aria-expanded", String(open));
-      document
-        .getElementById("developer-panel")!
-        .setAttribute("aria-hidden", String(!open));
-    };
-    document
-      .getElementById("settings")!
-      .addEventListener(
-        "click",
-        () => showSettings(!document.body.classList.contains("settings-open")),
-        opts,
-      );
-    document
-      .getElementById("close-settings")!
-      .addEventListener("click", () => showSettings(false), opts);
-    document.getElementById("copy-seed")!.addEventListener(
-      "click",
-      async () => {
-        const button = document.getElementById("copy-seed")!;
-        try {
-          await navigator.clipboard.writeText(location.href);
-          button.textContent = "Link copied";
-        } catch {
-          button.textContent = "Copy the URL above";
-        }
-        window.setTimeout(() => {
-          button.textContent = "Copy world link ↗";
-        }, 2000);
-      },
-      opts,
+      this.aborted.signal,
     );
     window.addEventListener(
       "resize",
@@ -1522,11 +952,7 @@ export class Engine {
     });
   }
   private setLoading(visible: boolean, title = "", detail = ""): void {
-    const node = document.getElementById("loading")!;
-    node.classList.toggle("hidden", !visible);
-    node.setAttribute("aria-hidden", String(!visible));
-    if (title) node.querySelector("h2")!.textContent = title;
-    if (detail) node.querySelector("p")!.textContent = detail;
+    this.view.setLoading(visible, title, detail);
   }
   private inspectWater(): void {
     let target: Vec3 | null = null,
@@ -1643,7 +1069,7 @@ export class Engine {
     this.input.release();
     this.controls.stop();
     this.flying = false;
-    document.body.classList.remove("debug-mode");
+    this.view.setFlight(false);
     this.beacon?.dispose(this.physics, this.interaction);
     this.beacon = null;
     this.spawn.begin(this.world.generator, keepCandidate, preferred);
@@ -1662,8 +1088,7 @@ export class Engine {
       "Preparing your first steps",
       "Loading solid ground and a clear, dry spawn point.",
     );
-    document.getElementById("mode-label")!.textContent = "FIRST PERSON";
-    document.getElementById("speed")!.hidden = true;
+    this.view.setFlight(false);
   }
   private finishSpawn(): void {
     this.look.follow(this.player, 1, 0, true);
@@ -1731,7 +1156,7 @@ export class Engine {
     this.controls.stop();
     this.physics.resetClock();
     this.flying = !this.flying;
-    document.body.classList.toggle("debug-mode", this.flying);
+    this.view.setFlight(this.flying);
     if (this.flying) {
       this.savedRotation.copy(this.camera.quaternion);
       this.player.setEnabled(false);
@@ -1741,10 +1166,7 @@ export class Engine {
       this.look.syncAngles();
       this.look.follow(this.player, 1, 0, true);
     }
-    document.getElementById("mode-label")!.textContent = this.flying
-      ? "DEBUG FLIGHT · F3 TO RETURN"
-      : "FIRST PERSON";
-    document.getElementById("speed")!.hidden = !this.flying;
+    this.view.setFlight(this.flying);
     this.survivalHUD.message(
       this.flying
         ? "Debug flight. Your player stays safely on the ground."
@@ -1784,10 +1206,7 @@ export class Engine {
       this.player.stopMovement();
       this.gathering.targeting.clear();
       this.inventoryUI.show();
-      document.body.classList.remove("settings-open");
-      document
-        .getElementById("settings")!
-        .setAttribute("aria-expanded", "false");
+      this.view.hideSettings();
     }
   }
   private closeContainer(): void {
@@ -1819,8 +1238,7 @@ export class Engine {
     const item = this.mutations.inventory.get(
       30 + this.mutations.selectedSlot,
     )?.itemId;
-    document.body.classList.remove("settings-open");
-    document.getElementById("settings")!.setAttribute("aria-expanded", "false");
+    this.view.hideSettings();
     this.mutations.survival.cancelUse();
     this.builder.enter(
       item === "wooden-storage-box"
@@ -1837,19 +1255,14 @@ export class Engine {
   }
   private syncSeed(): void {
     this.panel?.setSeed(this.config.seed);
-    document.querySelector<HTMLInputElement>("#seed-input")!.value =
-      this.config.seed;
-    document.getElementById("world-seed")!.textContent = this.config.seed;
-    const url = new URL(location.href);
-    url.searchParams.set("seed", this.config.seed);
-    history.replaceState(null, "", url);
+    this.view.setSeed(this.config.seed);
   }
   private async regenerate(): Promise<void> {
     const revision = ++this.worldRevision;
     try {
       this.loadingSave = true;
       this.failed = false;
-      document.getElementById("loading")!.classList.remove("recoverable-error");
+      this.view.setRecoverableError(false);
       this.config.seed = String(this.config.seed).trim() || defaultConfig.seed;
       this.input.release();
       this.player.setEnabled(false);
@@ -2664,8 +2077,9 @@ export class Engine {
         this.metrics,
       );
       if (this.renderPreparation.pending && !this.world.chunks.queued)
-        document.getElementById("stream-status")!.textContent =
-          `Preparing vegetation · ${this.renderPreparation.pending} batches`;
+        this.view.setStreamStatus(
+          `Preparing vegetation · ${this.renderPreparation.pending} batches`,
+        );
       this.survivalHUD.update(
         dt,
         this.player,
@@ -2740,7 +2154,7 @@ export class Engine {
     if (this.containerUI.isOpen) this.containerUI.hide(true);
     this.fireUI.hide();
     this.needsUI?.update(1);
-    document.body.classList.remove("settings-open");
+    this.view.hideSettings();
   }
   private fail(error: unknown): void {
     if (this.failed) return;
@@ -2754,7 +2168,7 @@ export class Engine {
       `${String(error)}. Adjust generation settings or reload with another seed.`,
     );
     // Settings remain reachable to recover from an unsupported world configuration.
-    document.getElementById("loading")!.classList.add("recoverable-error");
+    this.view.setRecoverableError(true);
   }
   dispose(): void {
     this.startup.dispose();
@@ -2772,9 +2186,7 @@ export class Engine {
     this.effects?.dispose();
     this.inventoryUI?.dispose();
     this.skillsUI?.dispose();
-    this.reactSkillsStore?.dispose();
-    this.reactSkillsStore = undefined;
-    unmountGameUI();
+
     this.testTools?.dispose();
     this.heldItems?.dispose();
     this.fishing?.dispose();
@@ -2803,3 +2215,5 @@ export class Engine {
     this.mutations?.dispose();
   }
 }
+
+export type EngineSettingsContext = ReturnType<Engine["settingsContext"]>;

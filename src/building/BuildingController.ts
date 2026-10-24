@@ -394,8 +394,10 @@ export class BuildingController {
       this.active && this.showSnapPoints && import.meta.env.DEV;
     if (this.debugRevision !== this.service.revision) {
       this.debugRevision = this.service.revision;
-      this.hud.debug.dataset.world = JSON.stringify(this.service.snapshot());
-      this.hud.debug.textContent = `${this.service.pieces.size} saved structures · ${this.world.physics.active.size} physical`;
+      this.hud.setDebugData("world", JSON.stringify(this.service.snapshot()));
+      this.hud.setDebug(
+        `${this.service.pieces.size} saved structures · ${this.world.physics.active.size} physical`,
+      );
     }
     if (!this.active) {
       this.world.renderer.hideGhost();
@@ -460,20 +462,25 @@ export class BuildingController {
         this.candidate?.yaw ?? (this.rotation * Math.PI) / 2,
         this.foundationLift,
       );
-      this.hud.debug.textContent = `${this.service.pieces.size} saved structures · ${this.world.physics.active.size} physical\n${this.status.error ?? "Ready"}`;
-      this.hud.debug.dataset.state = JSON.stringify({
-        active: this.active,
-        demolishing: this.demolishing,
-        selected: this.definition.id,
-        rotation: this.rotation,
-        foundationLift: this.foundationLift,
-        valid: this.status.ok,
-        reason: this.status.error ?? null,
-        candidate: this.candidate,
-        target: this.targetId,
-        count: this.service.pieces.size,
-        physical: this.world.physics.active.size,
-      });
+      this.hud.setDebug(
+        `${this.service.pieces.size} saved structures · ${this.world.physics.active.size} physical\n${this.status.error ?? "Ready"}`,
+      );
+      this.hud.setDebugData(
+        "state",
+        JSON.stringify({
+          active: this.active,
+          demolishing: this.demolishing,
+          selected: this.definition.id,
+          rotation: this.rotation,
+          foundationLift: this.foundationLift,
+          valid: this.status.ok,
+          reason: this.status.error ?? null,
+          candidate: this.candidate,
+          target: this.targetId,
+          count: this.service.pieces.size,
+          physical: this.world.physics.active.size,
+        }),
+      );
     }
     if (this.demolishing) {
       const target = this.targetId

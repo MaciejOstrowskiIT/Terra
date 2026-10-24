@@ -25,31 +25,24 @@ export class InputManager {
   lookMode: "normal" | "swap-90" | "swap-270" | "swap" = "normal";
   invertX = false;
   invertY = false;
-  onToggleInventory: () => void = () => {
-  };
-  onToggleSkills: () => void = () => {
-  };
-  onToggleBuilding: () => void = () => {
-  };
-  onSecondary: () => void = () => {
-  };
+  onToggleInventory: () => void = () => {};
+  onToggleSkills: () => void = () => {};
+  onToggleBuilding: () => void = () => {};
+  onSecondary: () => void = () => {};
   onCloseInventory: () => boolean = () => false;
   onEscape: () => boolean = () => false;
-  onToggleFly: () => void = () => {
-  };
-  onActiveChange: (active: boolean) => void = () => {
-  };
-  onAttackEnd: () => void = () => {
-  };
+  onToggleFly: () => void = () => {};
+  onActiveChange: (active: boolean) => void = () => {};
+  onAttackEnd: () => void = () => {};
 
   constructor(private canvas: HTMLCanvasElement) {
     try {
       const key = localStorage.getItem("terra-use-key");
-      if (key && [ "KeyF", "KeyG", "KeyQ" ].includes(key)) this.useKey = key;
+      if (key && ["KeyF", "KeyG", "KeyQ"].includes(key)) this.useKey = key;
       const mode =
         new URLSearchParams(location.search).get("lookMode") ||
         localStorage.getItem("terra-look-mode");
-      if (mode && [ "normal", "swap-90", "swap-270", "swap" ].includes(mode))
+      if (mode && ["normal", "swap-90", "swap-270", "swap"].includes(mode))
         this.lookMode = mode as any;
       const invX =
         new URLSearchParams(location.search).get("invertX") ??
@@ -59,11 +52,10 @@ export class InputManager {
         new URLSearchParams(location.search).get("invertY") ??
         localStorage.getItem("terra-invert-y");
       if (invY !== null) this.invertY = invY === "true" || invY === "1";
-    } catch {
-    }
+    } catch {}
     canvas.tabIndex = 0;
     this.touchControls = new TouchControls(this, canvas);
-    const opts = {signal: this.abort.signal};
+    const opts = { signal: this.abort.signal };
     document.addEventListener(
       "keydown",
       (e) => {
@@ -264,7 +256,7 @@ export class InputManager {
         e.preventDefault();
         this.wheel += e.deltaY;
       },
-      {...opts, passive: false},
+      { ...opts, passive: false },
     );
     document.addEventListener(
       "focusin",
@@ -309,7 +301,7 @@ export class InputManager {
     x: number;
     y: number;
   } {
-    const value = {x: this.dx, y: this.dy};
+    const value = { x: this.dx, y: this.dy };
     this.dx = 0;
     this.dy = 0;
     return value;
@@ -331,12 +323,11 @@ export class InputManager {
     this.onActiveChange(active);
   }
 
+  onLookHintChange: (text: string) => void = () => {};
   private updateHint(): void {
-    const hint = document.getElementById("look-hint");
-    if (hint)
-      hint.textContent = this.drag
-        ? "RMB DRAG: LOOK · ESC: RELEASE"
-        : "ESC TO RELEASE";
+    this.onLookHintChange(
+      this.drag ? "RMB DRAG: LOOK · ESC: RELEASE" : "ESC TO RELEASE",
+    );
   }
 
   private fallback(): void {
@@ -365,7 +356,7 @@ export class InputManager {
     )
       return;
     this.requestedLock = true;
-    this.canvas.focus({preventScroll: true});
+    this.canvas.focus({ preventScroll: true });
     try {
       const result = this.canvas.requestPointerLock();
       if (result) void result.catch(() => this.fallback());
@@ -375,7 +366,7 @@ export class InputManager {
   }
 
   focusGame(): void {
-    this.canvas.focus({preventScroll: true});
+    this.canvas.focus({ preventScroll: true });
   }
 
   externalEscapeHeld(): void {

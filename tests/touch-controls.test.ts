@@ -2,6 +2,20 @@ import { afterEach, expect, it, vi } from "vitest";
 import { TouchControls } from "../src/ui/TouchControls";
 import { TouchState } from "../src/core/TouchState";
 import type { InputManager } from "../src/core/InputManager";
+// This suite exercises pointer ownership; React rendering is covered by browser checks.
+vi.mock("../src/ui/react/features/touch/TouchLayout", () => ({
+  mountTouchLayout: () => {
+    const preference = document.createElement("label");
+    const mode = document.createElement("select");
+    return {
+      preference,
+      mode,
+      dispose() {
+        preference.remove();
+      },
+    };
+  },
+}));
 class ElementStub extends EventTarget {
   id = "";
   innerHTML = "";

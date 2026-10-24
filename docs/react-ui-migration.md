@@ -1,33 +1,37 @@
-# React UI migration
+# React UI architecture
 
-Keep gameplay, inventory transactions, crafting reservations, persistence and multiplayer authority in their existing services. React replaces presentation incrementally. No render-loop state updates or duplicate inventory model.
+All active game screens now render their layout with React. `index.html` contains only the application host. Existing gameplay services, save formats and server commands remain the source of truth.
 
-## Plan
+## Entry points and boundaries
 
-1. **Workspace foundation (implemented):** React inventory shell/header/footer and reusable workspace header; explicit legacy islands retain working slots, equipment, drag/drop, mobile tabs and crafting. Engine handles input/closing, disposal unmounts the workspace. Skills already uses event-driven snapshots.
-2. **Inventory presentation (slots/details/actions implemented):** React owns all 39 pack/hotbar/armor slots, selection visuals, tooltip, selected item details and action controls. A cached presentation snapshot publishes on existing UI revision/selection/filter updates; unchanged slots keep their object identity and memoized React components. Existing delegated command handlers still own split/move/quick-transfer/drag/drop/use and cursor return. Character portrait, survival indicators and derived-stat text remain in the shared legacy EquipmentPanel for now.
-3. **Crafting and station presentation (hand crafting implemented):** React owns hand recipe search/categories/list/details, material requirements, quantity controls, craft availability/reasons and cancellable queue. The queue has a separate external-store subscription and updates through the existing 100 ms open-panel cadence; no additional timer or render-loop subscription. Existing handlers call the same crafting service/network adapter. Station repair/upgrade/fuel/output still await migration.
-4. **HUD and remaining windows:** hotbar, survival/status/XP notifications, containers, campfire, menus and settings. Keep development tools lazy. Remove temporary development toolbar once launchers migrate.
-5. **Complete migration:** validate keyboard/touch/focus, single-player and multiplayer/reconnects; remove legacy islands and unused templates/styles only once their consumers migrate. Compare frame time and allocations with panels closed/open.
+- `src/ui/react/shell/AppShell.tsx`: canvas host, main menu, settings host, HUD anchors and loading overlay. Mounts synchronously before Engine startup.
+- `src/ui/GamePresentation.ts`: semantic presentation/platform adapter used by Engine. Owns browser UI bindings, seed URL and overlay modes. Engine no longer looks up rendered elements or writes UI templates.
+- `src/ui/GameSettings.ts`: lazy settings registration using typed service/action context from Engine. Visible settings controls are React (`features/settings/SettingsWorkspace.tsx`). A detached lil-gui model preserves existing registration, validation, options and callbacks; its generated controls are never displayed. This compatibility model is intentionally retained rather than rewriting every subsystem's settings API.
+- `src/ui/react/bridge/ViewStore.ts`: cached snapshots and subscriptions. `UIBindings.tsx` provides independent per-field subscriptions for existing HUD IDs. Updating FPS does not rerender inventory or the app shell.
+- `src/ui/react/features/`: inventory/equipment, crafting, stations, storage, campfire, skills/perks, survival/death, building, touch controls, multiplayer, loading, world indicators and profiler views.
+- `src/debug/exploration/WorldAtlas.tsx`: React atlas layout; existing worker generation and canvas pixel drawing remain unchanged.
+- `src/profiling/PerformanceDevToolsUI.ts`: lazy compatibility export to the React profiler. Its tables use React reconciliation; graph pixels still use canvas. Detailed telemetry retains its existing bounded refresh cadence.
 
-## Current boundaries
+`InventoryUI`, `ContainerUI`, `StationPanel`, `CampfireUI`, `ProgressionUI`, `TouchControls` and HUD classes remain integration adapters. They own commands, authorization, focus, pointer capture and resource cleanup; React owns their displayed contents. Mount hosts may be created through DOM APIs, but no active screen is generated using `innerHTML`. Repeated item/building artwork uses trusted existing SVG asset strings inside React; user/mod text is ordinary escaped React content.
 
-- `src/ui/react/GameUI.tsx`: Skills overlay and development toolbar.
-- `src/ui/react/features/inventory/mountInventoryWorkspace.tsx`: real React inventory chrome used by both existing single-player and multiplayer InventoryUI callers.
-- `src/ui/react/components/WorkspaceHeader.tsx`: shared workspace heading/close control, using existing responsive CSS.
-- `src/ui/react/components/LegacyIsland.tsx`: React owns only its empty host; the old controller owns appended DOM. No `dangerouslySetInnerHTML` or React reconciliation inside the island.
-- `src/ui/react/features/inventory/InventoryViewStore.ts`: immutable presentation primitives, cached snapshots and stable unchanged slot references; no gameplay mutation API.
-- `src/ui/react/features/inventory/InventoryPresentation.tsx`: one React root with portals into existing pack/hotbar/armor/details/actions/tooltip hosts, preserving IDs, delegated events, focus and mobile host reparenting. Unmounts before the outer workspace and removes subscriptions. Only existing trusted icon artwork uses HTML; item names/descriptions are React text.
-- `src/ui/react/features/inventory/CraftingViewStore.ts`: derives hand recipes, material availability and queue timing from the existing crafting service; reading UI data never grants items or completes jobs.
-- `src/ui/react/features/inventory/CraftingWorkspace.tsx`: React recipe browser/controls/material cards and independently subscribed queue; native command bindings retain their DOM targets during updates.
-- `src/ui/InventoryUI.ts`: retains gameplay commands, filter/selection state and pointer/cursor handling. Its public API and transaction semantics are unchanged. The shared character/stat panel and station workspaces are **not yet rewritten in React**.
+## Update and authority rules
 
-The workspace mounts synchronously once so existing startup queries can find controls. There are no new per-frame React updates. Close callbacks must route through the existing game controller; never directly hide a workspace while leaving a cursor transaction or input suspension behind.
+UI derives snapshots from existing services and sends the same commands as before. It never advances crafting jobs, grants multiplayer rewards, applies damage or writes world saves. Single-player and multiplayer share the React progression window. Multiplayer XP testing remains disabled. Inventory and container transfers retain existing atomic validation and cursor recovery.
 
-## Verification per step
+Subscriptions update on revisions or existing bounded presentation cadences. Hand crafting/station progress has a separate subscription from recipe controls. Closed settings stop their model scan. Touch joystick movement and floating damage positions retain direct compositor transforms; canvas charts/maps and Three.js rendering are drawing systems, not React state updated per frame.
 
-Run TypeScript and production build. For inventory changes check open/close with TAB/ESC, pending drop confirmation, occupied cursor, split/merge/shift-click/drag, mobile tabs, craft quantity reset, queue cancel/completion and multiplayer rejection/reconciliation. Skills checks include K, perk unlock, switching to inventory and cleanup on game disposal.
+Nested view roots are disposed before their containing layout. Listeners, timers, subscriptions, atlas workers and overlay hosts are cleaned up by the corresponding adapters. Loader readiness still depends on streaming, collision and GPU preparation, not an arbitrary display timer.
 
-Inventory presentation increment: 48 focused tests passed (inventory transactions/persistence and React view snapshot tests), TypeScript and production build passed. Browser checks on `blank`: 30 pack + 6 hotbar + 3 armor slots, 100 wood split into 50/50, placement, shift-transfer into hotbar, pack search retaining hotbar visibility, close/reopen; no captured console errors. Multiplayer/touch/drag regression checks remain to be run; no new multiplayer authority code was introduced.
+## Controls and preview
 
-Hand crafting increment: 54 focused tests passed, TypeScript and production build passed. Browser checks: empty search results disable crafting, 5× Fiber Rope resets quantity to 1 and the following Stone Pickaxe queues as 1×. Service tests cover material reservation/cancellation, quantity validation, waiting/progress clamping and separate queue notifications. Multiplayer interaction and mobile layout checks remain outstanding.
+Existing controls remain: TAB inventory, K skills, B building, F9 profiler HUD, F10 profiler, Escape closes active workspaces. Settings search includes all registered folders and controls. Touch controls and automatic input-mode selection retain their existing input dispatch.
+
+Open `/scripts/ui-preview.html` through Vite for disposable inventory/storage/workbench/repair/kiln/furnace/campfire fixtures. It runs actual domain services with in-memory storage, without Engine, physics or a renderer. **Advance 10s** advances fixture production. Reload resets fixture state. This entry is excluded from the production bundle and does not write normal saves.
+
+After updating an already running Vite checkout, restart Vite and reload the page if it retains old `.ts` paths for modules now using `.tsx`.
+
+## Validation and practical limits
+
+TypeScript, client production build and server production build pass. The full automated suite passed **618 tests**, with **3 skipped**. Final targeted UI/input/building checks and production client/server builds also pass. React-shell tests cover cached subscription cleanup, escaped binding data, stable canvas/HUD targets and the Engine/view boundary.
+
+Browser checks cover startup on `blank`, complete settings registration/search, actual sandbox item grants, inventory/station actions, skills, and profiler tables/controls. Physical touch devices and a manual two-player reconnect/interaction session still require device-level checks; automated network authority/reconnect tests are included in the full suite. No performance improvement is claimed from the migration alone. Existing large Three/Rapier production chunk warnings remain.

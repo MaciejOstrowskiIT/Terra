@@ -1,6 +1,7 @@
+import { mountStorageCursor } from "./react/features/storage/StorageCursor";
+import { createStorageView } from "./react/features/storage/StorageView";
+import { mountStorageWorkspace } from "./react/features/storage/StorageWorkspace";
 import { StationPanel } from "./StationPanel";
-import { workspaceTabs } from "./MobileWorkspace";
-import { stationSlots } from "../crafting/StationService";
 import { itemMaximum } from "../crafting/EquipmentStats";
 import type { WorldMutationStore } from "../persistence/WorldMutationStore";
 import {
@@ -9,8 +10,7 @@ import {
 } from "../inventory/InventoryService";
 import { ITEMS } from "../items/ItemRegistry";
 import type { InventorySlot } from "../items/ItemInstance";
-import { itemIcon } from "./ItemIcons";
-import { createInventorySlot, renderInventorySlot } from "./InventorySlotView";
+
 import { containWorkspaceFocus } from "./WorkspaceParts";
 type Side = "player" | "container";
 interface Address {
@@ -20,6 +20,7 @@ interface Address {
 export class ContainerUI {
   readonly root = document.createElement("section");
   private stationPanel: StationPanel;
+  private presentation: ReturnType<typeof mountStorageWorkspace>;
   isOpen = false;
   containerId = "";
   private abort = new AbortController();
@@ -30,6 +31,7 @@ export class ContainerUI {
   private elapsed = 0;
   private suppressClick = 0;
   private ghost = document.createElement("div");
+  private cursor = mountStorageCursor(this.ghost);
   private drag: {
     address: Address;
     uid: string;
@@ -46,44 +48,21 @@ export class ContainerUI {
     this.root.setAttribute("role", "dialog");
     this.root.setAttribute("aria-modal", "true");
     this.root.setAttribute("aria-label", "Wooden storage box");
-    this.root.innerHTML = `<div class="inventory-shell"><header class="inventory-header"><div><span class="inventory-eyebrow">TERRA / HOMESTEAD STORAGE</span><h1>Make room<span>.</span></h1></div><button class="inventory-close" aria-label="Close storage">Close <kbd>ESC / TAB</kbd> ×</button></header><div class="storage-body"><section><div class="inventory-section-heading"><h2>Your pack <span>30 + 6 SLOTS</span></h2><span id="storage-player-count"></span></div><div id="storage-player-grid" class="inventory-grid"></div><div class="inventory-section-heading hotbar-heading"><h2>Quick access <span>1 — 6</span></h2></div><div id="storage-hotbar" class="inventory-grid"></div></section><section><div class="inventory-section-heading"><h2 id="storage-container-title">Wooden storage box</h2><span id="storage-box-count"></span></div><div id="storage-box-grid" class="inventory-grid"></div><div class="storage-details"><span class="inventory-eyebrow">YOUR SUPPLIES, SAFELY KEPT</span><h3 id="storage-selected-name">Choose a stack</h3><p id="storage-selected-description">LMB picks up or places. RMB splits or transfers one. Shift + click moves a stack across. Drag to move or swap.</p><p>Empty this box before demolishing it or any supporting structure.</p><small id="storage-save-state"></small></div></section></div><footer class="inventory-footer"><p><b>LMB</b> pick / place · <b>RMB</b> split / one · <b>SHIFT + click</b> quick transfer · drag to move</p><span id="storage-notice" role="status" aria-live="polite">Both inventories share one atomic save.</span></footer></div>`;
-    for (let i = 0; i < 36; i++)
-      this.button(
-        "player",
-        i,
-        this.root.querySelector(
-          i < 30 ? "#storage-player-grid" : "#storage-hotbar",
-        )!,
-      );
-    for (let i = 0; i < 40; i++)
-      this.button(
-        "container",
-        i,
-        this.root.querySelector("#storage-box-grid")!,
-      );
+    this.presentation = mountStorageWorkspace(
+      this.root,
+      createStorageView(store, ""),
+      onClose,
+    );
     this.stationPanel = new StationPanel(
       store,
-      this.root.querySelector(".storage-body > section:last-child")!,
+      this.root.querySelector(".station-host")!,
       (text) => this.message(text),
     );
     this.ghost.className = "storage-cursor";
     this.ghost.hidden = true;
     document.body.append(this.root, this.ghost);
     const opts = { signal: this.abort.signal };
-    workspaceTabs(
-      this.root,
-      this.root.querySelector(".inventory-shell")!,
-      [
-        ["pack", "Your inventory"],
-        ["station", "Station / storage"],
-      ],
-      this.abort.signal,
-    );
-    const actions = document.createElement("div");
-    actions.className = "mobile-storage-actions";
-    actions.innerHTML =
-      "<p>Tap a stack, then transfer it. For precise moves, pick it up and tap its destination.</p><button data-touch-transfer>Quick transfer</button><button data-touch-take>Pick up stack</button><button data-touch-split>Split half</button>";
-    this.root.querySelector(".inventory-footer")!.before(actions);
+    const actions = this.root.querySelector(".mobile-storage-actions")!;
     actions.addEventListener(
       "click",
       (e) => {
@@ -131,9 +110,6 @@ export class ContainerUI {
       },
       { ...opts, capture: true },
     );
-    this.root
-      .querySelector(".inventory-close")!
-      .addEventListener("click", onClose, opts);
     this.root.addEventListener(
       "click",
       (event) => {
@@ -241,8 +217,7 @@ export class ContainerUI {
           this.suppressClick = performance.now() + 150;
           const item = this.item(this.drag.address);
           if (item) {
-            this.ghost.innerHTML =
-              itemIcon(ITEMS[item.itemId].icon) + `<b>${item.quantity}</b>`;
+            this.cursor.show(ITEMS[item.itemId].icon, item.quantity);
             this.ghost.hidden = false;
           }
         }
@@ -290,13 +265,6 @@ export class ContainerUI {
       },
       opts,
     );
-  }
-  private button(side: Side, slot: number, parent: Element): void {
-    const button = createInventorySlot();
-    button.dataset.storageSide = side;
-    button.dataset.storageSlot = String(slot);
-    button.draggable = false;
-    parent.append(button);
   }
   private address(target: EventTarget | null): Address | null {
     const element = (target as HTMLElement | null)?.closest<HTMLElement>(
@@ -396,87 +364,7 @@ export class ContainerUI {
     this.stationPanel.render(this.containerId);
     const isStation = !!this.store.stations.definition(this.containerId);
     this.root.classList.toggle("station-screen", isStation);
-    this.root.querySelector(".inventory-header h1")!.textContent = isStation
-      ? this.store.stations.definition(this.containerId)!.name
-      : this.store.buildings.get(this.containerId)?.type === "loot-bag"
-        ? "Recover belongings"
-        : "Storage";
-    this.root.querySelector(".inventory-close")!.innerHTML =
-      "<kbd>ESC</kbd> Close ×";
-    this.root.querySelector(
-      ".inventory-header .inventory-eyebrow",
-    )!.textContent = isStation
-      ? "TERRA / CRAFT & PROGRESS"
-      : "TERRA / HOMESTEAD STORAGE";
-    (this.root.querySelector(".storage-details") as HTMLElement).hidden =
-      isStation;
-    for (const button of this.root.querySelectorAll<HTMLButtonElement>(
-      "[data-storage-slot]",
-    )) {
-      const side = button.dataset.storageSide as Side,
-        slot = Number(button.dataset.storageSlot),
-        a = this.item({ side, slot }),
-        d = a ? ITEMS[a.itemId] : null;
-      button.hidden =
-        side === "container" &&
-        slot >= this.store.buildings.containerSize(this.containerId);
-      const station = this.store.stations.definition(this.containerId);
-      const zone = station ? stationSlots(station) : undefined;
-      if (
-        side === "container" &&
-        station &&
-        zone &&
-        slot === zone.fuel &&
-        !station.fuels.length
-      )
-        button.hidden = true;
-      const kind =
-        side === "container" && zone
-          ? zone.inputs.includes(slot)
-            ? "input"
-            : slot === zone.fuel
-              ? "fuel"
-              : "output"
-          : undefined;
-      renderInventorySlot(button, {
-        item: a,
-        locked:
-          side === "player"
-            ? this.store.inventory.isLocked(slot)
-            : this.store.buildings.containerLocked(this.containerId, slot),
-        keyLabel:
-          side === "player" && slot >= 30
-            ? String(slot - 29)
-            : kind === "input"
-              ? `IN ${slot + 1}`
-              : kind === "fuel"
-                ? "FUEL"
-                : kind === "output"
-                  ? `OUT ${slot - zone!.fuel}`
-                  : "",
-        stationZone: kind,
-        ariaLabel: `${kind ? `${kind} slot` : side === "player" ? "Player slot" : "Storage slot"} ${slot + 1}: ${d ? `${d.name}, ${a!.quantity}` : "Empty"}`,
-      });
-    }
-    this.text(
-      "storage-container-title",
-      this.store.stations.definition(this.containerId)
-        ? this.store.stations.definition(this.containerId)!.name +
-            (this.store.stations.definition(this.containerId)!.fuels.length
-              ? " · input / fuel / output"
-              : " · input / output")
-        : this.store.buildings.get(this.containerId)?.type === "loot-bag"
-          ? "Lost belongings · 40 slots"
-          : "Wooden storage box · 18 slots",
-    );
-    this.text(
-      "storage-player-count",
-      `${this.store.inventory.slots.slice(0, 36).filter(Boolean).length} / 36 used`,
-    );
-    this.text(
-      "storage-box-count",
-      `${box.slots.filter(Boolean).length} / ${this.store.buildings.containerSize(this.containerId)} used`,
-    );
+    this.presentation.publish(createStorageView(this.store, this.containerId));
     this.renderCursor();
     this.root.dataset.state = JSON.stringify({
       id: this.containerId,
@@ -490,9 +378,7 @@ export class ContainerUI {
   private renderCursor(): void {
     const a = this.store.inventory.get(CURSOR_SLOT);
     this.ghost.hidden = !a;
-    if (a)
-      this.ghost.innerHTML =
-        itemIcon(ITEMS[a.itemId].icon) + `<b>${a.quantity}</b>`;
+    if (a) this.cursor.show(ITEMS[a.itemId].icon, a.quantity);
   }
   private details(a: InventorySlot): void {
     this.text("storage-selected-name", a ? ITEMS[a.itemId].name : "Empty slot");
@@ -522,12 +408,14 @@ export class ContainerUI {
     this.text("storage-notice", text);
   }
   private text(id: string, text: string): void {
-    this.root.querySelector(`#${id}`)!.textContent = text;
+    this.presentation.text(id, text);
   }
   dispose(): void {
     this.stationPanel.dispose();
+    this.presentation.dispose();
     this.abort.abort();
     this.root.remove();
+    this.cursor.dispose();
     this.ghost.remove();
   }
 }
