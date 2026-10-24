@@ -503,3 +503,5 @@ The WebGPU renderer also defers draws that reference an unfinished asynchronous 
 Live terrain now joins LOD boundaries with one batched transition-strip mesh instead of downward walls. Detailed terrain and collision data stay intact, and render distance is unchanged. See [terrain seam architecture, measurements and validation](docs/terrain-seams.md).
 
 Terrain transitions now cache local surface plans and reuse vertex ranges. Client collider/chunk/horizon/material streaming shares a soft CPU budget, and unchanged seam buffers no longer upload every frame. See [client streaming changes, controlled renderer comparison and remaining limits](docs/client-streaming-optimization.md).
+
+New worlds begin with three simulated minutes of dry, mild weather, then blend into normal seeded regional weather over five minutes. This introduction is saved with the weather clock and does not restart on reload. Existing worlds retain their saved weather.

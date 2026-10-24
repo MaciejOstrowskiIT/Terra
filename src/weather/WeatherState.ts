@@ -38,6 +38,8 @@ export interface WeatherSettings {
 }
 export interface WeatherSave {
   version: 1;
+  /** New worlds start dry; persisted so reconnects never restart the introduction. */
+  calmStart?: 1;
   time: number;
   settings: WeatherSettings;
 }

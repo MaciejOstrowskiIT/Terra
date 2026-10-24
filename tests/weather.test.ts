@@ -248,6 +248,7 @@ describe("deterministic regional weather", () => {
     for (let i = 0; i < 2000; i++) regions.get(i, -i);
     expect(regions.count).toBe(regions.capacity);
     expect(Object.keys(simulation().snapshot()).sort()).toEqual([
+      "calmStart",
       "settings",
       "time",
       "version",
@@ -686,5 +687,54 @@ describe("bounded lightning scheduling", () => {
     expect(thunder).toHaveBeenCalledTimes(2);
     lightning.dispose();
     expect(scene.children.length).toBe(0);
+  });
+});
+
+describe("calm new-world weather", () => {
+  it("starts dry for different seeds, positions and climates", () => {
+    for (const seed of ["alpine-2408", "benek1", "loader-readiness-final"]) {
+      for (const temperature of [-12, 20]) {
+        const sim = simulation(seed, temperature, 0.95);
+        for (const t of [0, 60, 180]) {
+          const sample = sim.sample(550, -1200, t);
+          expect(sample.precipitation).toBe(0);
+          expect(sample.lightning).toBe(0);
+          expect(sample.cloud).toBeLessThanOrEqual(0.4);
+        }
+      }
+    }
+  });
+  it("preserves introduction progress across reloads and reaches normal regional weather", () => {
+    const original = simulation();
+    original.advance(300);
+    const resumed = simulation();
+    resumed.restore(original.snapshot(), "weather-fixture", 2);
+    resumed.bindClimate(() => ({ temperature: 18, moisture: 0.7 }));
+    expect(resumed.sample(100, 500)).toEqual(original.sample(100, 500));
+    const legacy = simulation();
+    legacy.restore(
+      { ...original.snapshot(), calmStart: undefined },
+      "weather-fixture",
+      2,
+    );
+    legacy.bindClimate(() => ({ temperature: 18, moisture: 0.7 }));
+    expect(resumed.sample(100, 500, 480)).toEqual(legacy.sample(100, 500, 480));
+    for (const key of numeric) {
+      expect(
+        Math.abs(
+          resumed.sample(100, 500, 479.9)[key] -
+            resumed.sample(100, 500, 480)[key],
+        ),
+      ).toBeLessThan(0.1);
+    }
+  });
+  it("does not change the weather of existing saves or old saves without weather metadata", () => {
+    const legacy = simulation();
+    legacy.restore({ version: 1, time: 30 }, "legacy-weather", 2);
+    expect(legacy.snapshot().calmStart).toBeUndefined();
+    const migrated = simulation();
+    migrated.restore(undefined, "legacy-weather", 2, 550);
+    expect(migrated.time).toBe(550);
+    expect(migrated.snapshot().calmStart).toBeUndefined();
   });
 });

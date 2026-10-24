@@ -16,6 +16,7 @@ const smooth = (t: number) => t * t * (3 - 2 * t),
 export class WeatherSimulation {
   revision = 0;
   time = 0;
+  private calmStart = false;
   readonly settings = { ...defaultWeatherSettings };
   regions = new WeatherRegions("", () => ({ temperature: 16, moisture: 0.5 }));
   key = "";
@@ -31,6 +32,10 @@ export class WeatherSimulation {
     this.revision++;
     const state = raw as Partial<WeatherSave> | null;
     this.key = `${seed}:g${generator}:weather1`;
+    this.calmStart =
+      state?.version === 1
+        ? state.calmStart === 1
+        : raw == null && fallbackTime === 0;
     this.time =
       state?.version === 1 && Number.isFinite(state.time)
         ? Math.max(0, Math.min(1e12, state.time!))
@@ -53,7 +58,12 @@ export class WeatherSimulation {
       this.time = Math.min(1e12, this.time + dt);
   }
   snapshot(): WeatherSave {
-    return { version: 1, time: this.time, settings: { ...this.settings } };
+    return {
+      version: 1,
+      time: this.time,
+      settings: { ...this.settings },
+      ...(this.calmStart ? { calmStart: 1 as const } : {}),
+    };
   }
   private frame(x: number, z: number, epoch: number): WeatherSample {
     const c = this.regions.get(x, z),
@@ -128,6 +138,24 @@ export class WeatherSimulation {
           weight = (dx ? u : 1 - u) * (dz ? v : 1 - v);
         for (const k of keys) out[k] += mix(a[k], b[k], phase) * weight;
       }
+    // A new world's first three simulated minutes are dry. Ease back into the
+    // seeded regional fronts over five minutes; loading/reconnecting never resets it.
+    if (this.calmStart && clock < 480) {
+      const front = smooth(clamp01((clock - 180) / 300));
+      const clear = weatherDefinitions.Clear;
+      out.cloud = mix(Math.min(out.cloud, 0.4), out.cloud, front);
+      out.precipitation *= front;
+      out.lightning *= front;
+      out.fog = mix(Math.min(out.fog, 0.05), out.fog, front);
+      out.humidity = mix(clear.humidity, out.humidity, front);
+      out.temperatureOffset = mix(
+        clear.temperatureOffset,
+        out.temperatureOffset,
+        front,
+      );
+      out.windX *= mix(0.4, 1, front);
+      out.windZ *= mix(0.4, 1, front);
+    }
     const local = this.regions.climateAt(x, z);
     out.temperature =
       local.temperature +
