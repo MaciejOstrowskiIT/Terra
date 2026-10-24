@@ -2,15 +2,17 @@ import { useSyncExternalStore } from "react";
 import { gameUIStore } from "./bridge/GameUIStore";
 import type { SkillsStore } from "./features/skills/SkillsStore";
 import { SkillsPanel } from "./features/skills/SkillsPanel";
-import { GameUIController } from "./bridge/GameUIController.ts";
+import type { GameUIController } from "./bridge/GameUIController.ts";
 
 interface GameUIProps {
   skillsStore?: SkillsStore;
   controller: GameUIController;
   onClosePanel?: () => void;
+  onToggleSkills?: () => void;
+  onToggleInventory?: () => void;
 }
 
-export function GameUI({ skillsStore, controller, onClosePanel }: GameUIProps) {
+export function GameUI({ skillsStore, onClosePanel, onToggleSkills, onToggleInventory }: GameUIProps) {
   const {activePanel} = useSyncExternalStore(
     gameUIStore.subscribe,
     gameUIStore.getSnapshot,
@@ -18,7 +20,7 @@ export function GameUI({ skillsStore, controller, onClosePanel }: GameUIProps) {
 
   return (
     <div className="pointer-events-none fixed inset-0 z-50">
-      {/* Status React */ }
+      {import.meta.env.DEV && <>
       <div
         className="absolute top-4 left-1/2 -translate-x-1/2 rounded-lg border border-white/20 bg-black/70 px-4 py-2 text-sm font-medium text-white">
         React UI connected ✓ | Panel: { activePanel }
@@ -29,7 +31,8 @@ export function GameUI({ skillsStore, controller, onClosePanel }: GameUIProps) {
         <button
           type="button"
           className="rounded bg-slate-800 px-4 py-2 text-white"
-          onClick={ () => gameUIStore.setActivePanel("inventory") }
+          disabled={!onToggleInventory}
+          onClick={onToggleInventory}
         >
           Inventory
         </button>
@@ -37,7 +40,8 @@ export function GameUI({ skillsStore, controller, onClosePanel }: GameUIProps) {
         <button
           type="button"
           className="rounded bg-slate-800 px-4 py-2 text-white"
-          onClick={ () => controller.togglePanel("skills")}
+          disabled={!onToggleSkills}
+          onClick={onToggleSkills}
         >
           Skills
         </button>
@@ -50,6 +54,7 @@ export function GameUI({ skillsStore, controller, onClosePanel }: GameUIProps) {
           Close
         </button>
       </div>
+      </>}
 
       {/* Skills Panel */ }
       {activePanel === "skills" && skillsStore && (

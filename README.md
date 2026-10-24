@@ -1,6 +1,14 @@
 # Terra — procedural survival prototype
 
-TypeScript, Three.js WebGPU, Rapier and deterministic streamed terrain, without a UI framework. Stage 11 adds worker-generated 3D caves beneath the existing heightmap, real traversable surface openings, mine dungeons, minerals, torches and underground survival. Regional weather, wildlife, combat, crafting, modular buildings and IndexedDB saves remain integrated. Existing worlds retain their terrain generator; new seeds use version 2. Stage 13 adds placeable workshops, smelting, bronze/iron progression, equipment upgrades and repairs. Multiplayer, human NPCs and terraforming remain outside this stage.
+TypeScript, Three.js WebGPU, Rapier and deterministic streamed terrain, with incremental React UI migration. Stage 11 adds worker-generated 3D caves beneath the existing heightmap, real traversable surface openings, mine dungeons, minerals, torches and underground survival. Regional weather, wildlife, combat, crafting, modular buildings and IndexedDB saves remain integrated. Existing worlds retain their terrain generator; new seeds use version 2. Stage 13 adds placeable workshops, smelting, bronze/iron progression, equipment upgrades and repairs. Multiplayer, human NPCs and terraforming remain outside this stage.
+
+## React UI migration
+
+`src/ui/react/GameUI.tsx` hosts the React overlay; `mountGameUI.tsx` mounts it and connects engine callbacks. The single-player Skills panel (**K**) reads event-driven snapshots through `features/skills/SkillsStore.ts` and `useSyncExternalStore`, without subscribing to the render loop. Engine callbacks handle input suspension, Escape, inventory switching and disposal. Development-only toolbar buttons use those same callbacks. Existing DOM panels, progression notifications and multiplayer UI remain in place while migration continues. Tailwind utilities are imported without Preflight to preserve legacy styles. Use `npm run dev` for React Fast Refresh.
+
+The inventory now mounts React workspace chrome around explicit legacy DOM islands; existing inventory/crafting transactions and interactions stay in `InventoryUI`. See the [migration plan and current boundaries](docs/react-ui-migration.md).
+
+Pack/hotbar/armor slots, item details/actions/tooltips and hand crafting now render in React. The crafting queue subscribes independently from recipe controls and updates only while the inventory is open. Station workspaces and character status presentation retain their existing implementation.
 
 ## Rivers, swimming and fishing — Stage 13.7
 

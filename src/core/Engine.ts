@@ -83,8 +83,7 @@ import { snapPlacement, worldPoint } from "../building/BuildingSnapping";
 import { terrainPlacementCheck, rotation } from "../building/BuildingPhysics";
 import type { BuildingPlacement } from "../building/BuildingTypes";
 import { SkillsStore } from "../ui/react/features/skills/SkillsStore";
-import { connectSkillsStore } from "../ui/react/mountGameUI";
-import { gameUIStore } from "../ui/react/bridge/GameUIStore.ts";
+import { connectSkillsStore, unmountGameUI } from "../ui/react/mountGameUI";
 import { GameUIController } from "../ui/react/bridge/GameUIController.ts";
 
 export class Engine {
@@ -122,6 +121,7 @@ export class Engine {
   private effects!: HarvestEffects;
   private inventoryUI!: InventoryUI;
   private skillsUI!: ProgressionUI;
+  private reactSkillsStore?: SkillsStore;
   private testTools!: TestToolsSettings;
   private heldItems!: HeldItemRenderer;
   private buildings!: BuildingWorld;
@@ -511,14 +511,18 @@ export class Engine {
     this.skillsUI = new ProgressionUI(this.mutations, closeSkills, () =>
       this.input.onToggleSkills(),
     );
-    const reactSkillsStore = new SkillsStore(this.mutations.progression);
-    connectSkillsStore(reactSkillsStore, this.uiController, () => {
+    this.reactSkillsStore = new SkillsStore(this.mutations.progression);
+    connectSkillsStore(this.reactSkillsStore, this.uiController, () => {
+      if (this.inventoryUI.isOpen) {
+        this.toggleInventory();
+        return;
+      }
       if (!this.uiController.closePanel()) return;
       this.input.resumeAfterOverlay();
+    }, {
+      onToggleSkills: () => this.input.onToggleSkills(),
+      onToggleInventory: () => this.toggleInventory(),
     });
-    // this.input.onToggleSkills = () => {
-    //   this.uiController.togglePanel("skills");
-    // };
     this.input.onToggleSkills = () => {
       if (this.uiController.getScreen().type === "panel") {
         const screen = this.uiController.getScreen();
@@ -559,8 +563,7 @@ export class Engine {
       return true;
     };
     this.input.onCloseInventory = () => {
-      if (gameUIStore.getSnapshot().activePanel === "skills") {
-        gameUIStore.setActivePanel("none");
+      if (this.uiController.closePanel()) {
         this.input.resumeAfterOverlay();
         return true;
       }
@@ -570,10 +573,6 @@ export class Engine {
         return true;
       }
 
-      if (this.skillsUI.isOpen) {
-        closeSkills();
-        return true;
-      }
       if (this.mutations.survival.dead) return true;
       if (this.fireUI.isOpen) {
         this.closeFire();
@@ -618,7 +617,6 @@ export class Engine {
     this.input.onToggleFly = () => this.toggleFly();
     this.input.onActiveChange = (active) => {
       if (active) this.metrics.reset();
-      const screen = this.uiController.getScreen();
 
       document.body.classList.toggle(
         "flying",
@@ -799,6 +797,7 @@ export class Engine {
         if (this.inventoryUI.isOpen && !this.inventoryUI.hide()) return false;
         if (this.containerUI.isOpen && !this.containerUI.hide()) return false;
         this.skillsUI.hide();
+        this.uiController.closePanel();
         this.fireUI.hide();
         this.builder.exit();
         if (this.flying) this.toggleFly();
@@ -1625,6 +1624,7 @@ export class Engine {
     );
   }
   private beginSpawn(keepCandidate = false, preferred?: Vec3): void {
+    this.uiController.closePanel();
     this.startup.begin();
     this.world.chunks.startupLoading = true;
     this.combat?.reset();
@@ -1752,6 +1752,7 @@ export class Engine {
     );
   }
   private toggleInventory(): void {
+    this.uiController.closePanel();
     if (this.skillsUI?.isOpen) {
       this.skillsUI.hide();
       this.input.resumeAfterOverlay();
@@ -2725,6 +2726,7 @@ export class Engine {
     if (!this.mutations.survival.dead) this.input.resumeAfterOverlay();
   }
   private onDeath(): void {
+    this.uiController.closePanel();
     this.combat?.reset();
     this.animals?.playerDied();
     this.builder.exit();
@@ -2743,6 +2745,7 @@ export class Engine {
   private fail(error: unknown): void {
     if (this.failed) return;
     this.failed = true;
+    this.uiController.closePanel();
     console.error(error);
     this.input?.release();
     this.setLoading(
@@ -2769,6 +2772,9 @@ export class Engine {
     this.effects?.dispose();
     this.inventoryUI?.dispose();
     this.skillsUI?.dispose();
+    this.reactSkillsStore?.dispose();
+    this.reactSkillsStore = undefined;
+    unmountGameUI();
     this.testTools?.dispose();
     this.heldItems?.dispose();
     this.fishing?.dispose();

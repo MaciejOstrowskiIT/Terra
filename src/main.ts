@@ -3,7 +3,6 @@ import "./styles/90-workspaces.css";
 import "./styles/95-mobile.css";
 
 import "./ui/react/styles/tailwind.css";
-import { mountGameUI } from "./ui/react/mountGameUI";
 
 if (typeof crypto !== "undefined" && !crypto.randomUUID) {
   try {

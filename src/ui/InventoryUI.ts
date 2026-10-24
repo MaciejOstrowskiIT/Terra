@@ -1,25 +1,23 @@
+import { CraftingViewStore, createCraftingView } from "./react/features/inventory/CraftingViewStore";
+import { mountCraftingWorkspace } from "./react/features/inventory/CraftingWorkspace";
 import { workspaceTabs } from "./MobileWorkspace";
+import { mountInventoryWorkspace } from "./react/features/inventory/mountInventoryWorkspace";
+import { mountInventoryPresentation } from "./react/features/inventory/InventoryPresentation";
+import { createInventoryView, InventoryViewStore } from "./react/features/inventory/InventoryViewStore";
+import { flushSync } from "react-dom";
 import {
   itemMaximum,
-  itemLevel,
   effectiveItem,
-  upgradeRule,
 } from "../crafting/EquipmentStats";
-import { stationRegistry } from "../crafting/StationRegistry";
-import { weaponRegistry } from "../combat/WeaponRegistry";
 import type { WorldMutationStore } from "../persistence/WorldMutationStore";
 import {
   CURSOR_SLOT,
   type OperationResult,
 } from "../inventory/InventoryService";
 import { ITEMS } from "../items/ItemRegistry";
-import { recipeRegistry } from "../crafting/RecipeRegistry";
 import { itemIcon } from "./ItemIcons";
-import { createInventorySlot, renderInventorySlot } from "./InventorySlotView";
 import {
   EquipmentPanel,
-  materialRequirements,
-  escapeUI,
   containWorkspaceFocus,
 } from "./WorkspaceParts";
 export class InventoryUI {
@@ -27,6 +25,11 @@ export class InventoryUI {
   isOpen = false;
   onUse: (slot: number) => void = () => {};
   private abort = new AbortController();
+  private unmountWorkspace: () => void;
+  private unmountPresentation: () => void;
+  private viewStore: InventoryViewStore;
+  private craftingView: CraftingViewStore;
+  private unmountCrafting: () => void;
   private selected = 0;
   private touchSelection = false;
   private packSearch = "";
@@ -62,7 +65,6 @@ export class InventoryUI {
     this.root.setAttribute("aria-modal", "true");
     this.root.setAttribute("aria-label", "Inventory and crafting");
     this.root.innerHTML = `<div class="inventory-shell">
-      <header class="inventory-header"><div><span class="inventory-eyebrow">TERRA / SURVIVAL FIELD KIT</span><h1>Pack & prepare<span>.</span></h1></div><button class="inventory-close" aria-label="Close inventory">Close <kbd>TAB</kbd> ×</button></header>
       <div class="inventory-body"><section class="pack-column" aria-label="Backpack">
         <div class="inventory-section-heading"><h2>Inventory <span>30 SLOTS</span></h2><span id="pack-capacity"></span></div>
         <div id="inventory-grid" class="inventory-grid" role="group" aria-label="Main inventory slots"></div>
@@ -70,37 +72,11 @@ export class InventoryUI {
         <div id="inventory-hotbar" class="inventory-grid" role="group" aria-label="Inventory hotbar"></div>
         <div class="inventory-section-heading"><h2>Armor <span>HEAD / CHEST / LEGS</span></h2><span id="armor-defense"></span></div><div id="inventory-armor" class="inventory-grid" role="group" aria-label="Armor equipment slots"></div>
         <div id="character-attributes" class="item-facts"></div><div id="selected-item-details" class="selected-item-details"></div>
-        <div class="item-actions"><label>Amount <input id="transfer-quantity" type="number" min="1" max="200" value="1" aria-label="Transfer quantity"></label><button id="take-amount">Take amount</button><button id="equip-item">Equip / quick move</button><button id="use-item">Use item</button><button id="drop-item" class="danger-action">Drop…</button></div>
+        <div class="item-actions"></div>
         <button id="recover-supplies" hidden>Recover migrated supplies</button>
-      </section><section class="craft-column" aria-label="Crafting">
-        <div class="inventory-section-heading"><h2>Crafting <span>BY HAND</span></h2><span>Make the next step.</span></div>
-        <label class="recipe-search"><span>⌕</span><input id="recipe-search" type="search" placeholder="Find a recipe…" aria-label="Search recipes"></label>
-        <div class="craft-categories" role="tablist" aria-label="Crafting categories">${[
-          ["all", "All"],
-          ["tools", "Tools"],
-          ["armor", "Armor"],
-          ["camp", "Camp"],
-          ["materials", "Materials"],
-        ]
-          .map(
-            ([id, name]) =>
-              `<button role="tab" data-category="${id}" aria-selected="${id === "all"}">${name}</button>`,
-          )
-          .join("")}</div>
-        <div id="recipe-list" class="recipe-list"></div>
-        <div id="recipe-information" class="recipe-information"></div>
-        <div class="craft-order"><label>Quantity <input id="craft-quantity" type="number" min="1" max="10" value="1" aria-label="Craft quantity"></label><button id="craft-button">Craft item <span>↗</span></button></div>
-        <p id="craft-reason" class="craft-reason"></p>
-        <div class="inventory-section-heading queue-heading"><h2>Crafting queue <span id="queue-count">0 / 8</span></h2></div><div id="craft-queue" class="craft-queue"></div>
-      </section></div>
-      <footer class="inventory-footer"><p><b>LMB</b> pick / place · <b>RMB</b> split / place one · <b>SHIFT + click</b> quick move · drag to move</p><span id="inventory-notice" role="status" aria-live="polite">Your next journey starts here.</span></footer>
+      </section><section class="craft-column" aria-label="Crafting"></section></div>
       <div id="drop-confirmation" class="drop-confirmation" role="alertdialog" aria-label="Confirm item drop" hidden><div><h2>Leave this item behind?</h2><p id="drop-description"></p><p>It will be removed permanently. World drops arrive in a later stage.</p><button id="cancel-drop">Keep item</button><button id="confirm-drop" class="danger-action">Remove item</button></div></div>
     </div>`;
-    this.root.querySelector(".inventory-header h1")!.textContent = "Inventory";
-    this.root.querySelector(".inventory-eyebrow")!.textContent =
-      "Manage your items, equipment and survival condition.";
-    this.root.querySelector(".inventory-close")!.innerHTML =
-      "<kbd>ESC</kbd> Close ×";
     this.equipment = new EquipmentPanel(store);
     // Move the existing controls; their IDs, delegated handlers and inventory addresses stay intact.
     for (const id of [
@@ -116,49 +92,25 @@ export class InventoryUI {
     ))
       if (heading.textContent?.includes("HEAD / CHEST / LEGS"))
         heading.remove();
-    const craft = this.root.querySelector(".craft-column")!;
-    const browser = document.createElement("div");
-    browser.className = "craft-browser";
-    const details = document.createElement("div");
-    details.className = "craft-selection";
-    browser.append(this.root.querySelector("#recipe-list")!, details);
-    details.append(
-      this.root.querySelector("#recipe-information")!,
-      this.root.querySelector(".craft-order")!,
-      this.root.querySelector("#craft-reason")!,
-    );
-    craft.insertBefore(browser, this.root.querySelector(".queue-heading"));
-    const quantityLabel = this.root.querySelector(".craft-order label")!;
-    quantityLabel.classList.add("quantity-stepper");
-    quantityLabel.insertAdjacentHTML(
-      "afterbegin",
-      '<button type="button" data-quantity-step="-1" aria-label="Decrease craft quantity">−</button>',
-    );
-    quantityLabel.insertAdjacentHTML(
-      "beforeend",
-      '<button type="button" data-quantity-step="1" aria-label="Increase craft quantity">+</button>',
-    );
-    this.root
-      .querySelector(".craft-order")!
-      .append(this.root.querySelector("#craft-reason")!);
-    for (const i of [...Array.from({ length: 36 }, (_, i) => i), 37, 38, 39]) {
-      const b = createInventorySlot();
-      b.dataset.slot = String(i);
-      this.root
-        .querySelector(
-          i >= 37
-            ? "#inventory-armor"
-            : i < 30
-              ? "#inventory-grid"
-              : "#inventory-hotbar",
-        )!
-        .append(b);
-    }
     this.tooltip.id = "item-tooltip";
     this.tooltip.hidden = true;
     this.tooltip.setAttribute("role", "tooltip");
     this.cursor.id = "cursor-item";
     this.cursor.hidden = true;
+    this.unmountWorkspace = mountInventoryWorkspace(
+      this.root,
+      this.root.querySelector<HTMLElement>(".inventory-body")!,
+      this.root.querySelector<HTMLElement>("#drop-confirmation")!,
+      () => this.onClose(),
+    );
+    this.viewStore = new InventoryViewStore(createInventoryView(store, {
+      selected: this.selected, search: this.packSearch, category: this.packCategory,
+    }));
+    this.unmountPresentation = mountInventoryPresentation(this.root, this.viewStore, this.tooltip);
+    this.craftingView = new CraftingViewStore(createCraftingView(store.crafting, store.attributes.crafting, {
+      recipe: this.recipe, category: this.category, search: this.search, quantity: this.quantity,
+    }));
+    this.unmountCrafting = mountCraftingWorkspace(this.root.querySelector<HTMLElement>(".craft-column")!, this.craftingView);
     document.body.append(this.root, this.tooltip, this.cursor);
     const opts = { signal: this.abort.signal };
     workspaceTabs(
@@ -230,9 +182,6 @@ export class InventoryUI {
       opts,
     );
     search.before(filter);
-    this.root
-      .querySelector(".inventory-close")!
-      .addEventListener("click", () => this.onClose(), opts);
     this.root.addEventListener(
       "click",
       (event) => {
@@ -673,32 +622,9 @@ export class InventoryUI {
     );
     this.revision = this.store.revision;
     this.craftRevision = this.store.crafting.revision;
-    for (const button of this.root.querySelectorAll<HTMLButtonElement>(
-      "[data-slot]",
-    )) {
-      const slot = Number(button.dataset.slot),
-        a = this.store.inventory.get(slot),
-        d = a ? ITEMS[a.itemId] : null,
-        locked = this.store.inventory.isLocked(slot);
-      renderInventorySlot(button, {
-        item: a,
-        locked,
-        selected: slot === this.selected,
-        equipped: slot === 30 + this.store.selectedSlot,
-        keyLabel:
-          slot >= 37
-            ? ["HEAD", "CHEST", "LEGS"][slot - 37]
-            : slot >= 30
-              ? String(slot - 29)
-              : "",
-        ariaLabel: `${slot >= 37 ? ["Head", "Chest", "Legs"][slot - 37] : slot < 30 ? "Inventory" : "Hotbar"} slot ${slot < 30 ? slot + 1 : slot - 29}: ${d ? `${d.name}, ${a!.quantity}` : "Empty"}${locked ? ", reserved for crafting" : ""}`,
-      });
-      button.hidden =
-        slot < 30 &&
-        ((!!this.packSearch &&
-          !d?.name.toLowerCase().includes(this.packSearch)) ||
-          (this.packCategory !== "all" && d?.category !== this.packCategory));
-    }
+    flushSync(() => this.viewStore.publish(createInventoryView(this.store, {
+      selected: this.selected, search: this.packSearch, category: this.packCategory,
+    })));
     const armorNames = ["Head", "Chest", "Legs"];
     this.text(
       "armor-defense",
@@ -715,26 +641,8 @@ export class InventoryUI {
       "pack-capacity",
       `${slots.slice(0, 30).filter(Boolean).length} / 30 used`,
     );
-    const held = this.store.inventory.get(CURSOR_SLOT),
-      a = held ?? this.store.inventory.get(this.selected),
-      d = a ? effectiveItem(a) : null;
-    this.element("selected-item-details").innerHTML = d
-      ? `<span class="detail-icon">${itemIcon(d.icon)}</span><div><span class="inventory-eyebrow">${held ? "IN HAND" : d.category.toUpperCase()}</span><h3>${d.name}${a && itemLevel(a) > 1 ? " · Level " + itemLevel(a) : ""}</h3><p>${d.description}</p><span class="item-facts">${a?.metadata?.charges ? `${a.metadata.charges} drinks · ` : ""}${a!.quantity} item${a!.quantity === 1 ? "" : "s"} · ${d.weight} kg each${d.durability ? ` · Durability ${a!.durability} / ${d.durability}` : ` · Stack ${d.maxStack}`}</span></div>`
-      : '<span class="detail-icon empty-detail">◇</span><div><span class="inventory-eyebrow">TRAVEL LIGHT. BUILD YOUR KIT.</span><h3>Room for discovery</h3><p>Gather trees, boulders and fiber bushes. Empty hotbar slots equip your hands.</p></div>';
+    const held = this.store.inventory.get(CURSOR_SLOT);
     const recovery = Object.entries(this.store.inventory.recovery);
-    if (d) {
-      const weapon = weaponRegistry.get(d.id);
-      if (weapon) {
-        const facts = document.createElement("p");
-        facts.className = "item-facts";
-        const damage =
-          weapon.damage *
-          (1 + (itemLevel(a) - 1) * (upgradeRule(d.id)?.damage ?? 0)) *
-          attributes.damage;
-        facts.textContent = `Damage ${damage.toFixed(1)} ${weapon.damageType} · Reach ${weapon.range} m · Stamina ${weapon.stamina} · ${weapon.kind === "bow" ? "Ranged" : "Melee"}`;
-        this.element("selected-item-details").append(facts);
-      }
-    }
     this.element("recover-supplies").hidden = !recovery.length;
     this.text(
       "recover-supplies",
@@ -743,9 +651,6 @@ export class InventoryUI {
     this.cursor.hidden = !held;
     if (held)
       this.cursor.innerHTML = `${itemIcon(ITEMS[held.itemId].icon)}<b>${held.quantity}</b><span>${ITEMS[held.itemId].name}</span>`;
-    const useButton = this.element("use-item") as HTMLButtonElement;
-    useButton.disabled =
-      !d || d.category !== "consumable" || this.store.survival.dead;
     this.renderCrafting();
     this.tooltip.hidden = true;
   }
@@ -754,104 +659,17 @@ export class InventoryUI {
     this.input("craft-quantity").value = "1";
   }
   private renderCrafting(): void {
-    const recipes = recipeRegistry
-      .all()
-      .filter(
-        (r) =>
-          r.station === "none" &&
-          (this.category === "all" || r.category === this.category) &&
-          r.name.toLowerCase().includes(this.search),
-      );
-    if (!recipes.some((r) => r.id === this.recipe) && recipes.length) {
-      this.recipe = recipes[0].id;
-      this.resetCraftQuantity();
-    }
-    this.element("recipe-list").innerHTML = recipes.length
-      ? recipes
-          .map(
-            (r) =>
-              `<button data-recipe="${escapeUI(r.id)}" class="recipe-card ${r.id === this.recipe ? "selected" : ""}" aria-pressed="${r.id === this.recipe}"><span>${itemIcon(ITEMS[r.output.itemId].icon)}</span><span><strong>${escapeUI(r.name)}</strong><small>${(r.craftTime / this.store.attributes.crafting).toFixed(1)}s · ${r.category}</small></span><span class="recipe-arrow">›</span></button>`,
-          )
-          .join("")
-      : '<p class="empty-recipes">No matching recipes.</p>';
-    for (const b of this.root.querySelectorAll("[data-category]"))
-      b.setAttribute(
-        "aria-selected",
-        String((b as HTMLElement).dataset.category === this.category),
-      );
-    if (!recipes.length) {
-      this.element("recipe-information").innerHTML =
-        '<p class="empty-recipes">Choose another category or search to find a hand-crafting recipe.</p>';
-      (this.element("craft-button") as HTMLButtonElement).disabled = true;
-      this.text("craft-reason", "No matching recipe.");
-    }
-    const r = recipeRegistry.get(this.recipe),
-      d = r ? ITEMS[r.output.itemId] : undefined,
-      q =
-        Number.isSafeInteger(this.quantity) && this.quantity > 0
-          ? this.quantity
-          : 0;
-    if (recipes.length && r && d)
-      this.element("recipe-information").innerHTML =
-        `<div class="recipe-title"><span>${itemIcon(d.icon)}</span><div><span class="inventory-eyebrow">${((r.craftTime * q) / this.store.attributes.crafting).toFixed(1)} SECONDS / ${r.station === "none" ? "HAND CRAFTING" : (stationRegistry.get(r.station)?.name ?? r.station)}</span><h3>${r.name}</h3></div></div><p>${d.description}</p><div class="ingredient-heading"><span>Ingredients</span><span>Available / needed</span></div>${r.ingredients
-          .map((i) => {
-            const have = this.store.crafting.available(i.itemId),
-              need = i.quantity * q;
-            return `<div class="ingredient-row ${have < need ? "missing" : ""}"><span>${itemIcon(ITEMS[i.itemId].icon)}${ITEMS[i.itemId].name}</span><strong>${have} / ${need}</strong></div>`;
-          })
-          .join("")}`;
-    if (recipes.length && r && d) {
-      const information = this.element("recipe-information");
-      for (const row of information.querySelectorAll(".ingredient-row"))
-        row.remove();
-      information.insertAdjacentHTML(
-        "beforeend",
-        materialRequirements(
-          r.ingredients.map((i) => ({ ...i, quantity: i.quantity * q })),
-          (id) => this.store.crafting.available(id),
-        ),
-      );
-    }
-    const plan = recipes.length
-      ? this.store.crafting.preview(this.recipe, this.quantity)
-      : { ok: false, error: "No matching recipe." };
-    (this.element("craft-button") as HTMLButtonElement).disabled = !plan.ok;
-    this.element("craft-button").innerHTML =
-      `Craft ${q || 1} ${q === 1 ? "item" : "items"} <span>↗</span>`;
-    this.text(
-      "craft-reason",
-      plan.ok
-        ? "Ingredients and output space are reserved while crafting."
-        : (plan.error ?? "Cannot craft."),
-    );
-    this.element("craft-reason").classList.toggle("unavailable", !plan.ok);
-    const jobs = this.store.crafting.jobs;
-    this.text("queue-count", `${jobs.length} / 8`);
-    this.element("craft-queue").innerHTML = jobs.length
-      ? jobs
-          .map(
-            (j) =>
-              `<div class="queue-job" data-job="${j.id}"><span>${itemIcon(ITEMS[recipeRegistry.get(j.recipeId)!.output.itemId].icon)}</span><div><strong>${recipeRegistry.get(j.recipeId)!.name} × ${j.quantity}</strong><small class="queue-time"></small><div class="queue-track"><i></i></div></div><button data-cancel-job="${j.id}" aria-label="Cancel ${recipeRegistry.get(j.recipeId)!.name} craft">×</button></div>`,
-          )
-          .join("")
-      : '<p class="empty-queue">Nothing in the queue.<br>Make something worth carrying.</p>';
+    const view = createCraftingView(this.store.crafting, this.store.attributes.crafting, {
+      recipe: this.recipe, category: this.category, search: this.search, quantity: this.quantity,
+    });
+    this.recipe = view.recipe;
+    this.quantity = view.quantity;
+    this.input("craft-quantity").value = Number.isFinite(this.quantity) ? String(this.quantity) : "";
+    flushSync(() => this.craftingView.publish(view));
     this.updateProgress();
   }
   private updateProgress(): void {
-    const now = this.store.survival.clockMs;
-    for (const j of this.store.crafting.jobs) {
-      const node = this.root.querySelector<HTMLElement>(`[data-job="${j.id}"]`);
-      if (!node) continue;
-      const fraction = Math.max(
-        0,
-        Math.min(1, (now - j.startedAt) / (j.finishAt - j.startedAt)),
-      );
-      node.querySelector("i")!.style.transform = `scaleX(${fraction})`;
-      node.querySelector(".queue-time")!.textContent =
-        now < j.startedAt
-          ? `Queued · ${Math.ceil((j.startedAt - now) / 1000)}s until start`
-          : `${Math.max(0, Math.ceil((j.finishAt - now) / 1000))}s remaining`;
-    }
+    this.craftingView.tick(this.store.crafting.jobs, this.store.survival.clockMs);
   }
   private showTooltip(slot: HTMLElement): void {
     const i = Number(slot.dataset.slot);
@@ -861,23 +679,7 @@ export class InventoryUI {
       return;
     }
     const d = effectiveItem(a);
-    const head = document.createElement("div");
-    head.className = "terra-tooltip-heading";
-    const art = document.createElement("span");
-    art.className = "terra-tooltip-art";
-    art.innerHTML = itemIcon(d.icon);
-    const labels = document.createElement("div");
-    const category = document.createElement("small");
-    category.textContent = d.category.toUpperCase();
-    const name = document.createElement("strong");
-    name.textContent = d.name;
-    labels.append(category, name);
-    head.append(art, labels);
-    const description = document.createElement("p");
-    description.textContent = d.description;
-    const facts = document.createElement("span");
-    facts.className = "terra-tooltip-facts";
-    facts.textContent = [
+    const facts = [
       `Amount: ${a.quantity}`,
       d.durability
         ? `Durability: ${a.durability ?? 0}/${itemMaximum(a)}`
@@ -886,7 +688,8 @@ export class InventoryUI {
     ]
       .filter(Boolean)
       .join(" · ");
-    this.tooltip.replaceChildren(head, description, facts);
+    flushSync(() => this.viewStore.setTooltip({ icon: d.icon, name: d.name,
+      category: d.category.toUpperCase(), description: d.description, facts }));
     const rect = slot.getBoundingClientRect();
     const width = Math.min(318, innerWidth - 20);
     const preferRight = rect.right + width + 16 < innerWidth;
@@ -909,6 +712,9 @@ export class InventoryUI {
   }
   dispose(): void {
     this.abort.abort();
+    this.unmountCrafting();
+    this.unmountPresentation();
+    this.unmountWorkspace();
     this.root.remove();
     this.tooltip.remove();
     this.cursor.remove();

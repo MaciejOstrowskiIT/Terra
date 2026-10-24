@@ -28,12 +28,15 @@ export function unmountGameUI(): void {
   root?.unmount();
   root = undefined;
   document.getElementById("react-ui")?.remove();
+  controller?.openMainMenu();
+  controller = undefined;
 }
 
 export function connectSkillsStore(
   skillsStore: SkillsStore,
   uiController: GameUIController,
   onClosePanel: () => void,
+  actions?: { onToggleSkills: () => void; onToggleInventory: () => void },
 ): void {
   controller = uiController;
 
@@ -49,6 +52,8 @@ export function connectSkillsStore(
       skillsStore={skillsStore}
       controller={uiController}
       onClosePanel={onClosePanel}
+      onToggleSkills={actions?.onToggleSkills}
+      onToggleInventory={actions?.onToggleInventory}
     />,
   );
 }
