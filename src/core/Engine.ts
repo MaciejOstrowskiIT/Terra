@@ -512,7 +512,10 @@ export class Engine {
       this.input.onToggleSkills(),
     );
     const reactSkillsStore = new SkillsStore(this.mutations.progression);
-    connectSkillsStore(reactSkillsStore, this.uiController);
+    connectSkillsStore(reactSkillsStore, this.uiController, () => {
+      if (!this.uiController.closePanel()) return;
+      this.input.resumeAfterOverlay();
+    });
     // this.input.onToggleSkills = () => {
     //   this.uiController.togglePanel("skills");
     // };
@@ -550,16 +553,9 @@ export class Engine {
       this.uiController.openPanel("skills");
     };
     this.input.onEscape = () => {
-      const screen = this.uiController.getScreen();
+      if (!this.uiController.closePanel()) return false;
 
-      if (screen.type !== "panel") return false;
-
-      this.uiController.closePanel();
-
-      if (screen.panel === "skills") {
-        this.input.resumeAfterOverlay();
-      }
-
+      this.input.resumeAfterOverlay();
       return true;
     };
     this.input.onCloseInventory = () => {
@@ -626,7 +622,7 @@ export class Engine {
 
       document.body.classList.toggle(
         "flying",
-        active || screen.type === "panel",
+        active
       );
       document.getElementById("explore-label")!.textContent = active
         ? "Exploring"

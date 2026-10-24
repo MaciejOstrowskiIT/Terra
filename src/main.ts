@@ -54,4 +54,3 @@ start().catch((error: unknown) => {
   loading.append(title, message, reload, retry);
 });
 
-mountGameUI();

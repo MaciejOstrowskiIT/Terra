@@ -1,5 +1,6 @@
 import { TouchState } from "./TouchState";
 import { TouchControls } from "../ui/TouchControls";
+
 /** One input owner shared by first-person and debug flight. */
 export class InputManager {
   readonly touch = new TouchState();
@@ -24,23 +25,31 @@ export class InputManager {
   lookMode: "normal" | "swap-90" | "swap-270" | "swap" = "normal";
   invertX = false;
   invertY = false;
-  onToggleInventory: () => void = () => {};
-  onToggleSkills: () => void = () => {};
-  onToggleBuilding: () => void = () => {};
-  onSecondary: () => void = () => {};
+  onToggleInventory: () => void = () => {
+  };
+  onToggleSkills: () => void = () => {
+  };
+  onToggleBuilding: () => void = () => {
+  };
+  onSecondary: () => void = () => {
+  };
   onCloseInventory: () => boolean = () => false;
   onEscape: () => boolean = () => false;
-  onToggleFly: () => void = () => {};
-  onActiveChange: (active: boolean) => void = () => {};
-  onAttackEnd: () => void = () => {};
+  onToggleFly: () => void = () => {
+  };
+  onActiveChange: (active: boolean) => void = () => {
+  };
+  onAttackEnd: () => void = () => {
+  };
+
   constructor(private canvas: HTMLCanvasElement) {
     try {
       const key = localStorage.getItem("terra-use-key");
-      if (key && ["KeyF", "KeyG", "KeyQ"].includes(key)) this.useKey = key;
+      if (key && [ "KeyF", "KeyG", "KeyQ" ].includes(key)) this.useKey = key;
       const mode =
         new URLSearchParams(location.search).get("lookMode") ||
         localStorage.getItem("terra-look-mode");
-      if (mode && ["normal", "swap-90", "swap-270", "swap"].includes(mode))
+      if (mode && [ "normal", "swap-90", "swap-270", "swap" ].includes(mode))
         this.lookMode = mode as any;
       const invX =
         new URLSearchParams(location.search).get("invertX") ??
@@ -50,10 +59,11 @@ export class InputManager {
         new URLSearchParams(location.search).get("invertY") ??
         localStorage.getItem("terra-invert-y");
       if (invY !== null) this.invertY = invY === "true" || invY === "1";
-    } catch {}
+    } catch {
+    }
     canvas.tabIndex = 0;
     this.touchControls = new TouchControls(this, canvas);
-    const opts = { signal: this.abort.signal };
+    const opts = {signal: this.abort.signal};
     document.addEventListener(
       "keydown",
       (e) => {
@@ -128,9 +138,7 @@ export class InputManager {
         this.held.delete(e.code);
         if (e.code === "Escape") {
           this.escapeHeld = false;
-          const resume = this.resumeOnEscapeUp;
           this.resumeOnEscapeUp = false;
-          if (resume && this.active) this.lock(true);
         }
       },
       opts,
@@ -175,6 +183,13 @@ export class InputManager {
     document.addEventListener(
       "pointerlockchange",
       () => {
+        console.log("[POINTER LOCK CHANGE]", {
+          locked: this.locked,
+          requestedLock: this.requestedLock,
+          suspended: this.suspended,
+          active: this.active,
+          pointerLockElement: document.pointerLockElement?.id,
+        });
         if (this.locked && !this.requestedLock) {
           document.exitPointerLock();
           return;
@@ -249,7 +264,7 @@ export class InputManager {
         e.preventDefault();
         this.wheel += e.deltaY;
       },
-      { ...opts, passive: false },
+      {...opts, passive: false},
     );
     document.addEventListener(
       "focusin",
@@ -259,6 +274,7 @@ export class InputManager {
       opts,
     );
   }
+
   private editing(target: EventTarget | null): boolean {
     return (
       target instanceof HTMLElement &&
@@ -269,43 +285,52 @@ export class InputManager {
       )
     );
   }
+
   get locked(): boolean {
     return document.pointerLockElement === this.canvas;
   }
+
   get active(): boolean {
     return this.canEnter() && !this.suspended && (this.locked || this.drag);
   }
+
   down(code: string): boolean {
     return this.held.has(code) || this.touch.held.has(code);
   }
+
   consume(code: string): boolean {
     const value = this.pressed.has(code) || this.touch.pressed.has(code);
     this.touch.pressed.delete(code);
     this.pressed.delete(code);
     return value;
   }
+
   consumeLook(): {
     x: number;
     y: number;
   } {
-    const value = { x: this.dx, y: this.dy };
+    const value = {x: this.dx, y: this.dy};
     this.dx = 0;
     this.dy = 0;
     return value;
   }
+
   touchLook(x: number, y: number): void {
     this.dx += this.invertX ? -x : x;
     this.dy += this.invertY ? -y : y;
   }
+
   consumeWheel(): number {
     const value = this.wheel;
     this.wheel = 0;
     return value;
   }
+
   private activeChanged(active: boolean): void {
     document.body.classList.toggle("touch-playing", active);
     this.onActiveChange(active);
   }
+
   private updateHint(): void {
     const hint = document.getElementById("look-hint");
     if (hint)
@@ -313,6 +338,7 @@ export class InputManager {
         ? "RMB DRAG: LOOK · ESC: RELEASE"
         : "ESC TO RELEASE";
   }
+
   private fallback(): void {
     if (!this.requestedLock || this.locked) return;
     this.requestedLock = false;
@@ -321,6 +347,7 @@ export class InputManager {
     this.activeChanged(true);
     this.updateHint();
   }
+
   lock(retryCapture = false): void {
     if (!this.canEnter()) return;
     if (this.touchControls.enabled) {
@@ -331,14 +358,14 @@ export class InputManager {
       return;
     }
     if (
-      (!retryCapture && this.active) ||
       this.locked ||
       this.requestedLock ||
-      this.suspended
+      this.suspended ||
+      this.externalOverlay
     )
       return;
     this.requestedLock = true;
-    this.canvas.focus({ preventScroll: true });
+    this.canvas.focus({preventScroll: true});
     try {
       const result = this.canvas.requestPointerLock();
       if (result) void result.catch(() => this.fallback());
@@ -346,25 +373,37 @@ export class InputManager {
       this.fallback();
     }
   }
+
   focusGame(): void {
-    this.canvas.focus({ preventScroll: true });
+    this.canvas.focus({preventScroll: true});
   }
+
   externalEscapeHeld(): void {
     this.escapeHeld = true;
   }
+
   resumeAfterOverlay(): void {
     if (!this.canEnter()) return;
+
     this.suspended = false;
-    this.drag = true;
     this.clear();
     this.focusGame();
-    this.activeChanged(true);
-    this.updateHint();
-    // Request capture after Escape is released, so its browser default action
-    // cannot immediately cancel the new capture and reopen the overview.
-    this.resumeOnEscapeUp = this.escapeHeld;
-    if (!this.escapeHeld) this.lock(true);
+
+    // Po Escape nie wymuszamy Pointer Lock.
+    // Pozostajemy w trybie oczekiwania na kliknięcie.
+    if (this.escapeHeld) {
+      this.drag = false;
+      this.activeChanged(false);
+      this.updateHint();
+      return;
+    }
+
+    // Zamknięcie przyciskiem X może bezpośrednio
+    // odzyskać sterowanie, jeśli przeglądarka pozwoli.
+    this.drag = false;
+    this.lock(true);
   }
+
   clear(): void {
     const attacking = this.held.has("Mouse0");
     this.touchControls.reset();
@@ -376,6 +415,7 @@ export class InputManager {
     this.rightHeld = false;
     if (attacking) this.onAttackEnd();
   }
+
   release(): void {
     this.resumeOnEscapeUp = false;
     this.requestedLock = false;
@@ -384,6 +424,7 @@ export class InputManager {
     if (this.locked) document.exitPointerLock();
     this.activeChanged(false);
   }
+
   dispose(): void {
     this.release();
     this.touchControls.dispose();

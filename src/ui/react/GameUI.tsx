@@ -7,9 +7,10 @@ import { GameUIController } from "./bridge/GameUIController.ts";
 interface GameUIProps {
   skillsStore?: SkillsStore;
   controller: GameUIController;
+  onClosePanel?: () => void;
 }
 
-export function GameUI({ skillsStore, controller }: GameUIProps) {
+export function GameUI({ skillsStore, controller, onClosePanel }: GameUIProps) {
   const {activePanel} = useSyncExternalStore(
     gameUIStore.subscribe,
     gameUIStore.getSnapshot,
@@ -44,7 +45,7 @@ export function GameUI({ skillsStore, controller }: GameUIProps) {
         <button
           type="button"
           className="rounded bg-slate-800 px-4 py-2 text-white"
-          onClick={ () => controller.closePanel() }
+          onClick={ () => onClosePanel?.() }
         >
           Close
         </button>
@@ -56,13 +57,13 @@ export function GameUI({ skillsStore, controller }: GameUIProps) {
           className="react-game-panel pointer-events-auto fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-6"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
-              controller.closePanel();
+              onClosePanel?.();
             }
           }}
         >
           <SkillsPanel
             store={skillsStore}
-            onClose={() => controller.closePanel()}
+            onClose={() => onClosePanel?.()}
           />
         </div>
       )}

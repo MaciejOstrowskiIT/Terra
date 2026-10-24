@@ -33,15 +33,22 @@ export function unmountGameUI(): void {
 export function connectSkillsStore(
   skillsStore: SkillsStore,
   uiController: GameUIController,
+  onClosePanel: () => void,
 ): void {
   controller = uiController;
 
   if (!root) {
-    mountGameUI(skillsStore, uiController);
-    return;
+    const container = document.createElement("div");
+    container.id = "react-ui";
+    document.body.appendChild(container);
+    root = createRoot(container);
   }
 
   root.render(
-    <GameUI skillsStore={skillsStore} controller={uiController} />,
+    <GameUI
+      skillsStore={skillsStore}
+      controller={uiController}
+      onClosePanel={onClosePanel}
+    />,
   );
 }
