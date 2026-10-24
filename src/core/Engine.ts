@@ -1,10 +1,10 @@
 import { StationEffects } from "../crafting/StationEffects";
 import { ProgressionUI } from "../progression/ProgressionUI";
-import { TestToolsSettings, localTestTools } from "../debug/TestToolsSettings";
+import type { TestToolsSettings } from "../debug/TestToolsSettings";
 import { WaterVolumeSystem } from "../water/WaterVolumeSystem";
 import { WaterPresentation } from "../water/WaterPresentation";
 import { FishingWorld } from "../fishing/FishingWorld";
-import { WaterDebugView } from "../water/WaterDebugView";
+import type { WaterDebugView } from "../water/WaterDebugView";
 import { ContinentalGenerator } from "../world/ContinentalGenerator";
 import { RiverHydrology } from "../world/RiverHydrology";
 import {
@@ -17,7 +17,7 @@ import { RenderPreparation } from "./RenderPreparation";
 import { WorldLoadingScreen } from "../ui/WorldLoadingScreen";
 import { profiler } from "../profiling/PerformanceProfiler";
 import { WeatherManager } from "../weather/WeatherManager";
-import { WorldExplorationView } from "../debug/WorldExplorationView";
+import type { WorldExplorationView } from "../debug/WorldExplorationView";
 import { applyGenerationMetadata } from "../world/GenerationMetadata";
 import { CombatSystem } from "../combat/CombatSystem";
 import {
@@ -26,7 +26,7 @@ import {
   saveGraphicsPreferences,
 } from "./AdaptiveResolution";
 import { AnimalWorld } from "../wildlife/AnimalWorld";
-import { AnimalDebugView } from "../wildlife/AnimalDebugView";
+import type { AnimalDebugView } from "../wildlife/AnimalDebugView";
 import type { Species } from "../wildlife/AnimalRegistry";
 import { SurvivalUI } from "../survival/SurvivalUI";
 import { CampfireUI } from "../survival/CampfireUI";
@@ -38,7 +38,7 @@ import { CameraController } from "./CameraController";
 import { InputManager } from "./InputManager";
 import { World } from "../world/World";
 import { defaultConfig } from "../world/types";
-import { DebugPanel } from "../debug/DebugPanel";
+import type { DebugPanel } from "../debug/DebugPanel";
 import { StatsHUD } from "../debug/StatsHUD";
 import { FrameMetrics } from "../debug/FrameMetrics";
 import { PhysicsWorld } from "../physics/PhysicsWorld";
@@ -589,6 +589,13 @@ export class Engine {
       if (!active)
         document.querySelector<HTMLElement>(".world-card")!.scrollTop = 0;
     };
+    this.syncSeed();
+    this.beginSpawn(
+      false,
+      this.mutations.survival.dead ? undefined : this.mutations.playerPosition,
+    );
+    this.world.update(this.camera, this.mutations.survival.hour);
+    performance.mark("terra.warmup.start");
     await this.effects.warm(this.renderer, this.camera, this.scene);
     await this.heldItems.warm(this.renderer, this.camera, this.scene);
     await this.fishing.warm(this.renderer, this.scene);
@@ -597,60 +604,12 @@ export class Engine {
     await this.combat.warm(this.renderer, this.scene);
     await this.weather.renderer.warm(this.renderer);
     await this.underground.warm(this.renderer, this.camera);
-    this.syncSeed();
-    this.beginSpawn(
-      false,
-      this.mutations.survival.dead ? undefined : this.mutations.playerPosition,
-    );
+    performance.measure("terra.effectsWarmup", "terra.warmup.start");
     document.body.classList.add("stage-three", "stage-six");
     if (!import.meta.env.DEV) {
       document.body.classList.add("production-game");
       document.getElementById("home")!.hidden = true;
     }
-    this.panel = new DebugPanel(
-      document.getElementById("gui-container")!,
-      this.config,
-      this.controls,
-      () => this.regenerate(),
-      () => this.world.applyAppearance(),
-      () => this.world.applyAppearance(),
-      this.quality,
-      this.world.distant.vegetation,
-    );
-    this.weather.controls(this.panel.gui);
-    this.testTools = new TestToolsSettings(
-      this.mutations,
-      localTestTools(this.mutations),
-      () => {
-        if (this.inventoryUI.isOpen && !this.inventoryUI.hide()) return false;
-        if (this.containerUI.isOpen && !this.containerUI.hide()) return false;
-        this.skillsUI.hide();
-        this.fireUI.hide();
-        this.builder.exit();
-        if (this.flying) this.toggleFly();
-        document.body.classList.remove("settings-open");
-        document
-          .getElementById("settings")
-          ?.setAttribute("aria-expanded", "false");
-        this.input.release();
-        this.input.suspended = true;
-        this.input.externalOverlay = true;
-        this.player.stopMovement();
-        this.controls.stop();
-        return true;
-      },
-      () => {
-        this.input.externalOverlay = false;
-        this.input.resumeAfterOverlay();
-      },
-    );
-    const testing = this.panel.gui.addFolder("Testing & sandbox");
-    testing
-      .add({ open: () => this.testTools.show() }, "open")
-      .name("Items & free building…");
-    testing.close();
-    this.underground.controls(this.panel.gui, this.camera, this.physicsDebug);
-    addModControls(this.panel.gui);
     this.renderPreparation = new RenderPreparation(
       this.renderer,
       this.scene,
@@ -658,6 +617,10 @@ export class Engine {
       new URLSearchParams(location.search).get("renderPreparation") !== "off",
       this.world.streaming,
     );
+    this.renderPreparation.isStartupRelevant = (mesh) =>
+      !this.startup.ready && this.world.chunks.isStartupMesh(mesh);
+    this.world.chunks.supersedeDecoration = (mesh) =>
+      this.renderPreparation.supersede(mesh);
     this.world.chunks.prepareDecorations = (root) =>
       this.renderPreparation.enqueue(root);
     for (const chunk of this.world.chunks.chunks.values())
@@ -740,6 +703,87 @@ export class Engine {
         },
       ],
     });
+    this.bindUI();
+    const backend = this.renderer.backend as unknown as {
+      isWebGPUBackend?: boolean;
+    };
+    document.getElementById("backend")!.textContent = backend.isWebGPUBackend
+      ? "WebGPU"
+      : "WebGL 2";
+    this.renderer.setAnimationLoop((time: number) => {
+      try {
+        this.frame(time);
+      } catch (error) {
+        this.fail(error);
+      }
+    });
+  }
+  private settingsLoad?: Promise<void>;
+  private prepareSettings(): Promise<void> {
+    return (this.settingsLoad ??= this.buildSettings().catch((error) => {
+      this.settingsLoad = undefined;
+      this.panel?.dispose();
+      this.testTools?.dispose();
+      this.waterDebug?.dispose();
+      this.exploration?.dispose();
+      this.animalDebug?.dispose();
+      this.waterDebug = undefined;
+      this.exploration = undefined;
+      this.animalDebug = undefined;
+      this.survivalHUD.message(`Unable to load settings: ${String(error)}`);
+    }));
+  }
+  private async buildSettings(): Promise<void> {
+    const [{ DebugPanel }, { TestToolsSettings, localTestTools }] =
+      await Promise.all([
+        import("../debug/DebugPanel"),
+        import("../debug/TestToolsSettings"),
+      ]);
+    if (this.disposed) return;
+    this.panel = new DebugPanel(
+      document.getElementById("gui-container")!,
+      this.config,
+      this.controls,
+      () => this.regenerate(),
+      () => this.world.applyAppearance(),
+      () => this.world.applyAppearance(),
+      this.quality,
+      this.world.distant.vegetation,
+    );
+    this.weather.controls(this.panel.gui);
+    this.testTools = new TestToolsSettings(
+      this.mutations,
+      localTestTools(this.mutations),
+      () => {
+        if (this.inventoryUI.isOpen && !this.inventoryUI.hide()) return false;
+        if (this.containerUI.isOpen && !this.containerUI.hide()) return false;
+        this.skillsUI.hide();
+        this.fireUI.hide();
+        this.builder.exit();
+        if (this.flying) this.toggleFly();
+        document.body.classList.remove("settings-open");
+        document
+          .getElementById("settings")
+          ?.setAttribute("aria-expanded", "false");
+        this.input.release();
+        this.input.suspended = true;
+        this.input.externalOverlay = true;
+        this.player.stopMovement();
+        this.controls.stop();
+        return true;
+      },
+      () => {
+        this.input.externalOverlay = false;
+        this.input.resumeAfterOverlay();
+      },
+    );
+    const testing = this.panel.gui.addFolder("Testing & sandbox");
+    testing
+      .add({ open: () => this.testTools.show() }, "open")
+      .name("Items & free building…");
+    testing.close();
+    this.underground.controls(this.panel.gui, this.camera, this.physicsDebug);
+    addModControls(this.panel.gui);
     const performanceTools = this.panel.gui.addFolder("Performance profiler");
     performanceTools
       .add({ hud: () => this.profiling.toggleHUD() }, "hud")
@@ -800,6 +844,8 @@ export class Engine {
       .onChange(() => this.mutations.survival.onChange());
     combatSettings.close();
     if (import.meta.env.DEV) {
+      const { WaterDebugView } = await import("../water/WaterDebugView");
+      if (this.disposed) return;
       this.waterDebug = new WaterDebugView(this.scene);
       const waterWorkshop = this.panel.gui.addFolder(
         "Water & fishing workshop",
@@ -868,6 +914,9 @@ export class Engine {
       waterWorkshop.add(waterLocation, "z").name("Inspect world Z");
       waterWorkshop.add(waterLocation, "inspect").name("Inspect coordinates");
       waterWorkshop.close();
+      const { WorldExplorationView } =
+        await import("../debug/WorldExplorationView");
+      if (this.disposed) return;
       this.exploration = new WorldExplorationView(
         this.world,
         this.camera,
@@ -1156,6 +1205,8 @@ export class Engine {
           .add({ inspect: () => this.inspectPlacedBuilding(type) }, "inspect")
           .name(`Inspect nearest ${label}`);
       construction.close();
+      const { AnimalDebugView } = await import("../wildlife/AnimalDebugView");
+      if (this.disposed) return;
       this.animalDebug = new AnimalDebugView(this.scene);
       const wildlife = this.panel.gui.addFolder("Wildlife & navigation"),
         spawnChoice = { species: "deer" as Species };
@@ -1332,20 +1383,6 @@ export class Engine {
       )
       .name("Save progress now");
     progress.close();
-    this.bindUI();
-    const backend = this.renderer.backend as unknown as {
-      isWebGPUBackend?: boolean;
-    };
-    document.getElementById("backend")!.textContent = backend.isWebGPUBackend
-      ? "WebGPU"
-      : "WebGL 2";
-    this.renderer.setAnimationLoop((time: number) => {
-      try {
-        this.frame(time);
-      } catch (error) {
-        this.fail(error);
-      }
-    });
   }
   private bindUI(): void {
     const opts = { signal: this.aborted.signal };
@@ -1383,6 +1420,7 @@ export class Engine {
       opts,
     );
     const showSettings = (open: boolean) => {
+      if (open) void this.prepareSettings();
       document.body.classList.toggle("settings-open", open);
       document
         .getElementById("settings")!
@@ -1547,6 +1585,7 @@ export class Engine {
   }
   private beginSpawn(keepCandidate = false, preferred?: Vec3): void {
     this.startup.begin();
+    this.world.chunks.startupLoading = true;
     this.combat?.reset();
     this.fireUI?.hide();
     this.food?.clear();
@@ -1591,6 +1630,10 @@ export class Engine {
       this.camera.lookAt(...this.spawnLookAt);
       this.look.syncAngles();
       this.spawnLookAt = null;
+    }
+    if (this.config.seed === "blank") {
+      this.world.chunks.pinnedPosition = this.player.position;
+      return;
     }
     const anchor = this.spawn.anchor;
     const hit = this.physics.ground(anchor.x, anchor.z - 2.2, anchor.y + 100);

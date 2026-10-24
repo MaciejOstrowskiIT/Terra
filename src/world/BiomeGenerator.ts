@@ -28,6 +28,13 @@ export class BiomeGenerator {
     height: number,
     slope: number,
   ): { name: BiomeName; color: RGB; forest: number; snow: number } {
+    if (this.config.seed === "blank")
+      return {
+        name: "Grasslands",
+        color: [0.18, 0.22, 0.18],
+        forest: 0,
+        snow: 0,
+      };
     const altitude = (height - this.config.seaLevel) / this.config.heightScale;
     const temperature =
       this.climate.fbm(x * 0.00042 + 50, z * 0.00042, 3) * 0.5 +

@@ -43,11 +43,19 @@ export class RegionalVegetationBatches {
     private scene: THREE.Scene,
     private size: number,
     private prepare: (mesh: THREE.Object3D) => void,
+    private supersede: (mesh: THREE.InstancedMesh) => void = () => {},
   ) {}
   get pending(): number {
     let n = 0;
     for (const g of this.groups.values()) if (g.dirty || g.pending) n++;
     return n;
+  }
+  pendingFor(relevant: (x: number, z: number) => boolean): number {
+    let count = 0;
+    for (const g of this.groups.values())
+      if ((g.dirty || g.pending) && relevant(g.x / this.size, g.z / this.size))
+        count++;
+    return count;
   }
   add(chunk: TerrainChunk, cx: number, cz: number): void {
     const entries: Source[] = [],
@@ -202,6 +210,7 @@ export class RegionalVegetationBatches {
         mesh.instanceColor!.needsUpdate = true;
         mesh.computeBoundingSphere();
         if (mesh.boundingSphere) mesh.boundingSphere.radius += 2;
+        mesh.userData.regionalSpan = 2;
         mesh.position.set(g.x, 0, g.z);
         mesh.updateMatrix();
         this.scene.add(mesh);
@@ -215,6 +224,7 @@ export class RegionalVegetationBatches {
         g.pending = { mesh, entries };
         g.dirty = false;
         this.prepare(mesh);
+        for (const source of g.sources) this.supersede(source.mesh);
         this.commit(g);
         rebuilt = true;
         this.stats.rebuilt++;

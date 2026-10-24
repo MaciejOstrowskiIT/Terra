@@ -5,6 +5,11 @@ import { profiler } from "../profiling/PerformanceProfiler";
  */
 export class StreamingBudget {
   readonly stats = { usedMs: 0, overrunMs: 0, deferred: 0, frames: 0 };
+  /** More work is allowed only while a readiness loader owns the screen. */
+  loading = false;
+  get effectiveLimitMs(): number {
+    return this.loading ? Math.max(this.limitMs, 8) : this.limitMs;
+  }
   private lastRun = new Map<string, number>();
   constructor(
     readonly limitMs = 3,
@@ -18,7 +23,7 @@ export class StreamingBudget {
     this.stats.frames++;
   }
   get remainingMs(): number {
-    return Math.max(0, this.limitMs - this.stats.usedMs);
+    return Math.max(0, this.effectiveLimitMs - this.stats.usedMs);
   }
   deadline(maxSliceMs: number): number {
     return this.now() + Math.min(maxSliceMs, this.remainingMs);
@@ -35,9 +40,13 @@ export class StreamingBudget {
   }
   charge(startedAt: number): void {
     this.stats.usedMs += Math.max(0, this.now() - startedAt);
-    this.stats.overrunMs = Math.max(0, this.stats.usedMs - this.limitMs);
+    this.stats.overrunMs = Math.max(
+      0,
+      this.stats.usedMs - this.effectiveLimitMs,
+    );
   }
   report(): void {
+    profiler.setCounter("streaming.shared.limitMs", this.effectiveLimitMs);
     profiler.setCounter("streaming.shared.usedMs", this.stats.usedMs);
     profiler.setCounter("streaming.shared.overrunMs", this.stats.overrunMs);
     profiler.setCounter("streaming.shared.deferred", this.stats.deferred);

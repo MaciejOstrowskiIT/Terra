@@ -14,6 +14,7 @@ export function animalSpawns(
   cz: number,
   density: number,
 ): AnimalSpawn[] {
+  if (terrain.config.seed === "blank") return [];
   const out: AnimalSpawn[] = [],
     c = terrain.config,
     size = c.chunkSize;

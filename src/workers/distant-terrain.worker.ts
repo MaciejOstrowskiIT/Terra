@@ -1,20 +1,37 @@
+import {
+  GeneratedChunkCache,
+  generatedChunkKey,
+} from "../world/GeneratedChunkCache";
 import { TerrainGenerator } from "../world/TerrainGenerator";
 import { generateDistantTerrain } from "../world/DistantTerrainData";
 import type { ChunkRequest, ChunkResponse } from "../world/types";
 let generator: TerrainGenerator | undefined,
   epoch = -1;
-self.onmessage = (event: MessageEvent<ChunkRequest>) => {
+const cache = new GeneratedChunkCache(
+  "terra-generated-horizon-v1",
+  16 * 1024 * 1024,
+  256,
+);
+self.onmessage = async (event: MessageEvent<ChunkRequest>) => {
   const { id, epoch: requested, x, z, config } = event.data,
     started = performance.now();
   try {
-    if (!generator || epoch !== requested) {
+    const cacheStarted = performance.now(),
+      cacheKey = generatedChunkKey(event.data, "horizon");
+    const cached =
+      event.data.cache === false ? null : await cache.read(cacheKey);
+    const cacheReadMs = performance.now() - cacheStarted;
+    if (!cached && (!generator || epoch !== requested)) {
       generator = new TerrainGenerator(config);
       epoch = requested;
     }
     const metrics = { forestMs: 0 },
-      data = generateDistantTerrain(generator, x, z, metrics);
+      data = cached ?? generateDistantTerrain(generator!, x, z, metrics);
+    if (!cached && event.data.cache !== false) void cache.write(cacheKey, data);
     self.postMessage(
       {
+        cacheHit: !!cached,
+        cacheReadMs,
         id,
         epoch: requested,
         x,

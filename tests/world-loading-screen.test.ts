@@ -13,6 +13,7 @@ function fixture(fence = () => Promise.resolve()) {
   const title = { textContent: "" },
     detail = { textContent: "" };
   const root = {
+    dataset: {},
     classList,
     setAttribute: vi.fn(),
     querySelector: (s: string) => (s === "h2" ? title : detail),
@@ -27,10 +28,14 @@ function fixture(fence = () => Promise.resolve()) {
       queued: 0,
       morphing: 0,
       lastError: "",
+      get startupPending() {
+        return this.morphing;
+      },
+      isStartupMesh: () => true,
     },
     distant: { startupProgress: () => ({ loaded: 4, total: 4 }), queued: 50 },
   };
-  const prep = { pending: 0 };
+  const prep = { pending: 0, pendingFor: () => prep.pending };
   const renderer = {
     backend: { device: { queue: { onSubmittedWorkDone: fence } } },
   };
@@ -39,7 +44,7 @@ function fixture(fence = () => Promise.resolve()) {
   const render = () =>
     loader.afterRender(
       world as unknown as World,
-      prep as RenderPreparation,
+      prep as unknown as RenderPreparation,
       renderer as unknown as WebGPURenderer,
       new Vector3(),
       true,
@@ -59,6 +64,7 @@ describe("client startup integration", () => {
         }),
     );
     const f = fixture(fence);
+    f.world.chunks.queued = 100; // Unseen/background tasks do not block a finished first view.
     for (let i = 0; i < 32; i++) expect(f.render()).toBe(false);
     expect(fence).toHaveBeenCalledTimes(1);
     resolve();
