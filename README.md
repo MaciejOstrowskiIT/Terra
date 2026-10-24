@@ -22,6 +22,8 @@ See the [Stage 18 guide](docs/stage-18-progression.md) for balance, controls, pe
 
 ## Run
 
+World entry now uses a readiness loader in single-player and multiplayer: it waits for safe collision ground, the requested near/middle terrain and vegetation, regional batching/material preparation, terrain transitions, and the adjoining landscape (up to 1 km). WebGPU also waits for the first submitted GPU work to complete, followed by 16 completed stable frame samples relative to the device's frame times. There is no fixed loading duration or timeout that unlocks unfinished terrain. The remaining distant horizon streams in the background. Regeneration/respawn reset readiness; keyboard, mouse and touch entry stay blocked while loading. Multiplayer authority continues on the server during this client preparation. This reduces startup stalls; it cannot guarantee that later exploration or driver/runtime work never produces a spike.
+
 Testing items and free building are available through **Settings → Testing & sandbox** in single-player and **Settings / Test tools** in multiplayer. Shared servers require `TEST_TOOLS_ENABLED=true` and the administrator key; access is per connection and expires on disconnect. See [testing tools](docs/testing-sandbox.md). Production configuration examples keep server testing disabled.
 
 Node.js 22.12+ is required.

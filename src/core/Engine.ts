@@ -14,6 +14,7 @@ import {
 import { addModControls } from "../mods/ModBootstrap";
 import { EngineProfiler } from "../profiling/EngineProfiler";
 import { RenderPreparation } from "./RenderPreparation";
+import { WorldLoadingScreen } from "../ui/WorldLoadingScreen";
 import { profiler } from "../profiling/PerformanceProfiler";
 import { WeatherManager } from "../weather/WeatherManager";
 import { WorldExplorationView } from "../debug/WorldExplorationView";
@@ -91,6 +92,7 @@ export class Engine {
   private waterDebug?: WaterDebugView;
   private profiling!: EngineProfiler;
   private renderPreparation!: RenderPreparation;
+  private startup = new WorldLoadingScreen();
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(
     62,
@@ -238,6 +240,8 @@ export class Engine {
         this.gathering.targeting.clear();
     };
     this.input = new InputManager(this.renderer.domElement);
+    this.input.canEnter = () =>
+      this.startup.ready && !this.failed && !this.loadingSave;
     this.controls = new CameraController(this.camera, this.input);
     this.look = new FirstPersonCameraController(this.camera, this.input);
     this.player = new PlayerController(
@@ -1542,6 +1546,7 @@ export class Engine {
     );
   }
   private beginSpawn(keepCandidate = false, preferred?: Vec3): void {
+    this.startup.begin();
     this.combat?.reset();
     this.fireUI?.hide();
     this.food?.clear();
@@ -1603,7 +1608,8 @@ export class Engine {
         ),
     );
     this.world.chunks.pinnedPosition = this.player.position;
-    this.setLoading(false);
+  }
+  private finishLoading(): void {
     this.metrics.reset();
     if (this.mutations.survival.dead) this.onDeath();
     else if (this.resumeOnSpawn) {
@@ -2210,6 +2216,7 @@ export class Engine {
     );
   }
   private frame(time: number): void {
+    const frameStarted = performance.now();
     if (document.hidden || this.failed || this.loadingSave) {
       this.profiling?.cancelComparison();
       this.previousTime = 0;
@@ -2550,6 +2557,19 @@ export class Engine {
         profiler.end(renderZone);
         this.profiling.afterRender();
       }
+      if (
+        !this.startup.ready &&
+        this.startup.afterRender(
+          this.world,
+          this.renderPreparation,
+          this.renderer,
+          this.camera.position,
+          this.spawn.ready,
+          rawDelta * 1000,
+          performance.now() - frameStarted,
+        )
+      )
+        this.finishLoading();
       this.hud.update(
         rawDelta,
         this.camera,
@@ -2569,7 +2589,7 @@ export class Engine {
         this.flying,
         this.config.chunkSize,
       );
-      if (this.world.chunks.lastError && !this.spawn.ready)
+      if (this.world.chunks.lastError && !this.startup.ready)
         this.fail(new Error(this.world.chunks.lastError));
     } finally {
       this.profiling.endFrame(rawDelta * 1000);
@@ -2650,6 +2670,7 @@ export class Engine {
     document.getElementById("loading")!.classList.add("recoverable-error");
   }
   dispose(): void {
+    this.startup.dispose();
     if (this.disposed) return;
     this.disposed = true;
     this.worldRevision++;

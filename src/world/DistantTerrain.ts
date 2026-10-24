@@ -68,6 +68,33 @@ export class DistantTerrain {
   get targetCount(): number {
     return this.wanted.size;
   }
+  /** Only the landscape adjoining the detailed world gates entry, not the entire horizon. */
+  startupProgress(position: THREE.Vector3): { loaded: number; total: number } {
+    const size = this.config.chunkSize * HORIZON_SPAN;
+    const radius = Math.min(
+      1024,
+      this.config.renderDistance * this.config.chunkSize,
+    );
+    let total = 0,
+      loaded = 0;
+    for (const key of this.wanted) {
+      const [x, z] = key.split(",").map(Number);
+      const dx = Math.max(
+        x * size - position.x,
+        0,
+        position.x - (x + 1) * size,
+      );
+      const dz = Math.max(
+        z * size - position.z,
+        0,
+        position.z - (z + 1) * size,
+      );
+      if (dx * dx + dz * dz > radius * radius) continue;
+      total++;
+      if (this.patches.has(key)) loaded++;
+    }
+    return { loaded, total };
+  }
   private createWorker(): Worker {
     const worker = new Worker(
       new URL("../workers/distant-terrain.worker.ts", import.meta.url),
