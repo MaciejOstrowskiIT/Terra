@@ -1,6 +1,7 @@
-import { createRoot } from "react-dom/client";
+import { createUIRoot as createRoot } from "../../bridge/createUIRoot";
 import { flushSync } from "react-dom";
 import { BoundElement, uiBindings } from "../../bridge/UIBindings";
+import { uiPerformance } from "../../../../profiling/UIPerformance";
 export function mountMultiplayerHUD(actions: {
   enter(): void;
   disconnect(): void;
@@ -25,7 +26,7 @@ export function mountMultiplayerHUD(actions: {
   simulation: { latencyMs: number; jitterMs: number; inputLossPercent: number };
 }) {
   const host = document.createElement("div"),
-    root = createRoot(host);
+    root = createRoot(host, "MultiplayerHUD");
   document.body.append(host);
   let networkOpen = false;
   const toggleNetwork = () => {
@@ -116,6 +117,59 @@ export function mountMultiplayerHUD(actions: {
           </details>
         )}
         <button onClick={actions.settings}>Settings / Test tools</button>
+        <details>
+          <summary>UI performance</summary>
+          <button
+            onClick={() => {
+              uiPerformance.start();
+              uiBindings.text(
+                "mp-ui-performance",
+                "Recording UI CPU. Stop capture to read results.",
+              );
+            }}
+          >
+            Start UI capture
+          </button>
+          <button
+            onClick={() => {
+              uiPerformance.stop();
+              uiBindings.text(
+                "mp-ui-performance",
+                JSON.stringify(uiPerformance.snapshot(), null, 2),
+              );
+            }}
+          >
+            Stop / show UI results
+          </button>
+          <button
+            onClick={() => {
+              const url = URL.createObjectURL(
+                new Blob(
+                  [
+                    JSON.stringify(
+                      {
+                        format: "terra-ui-performance",
+                        version: 1,
+                        ui: uiPerformance.snapshot(),
+                      },
+                      null,
+                      2,
+                    ),
+                  ],
+                  { type: "application/json" },
+                ),
+              );
+              const link = document.createElement("a");
+              link.href = url;
+              link.download = `terra-ui-profile-${Date.now()}.json`;
+              link.click();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }}
+          >
+            Download UI JSON
+          </button>
+          <BoundElement as="pre" id="mp-ui-performance" />
+        </details>
         <button onClick={actions.enter}>Enter shared world</button>
         <button onClick={toggleNetwork}>Network</button>
         <button onClick={actions.disconnect}>Disconnect</button>

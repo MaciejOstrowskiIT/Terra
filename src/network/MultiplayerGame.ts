@@ -1,54 +1,41 @@
-import { mountMultiplayerHUD } from "../ui/react/features/multiplayer/MultiplayerHUD";
-import { uiBindings } from "../ui/react/bridge/UIBindings";
 import * as THREE from "three/webgpu";
-import { ProgressionUI } from "../progression/ProgressionUI";
-import { TestToolsSettings } from "../debug/TestToolsSettings";
-import { applyAttributes } from "../progression/CharacterAttributes";
-import { createRenderer } from "../core/Renderer";
-import {
-  restoreGraphicsPreferences,
-  saveGraphicsPreferences,
-} from "../core/AdaptiveResolution";
-import { InputManager } from "../core/InputManager";
-import { WorldLoadingScreen } from "../ui/WorldLoadingScreen";
-import { FirstPersonCameraController } from "../player/FirstPersonCameraController";
-import { PhysicsWorld } from "../physics/PhysicsWorld";
-import { TerrainPhysicsManager } from "../physics/TerrainPhysicsManager";
-import { PlayerController } from "../player/PlayerController";
-import { World } from "../world/World";
-import { ClientPrediction } from "./ClientPrediction";
-import { RemotePlayers } from "./RemotePlayers";
-import type { MultiplayerSession } from "./MultiplayerSession";
-import type { SelfState, MoveInput } from "./Protocol";
-import { RemoteProjection } from "./RemoteProjection";
-import { InventoryUI } from "../ui/InventoryUI";
-import { ContainerUI } from "../ui/ContainerUI";
-import { SurvivalUI } from "../survival/SurvivalUI";
-import { CampfireUI } from "../survival/CampfireUI";
-import { BuildingWorld } from "../building/BuildingWorld";
 import { BuildingController } from "../building/BuildingController";
-import { InteractionSystem } from "../interaction/InteractionSystem";
+import { buildingRegistry } from "../building/BuildingRegistry";
+import { BuildingWorld } from "../building/BuildingWorld";
+import { restoreGraphicsPreferences } from "../core/AdaptiveResolution";
+import { InputManager } from "../core/InputManager";
+import { RenderPreparation } from "../core/RenderPreparation";
+import { createRenderer } from "../core/Renderer";
 import { EquipmentService } from "../equipment/EquipmentService";
 import { HeldItemRenderer } from "../equipment/HeldItemRenderer";
-import { PLAYER_QUERY } from "../physics/PhysicsWorld";
-import RAPIER from "@dimforge/rapier3d-compat";
+import { InteractionSystem } from "../interaction/InteractionSystem";
+import { PhysicsWorld } from "../physics/PhysicsWorld";
+import { TerrainPhysicsManager } from "../physics/TerrainPhysicsManager";
+import { FirstPersonCameraController } from "../player/FirstPersonCameraController";
+import { PlayerController } from "../player/PlayerController";
+import { applyAttributes } from "../progression/CharacterAttributes";
 import { ResourceTargeting } from "../resources/ResourceTargeting";
-import { RemoteWildlife } from "./RemoteWildlife";
-import { WeatherRenderer } from "../weather/WeatherRenderer";
-import { AnimalAudio } from "../wildlife/AnimalAudio";
-import { emptyWeatherOverride } from "../weather/WeatherState";
+import { MultiplayerUICoordinator } from "../ui/MultiplayerUICoordinator";
 import { WaterPresentation } from "../water/WaterPresentation";
-import { animalCarcassId } from "../wildlife/WildlifeService";
-import { networkDiagnostics, networkReport } from "./NetworkDiagnostics";
 import { WaterVolumeSystem } from "../water/WaterVolumeSystem";
-import { buildingRegistry } from "../building/BuildingRegistry";
-import { RenderPreparation } from "../core/RenderPreparation";
-import { RemoteProjectiles } from "./RemoteProjectiles";
+import { WeatherRenderer } from "../weather/WeatherRenderer";
+import { emptyWeatherOverride } from "../weather/WeatherState";
+import { AnimalAudio } from "../wildlife/AnimalAudio";
+import { animalCarcassId } from "../wildlife/WildlifeService";
+import { World } from "../world/World";
+import { ClientPrediction } from "./ClientPrediction";
 import { MultiplayerFeedback } from "./MultiplayerFeedback";
+import type { MultiplayerSession } from "./MultiplayerSession";
+import { networkDiagnostics, networkReport } from "./NetworkDiagnostics";
+import type { MoveInput, SelfState } from "./Protocol";
+import { RemotePlayers } from "./RemotePlayers";
+import { RemoteProjectiles } from "./RemoteProjectiles";
+import { RemoteProjection } from "./RemoteProjection";
+import { RemoteWildlife } from "./RemoteWildlife";
 export class MultiplayerGame {
-  private startup = new WorldLoadingScreen();
-  private skills!: ProgressionUI;
-  private testTools!: TestToolsSettings;
+  private ui!: MultiplayerUICoordinator;
+  private disposed = false;
+
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(
     62,
@@ -67,10 +54,7 @@ export class MultiplayerGame {
   private remotes!: RemotePlayers;
   private projectiles!: RemoteProjectiles;
   private projection!: RemoteProjection;
-  private inventory!: InventoryUI;
-  private containers!: ContainerUI;
-  private needs!: SurvivalUI;
-  private fire!: CampfireUI;
+
   private buildings!: BuildingWorld;
   private builder!: BuildingController;
   private interaction!: InteractionSystem;
@@ -106,15 +90,13 @@ export class MultiplayerGame {
   private accumulator = 0;
   private ready = false;
   private self?: SelfState;
-  private hud?: ReturnType<typeof mountMultiplayerHUD>;
+
   private receivedAt = 0;
-  private hudAt = 0;
+
   constructor(readonly session: MultiplayerSession) {}
   async start(): Promise<void> {
     const welcome = this.session.welcome!;
-    this.renderer = await createRenderer(
-      document.querySelector<HTMLCanvasElement>("#world")!,
-    );
+    this.renderer = await createRenderer(MultiplayerUICoordinator.canvas);
     this.physics = await PhysicsWorld.create();
     const graphics = {
       ...welcome.config,
@@ -147,7 +129,9 @@ export class MultiplayerGame {
     );
     this.input = new InputManager(this.renderer.domElement);
     this.input.canEnter = () =>
-      this.startup.ready && this.ready && this.session.state === "Connected";
+      this.ui?.startup.ready &&
+      this.ready &&
+      this.session.state === "Connected";
     this.look = new FirstPersonCameraController(this.camera, this.input);
     this.prediction = new ClientPrediction(
       this.player,
@@ -183,7 +167,7 @@ export class MultiplayerGame {
       this.world.streaming,
     );
     this.preparation.isStartupRelevant = (mesh) =>
-      !this.startup.ready && this.world.chunks.isStartupMesh(mesh);
+      !this.ui.startup.ready && this.world.chunks.isStartupMesh(mesh);
     this.world.chunks.supersedeDecoration = (mesh) =>
       this.preparation.supersede(mesh);
     this.world.chunks.prepareDecorations = (root) =>
@@ -212,32 +196,67 @@ export class MultiplayerGame {
       this.terrain,
       (x, z) => this.world.generator.waterLevel(x, z),
     );
-    this.inventory = new InventoryUI(store, () => this.closeOverlays());
-    this.skills = new ProgressionUI(
-      store,
-      () => this.closeOverlays(),
-      () => this.input.onToggleSkills(),
-      true,
-    );
-    this.input.onToggleSkills = () => {
-      if (this.skills.isOpen) {
-        this.closeOverlays();
-        return;
-      }
-      if (!this.ready || store.survival.dead) return;
-      if (this.inventory.isOpen && !this.inventory.hide()) return;
-      if (this.containers.isOpen && !this.containers.hide()) return;
-      this.fire.hide();
-      this.builder.exit();
-      this.input.release();
-      this.input.suspended = true;
-      this.skills.show();
-    };
-    this.containers = new ContainerUI(store, () => this.closeOverlays());
-    this.fire = new CampfireUI(store, () => this.closeOverlays());
-    this.needs = new SurvivalUI(store, () => {
-      void this.session.command({ type: "respawn" });
+    const client = this;
+    this.ui = new MultiplayerUICoordinator({
+      get world() {
+        return client.world;
+      },
+      get connectionState() {
+        return client.session.state;
+      },
+      get nearbyPlayers() {
+        return client.session.room?.state.players.size ?? 0;
+      },
+      get interactionHint() {
+        return client.interaction.current?.prompt ?? store.notice;
+      },
+      get fishing() {
+        return client.session.nearby?.fishing;
+      },
+      simulation: this.session.simulation,
+      disconnect: () => this.session.disconnect(),
+      dropConnection: () =>
+        this.session.room?.connection.close(4010, "Development reconnect test"),
+      resync: () => this.session.room?.send("resync"),
+      networkReport,
+      testing: {
+        available: () => !!this.session.welcome?.testToolsAvailable,
+        authorized: () =>
+          this.session.state === "Connected" && this.projection.testAuthorized,
+        authenticate: async (key) => {
+          const result = await this.session.authenticateTestTools(key);
+          this.projection.testAuthorized = result.ok;
+          return result;
+        },
+        grant: (item, quantity) =>
+          this.session.command({ type: "testGrant", item, quantity }),
+        setFreeBuild: (enabled) =>
+          this.session.command({ type: "testFreeBuild", enabled }),
+      },
+      mutations: store,
+      input: this.input,
+      player: this.player,
+      builder: this.builder,
+      get canOpenUI() {
+        return (
+          client.ready &&
+          client.session.state === "Connected" &&
+          !store.survival.dead
+        );
+      },
+      flying: false,
+      multiplayer: true,
+      exitFlight: () => {},
+      stopCamera: () => {},
+      clearTarget: () => this.targeting?.clear(),
+      useItem: (slot) => {
+        void this.session.command({ type: "use", slot });
+      },
+      respawn: () => {
+        void this.session.command({ type: "respawn" });
+      },
     });
+    this.ui.initialize();
     this.held = new HeldItemRenderer(
       new EquipmentService(store),
       this.camera,
@@ -290,43 +309,8 @@ export class MultiplayerGame {
     this.weather.reset(store.weather);
     this.underwater = new WaterPresentation(this.world.fog);
     this.scene.add(this.fishingLine, this.bobber);
-    this.inventory.onUse = (slot) => {
-      void this.session.command({ type: "use", slot });
-    };
     this.builder.onMessage = (text) => {
       store.notice = text;
-    };
-    this.input.onToggleInventory = () => {
-      this.skills.hide();
-      if (this.inventory.isOpen) {
-        this.closeOverlays();
-        return;
-      }
-      this.builder.exit();
-      this.input.release();
-      this.input.suspended = true;
-      this.inventory.show();
-    };
-    document
-      .querySelector("#open-inventory")
-      ?.addEventListener("click", () => this.input.onToggleInventory(), {
-        signal: this.abort.signal,
-      });
-    this.input.onCloseInventory = () => {
-      if (
-        this.skills.isOpen ||
-        this.inventory.isOpen ||
-        this.containers.isOpen ||
-        this.fire.isOpen
-      ) {
-        this.closeOverlays();
-        return true;
-      }
-      if (this.builder.active) {
-        this.builder.exit();
-        return true;
-      }
-      return false;
     };
     this.input.onToggleBuilding = () => {
       if (!store.survival.dead) {
@@ -347,15 +331,14 @@ export class MultiplayerGame {
         return;
       }
       if (p.type === "campfire" || p.container) {
-        this.input.release();
-        this.input.suspended = true;
-        if (p.type === "campfire") this.fire.show(id);
-        else this.containers.show(id);
+        if (p.type === "campfire") this.ui.openFire(id);
+        else this.ui.openContainer(id);
       } else {
         void this.session.command({ type: "toggle", target: id });
       }
     };
     this.session.onNearby = (w) => {
+      if (this.disposed) return;
       this.projection.nearby(w);
       if (this.session.weatherIntensity !== undefined)
         store.weather.settings.intensity = this.session.weatherIntensity;
@@ -368,6 +351,7 @@ export class MultiplayerGame {
         }
     };
     this.session.onAnimalCatalog = (animals) => {
+      if (this.disposed) return;
       this.animals.snapshot(animals);
       store.wildlife.records.clear();
       for (const [id, animal] of this.animals.active)
@@ -380,6 +364,7 @@ export class MultiplayerGame {
     if (this.self)
       this.camera.position.set(this.self.x, this.self.y + 1, this.self.z);
     this.session.onSelf = (s) => {
+      if (this.disposed) return;
       applyAttributes(this.player.stats, store.attributes);
       this.self = s;
       this.receivedAt = performance.now();
@@ -388,19 +373,21 @@ export class MultiplayerGame {
         this.prediction.reconcile(s);
         this.player.stats.oxygen = this.projection.store.survival.stats.oxygen;
         if (s.health <= 0) {
-          this.skills.hide();
+          this.ui.closeWorkspaces(true);
           this.input.release();
           this.builder.exit();
         }
       }
     };
     this.session.onSnapshot = (s) => {
+      if (this.disposed) return;
       this.remotes.snapshot(s);
       this.animals.motion(s);
       this.projectiles.snapshot(s);
     };
     this.session.onStatus = (state) => {
-      uiBindings.text("mp-message", state);
+      if (this.disposed) return;
+      this.ui.status(state);
       if (state !== "Connected") {
         this.input.release();
         this.prediction.reset();
@@ -410,78 +397,10 @@ export class MultiplayerGame {
         this.remotes.reset();
         this.animals.resetInterpolation();
       }
-      uiBindings.hidden("mp-recover", state !== "Disconnected");
     };
-    this.testTools = new TestToolsSettings(
-      store,
-      {
-        available: () => !!this.session.welcome?.testToolsAvailable,
-        authorized: () =>
-          this.session.state === "Connected" && this.projection.testAuthorized,
-        authenticate: async (key) => {
-          const result = await this.session.authenticateTestTools(key);
-          this.projection.testAuthorized = result.ok;
-          return result;
-        },
-        grant: (item, quantity) =>
-          this.session.command({ type: "testGrant", item, quantity }),
-        setFreeBuild: (enabled) =>
-          this.session.command({ type: "testFreeBuild", enabled }),
-      },
-      () => {
-        if (this.inventory.isOpen && !this.inventory.hide()) return false;
-        if (this.containers.isOpen && !this.containers.hide()) return false;
-        this.skills.hide();
-        this.fire.hide();
-        this.builder.exit();
-        this.input.release();
-        this.input.suspended = true;
-        this.input.externalOverlay = true;
-        return true;
-      },
-      () => {
-        this.input.externalOverlay = false;
-        this.input.resumeAfterOverlay();
-      },
-    );
-    document.body.classList.add(
-      "multiplayer-game",
-      "exploring",
-      "stage-three",
-      "stage-six",
-      "production-game",
-    );
-    this.input.onLookHintChange = (text) => uiBindings.text("look-hint", text);
-    this.startup.begin();
+    this.ui.mount();
+    this.ui.startup.begin();
     this.world.chunks.startupLoading = true;
-    this.hud = mountMultiplayerHUD({
-      enter: () => this.input.lock(),
-      disconnect: () => {
-        void this.session.disconnect().finally(() => location.reload());
-      },
-      settings: () => this.testTools.show(),
-      drop: () =>
-        this.session.room?.connection.close(4010, "Development reconnect test"),
-      resync: () => this.session.room?.send("resync"),
-      graphics,
-      changeGraphics: (key, value) => {
-        graphics[key] = value;
-        this.world.applyAppearance();
-        saveGraphicsPreferences(graphics);
-      },
-      forest: this.world.distant.vegetation,
-      simulation: this.session.simulation,
-    });
-    addEventListener(
-      "keydown",
-      (e) => {
-        if (e.code === "F8") {
-          e.preventDefault();
-          this.hud?.toggleNetwork();
-        }
-      },
-      { signal: this.abort.signal },
-    );
     addEventListener(
       "resize",
       () => {
@@ -501,13 +420,7 @@ export class MultiplayerGame {
     await this.feedback.warm(this.renderer);
     this.renderer.setAnimationLoop((time) => this.frame(time));
   }
-  private closeOverlays(): void {
-    this.skills.hide();
-    this.inventory.hide();
-    this.containers.hide();
-    this.fire.hide();
-    this.input.resumeAfterOverlay();
-  }
+
   private frame(time: number): void {
     const frameStarted = performance.now();
     const dt = Math.min(0.1, this.previous ? (time - this.previous) / 1000 : 0);
@@ -597,11 +510,7 @@ export class MultiplayerGame {
       time / 1000,
       dt,
     );
-    this.inventory.update(dt);
-    this.skills.update();
-    this.containers.update(dt);
-    this.fire.update(dt);
-    this.needs.update(dt);
+    this.ui.updateWorkspaces(dt);
     for (let i = 0; i < 6; i++) {
       if (this.input.consume(`Digit${i + 1}`))
         void this.session.command({ type: "select", slot: i });
@@ -695,46 +604,13 @@ export class MultiplayerGame {
         this.bobber.position,
       ]);
     }
-    if (time >= this.hudAt) {
-      this.hudAt = time + 100;
-      uiBindings.text(
-        "mp-graphics",
-        `${this.recentFPS} FPS · ${this.lastDraws} draws · ${this.lastTriangles} triangles · ${this.world.chunks.loadedCount} chunks + ${this.world.distant.patches.size} horizon · gen ${this.world.chunks.generationMs.toFixed(1)} / ${this.world.distant.generationMs.toFixed(1)} ms`,
-      );
-      uiBindings.style(
-        "health-bar",
-        "transform",
-        `scaleX(${store.survival.stats.health / store.survival.stats.config.maxHealth})`,
-      );
-      uiBindings.attribute(
-        "health-track",
-        "aria-valuenow",
-        String(Math.round(store.survival.stats.health)),
-      );
-      uiBindings.text(
-        "health-value",
-        String(Math.round(store.survival.stats.health)),
-      );
-      uiBindings.style(
-        "stamina-bar",
-        "transform",
-        `scaleX(${this.player.stats.stamina / this.player.stats.config.maxStamina})`,
-      );
-      uiBindings.text(
-        "stamina-value",
-        String(Math.round(this.player.stats.stamina)),
-      );
-      uiBindings.text("movement-state", this.player.state);
-      const message = this.ready
-        ? `${this.session.state} · ${this.session.room?.state.players.size ?? 0} nearby players · ${this.player.state} · TAB pack · B build · ${fish && fish.phase !== "idle" ? `${fish.message} ${Math.round(fish.progress * 100)}%` : (this.interaction.current?.prompt ?? store.notice)}`
-        : "Loading collision terrain…";
-      uiBindings.text(
-        "mp-message",
-        message +
-          ` · ${this.world.chunks.loadedCount} chunks + ${this.world.distant.patches.size} landscape · ${this.world.config.renderDistance * this.world.config.chunkSize} m`,
-      );
-      if (this.hud?.networkOpen) uiBindings.text("mp-network", networkReport());
-    }
+    this.ui.updateHUD(
+      time,
+      this.recentFPS,
+      this.lastDraws,
+      this.lastTriangles,
+      this.ready,
+    );
     this.preparation.update();
     this.world.streaming.report();
     this.fpsElapsed += dt;
@@ -750,7 +626,8 @@ export class MultiplayerGame {
       void this.renderer
         .renderAsync(this.scene, this.camera)
         .then(() => {
-          this.startup.afterRender(
+          if (this.disposed) return;
+          this.ui.startup.afterRender(
             this.world,
             this.preparation,
             this.renderer,
@@ -761,13 +638,12 @@ export class MultiplayerGame {
           );
         })
         .catch((error) => {
+          if (this.disposed) return;
           this.input.release();
-          this.startup.fail(
-            `Rendering error: ${String(error)}. Reload to retry.`,
-          );
-          uiBindings.text("mp-message", `Rendering error: ${String(error)}`);
+          this.ui.renderingFailed(error);
         })
         .finally(() => {
+          if (this.disposed) return;
           this.lastDraws = this.renderer.info.render.drawCalls;
           this.lastTriangles = this.renderer.info.render.triangles;
           this.rendering = false;
@@ -775,11 +651,11 @@ export class MultiplayerGame {
     }
   }
   dispose(): void {
-    this.startup.dispose();
-    this.skills?.dispose();
-    this.testTools?.dispose();
+    if (this.disposed) return;
+    this.disposed = true;
     this.abort.abort();
     this.renderer?.setAnimationLoop(null);
+    this.ui?.dispose();
     this.input?.dispose();
     this.remotes?.dispose();
     this.preparation?.dispose();
@@ -787,10 +663,7 @@ export class MultiplayerGame {
     this.feedback?.dispose();
     this.builder?.dispose();
     this.buildings?.dispose();
-    this.inventory?.dispose();
-    this.containers?.dispose();
-    this.fire?.dispose();
-    this.needs?.dispose();
+
     this.held?.dispose();
     this.projection?.dispose();
     this.animals?.dispose();
@@ -806,13 +679,5 @@ export class MultiplayerGame {
     this.world?.dispose();
     this.physics?.dispose();
     this.renderer?.dispose();
-    this.hud?.dispose();
-    document.body.classList.remove(
-      "multiplayer-game",
-      "exploring",
-      "stage-three",
-      "stage-six",
-      "production-game",
-    );
   }
 }

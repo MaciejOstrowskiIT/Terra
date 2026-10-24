@@ -81,3 +81,39 @@ it("keeps the engine free of rendered element lookup and UI templates", () => {
     /document\.(querySelector|getElementById|createElement)|\.innerHTML/,
   );
 });
+
+it("keeps concrete UI ownership outside Engine and Engine types outside settings", () => {
+  const engine = readFileSync(
+    new URL("../src/core/Engine.ts", import.meta.url),
+    "utf8",
+  );
+  expect(engine).not.toMatch(
+    /new (?:InventoryUI|ContainerUI|ProgressionUI|SurvivalUI|CampfireUI|StatsHUD|GatheringHUD)|settingsContext/,
+  );
+  expect(engine).not.toContain('from "../ui/');
+  const settings = readFileSync(
+    new URL("../src/ui/GameSettings.ts", import.meta.url),
+    "utf8",
+  );
+  expect(settings).not.toContain("core/Engine");
+  const api = readFileSync(
+    new URL("../src/core/GameClientAPI.ts", import.meta.url),
+    "utf8",
+  );
+  expect(api).not.toContain('from "../ui/');
+});
+
+it("keeps network-game presentation in the multiplayer UI coordinator", () => {
+  const client = readFileSync(
+    new URL("../src/network/MultiplayerGame.ts", import.meta.url),
+    "utf8",
+  );
+  expect(client).not.toMatch(
+    /document[.]|uiBindings|mountMultiplayerHUD|new TestToolsSettings/,
+  );
+  const api = readFileSync(
+    new URL("../src/network/MultiplayerClientAPI.ts", import.meta.url),
+    "utf8",
+  );
+  expect(api).not.toContain("ui/react");
+});

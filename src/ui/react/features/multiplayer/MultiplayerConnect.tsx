@@ -1,6 +1,6 @@
 import { updateLoading } from "../loading/LoadingOverlay";
 import { useRef, useState } from "react";
-import { createRoot } from "react-dom/client";
+import { createUIRoot as createRoot } from "../../bridge/createUIRoot";
 import { flushSync } from "react-dom";
 import {
   DEFAULT_GUEST_PROFILE,
@@ -192,7 +192,7 @@ export function installReactSessionSwitcher(): void {
   const host = document.createElement("span");
   host.style.display = "contents";
   document.querySelector(".top-actions")?.prepend(host);
-  const root = createRoot(host);
+  const root = createRoot(host, "MultiplayerConnect");
   const url = new URL(location.href);
   url.searchParams.set("multiplayer", "1");
   flushSync(() =>
@@ -210,7 +210,7 @@ export function mountMultiplayerConnect(): void {
   const host = document.createElement("div");
   host.style.display = "contents";
   document.body.append(host);
-  const root = createRoot(host);
+  const root = createRoot(host, "MultiplayerConnect");
   let disposed = false;
   const dispose = () => {
     if (disposed) return;

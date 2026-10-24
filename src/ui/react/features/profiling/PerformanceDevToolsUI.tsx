@@ -13,11 +13,13 @@ import type {
 } from "../../../../profiling/PerformanceProfiler";
 import { networkReport } from "../../../../network/NetworkDiagnostics";
 import { progressionReport } from "../../../../progression/ProgressionDiagnostics";
+import { uiPerformance } from "../../../../profiling/UIPerformance";
 import { telemetryNumber as n } from "../../../../profiling/TelemetryFormat";
 const tabs = [
   "Overview",
   "Timeline",
   "CPU",
+  "UI",
   "GPU",
   "Scene",
   "Chunks",
@@ -450,7 +452,60 @@ export class PerformanceDevToolsUI {
         </details>
       </>
     );
-    if (this.tab === "Progression") {
+    if (this.tab === "UI") {
+      const report = uiPerformance.snapshot();
+      this.renderBody(
+        <>
+          <h3>UI CPU capture · {report.recording ? "Recording" : "Stopped"}</h3>
+          <p>
+            Capture stays active when this window is closed. Open inventory,
+            craft, switch panels, then return here. Export JSON includes these
+            results.
+          </p>
+          <button onClick={() => uiPerformance.start()}>
+            Start / restart UI capture
+          </button>{" "}
+          <button onClick={() => uiPerformance.stop()}>Stop UI capture</button>{" "}
+          <button onClick={() => uiPerformance.clear()}>
+            Clear UI measurements
+          </button>
+          <p>
+            {(report.elapsedMs / 1000).toFixed(1)} seconds · React render
+            timing:{" "}
+            {report.reactTimingAvailable
+              ? "available (development build)"
+              : "unavailable in standard production React; adapter CPU timings still available"}
+          </p>
+          <p>{report.notes}</p>
+          {table(
+            [
+              "Operation",
+              "Calls / commits",
+              "Total CPU ms",
+              "Mean ms",
+              "p95 ms",
+              "Max ms",
+            ],
+            report.rows.map((row) => [
+              row.name,
+              row.calls,
+              n(row.totalMs),
+              n(row.meanMs),
+              n(row.p95Ms),
+              n(row.maxMs),
+            ]),
+          )}
+          <h3>UI events and transitions</h3>
+          {table(
+            ["Counter", "Count"],
+            Object.entries(report.counters).map(([name, value]) => [
+              name,
+              value,
+            ]),
+          )}
+        </>,
+      );
+    } else if (this.tab === "Progression") {
       this.renderBody(
         <>
           <pre>{esc(progressionReport())}</pre>

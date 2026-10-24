@@ -1,5 +1,6 @@
+import { uiPerformance } from "../../../../profiling/UIPerformance";
 import { useEffect, useState } from "react";
-import { createRoot } from "react-dom/client";
+import { createUIRoot as createRoot } from "../../bridge/createUIRoot";
 import { flushSync } from "react-dom";
 import GUI, {
   Controller,
@@ -243,31 +244,35 @@ function SettingsWorkspace({
   useEffect(() => {
     const seen = new WeakSet<Controller>();
     let previous = "";
-    const timer = window.setInterval(() => {
-      if (!document.body.classList.contains("settings-open")) return;
-      const controllers = gui.controllersRecursive();
-      // The compatibility model is never displayed; stop its per-controller RAF listeners.
-      for (const controller of controllers)
-        if (!seen.has(controller)) {
-          seen.add(controller);
-          controller.listen(false);
-        }
-      const signature = JSON.stringify([
-        gui.foldersRecursive().map((f) => [f._title, f._closed, f._hidden]),
-        controllers.map((c) => [
-          c._name,
-          c._disabled,
-          c._hidden,
-          c instanceof ColorController
-            ? (c.updateDisplay(), c.$input.value)
-            : valueOf(c),
-        ]),
-      ]);
-      if (signature !== previous) {
-        previous = signature;
-        refresh();
-      }
-    }, 200);
+    const timer = window.setInterval(
+      () =>
+        uiPerformance.measure("adapter.settings.scan", () => {
+          if (!document.body.classList.contains("settings-open")) return;
+          const controllers = gui.controllersRecursive();
+          // The compatibility model is never displayed; stop its per-controller RAF listeners.
+          for (const controller of controllers)
+            if (!seen.has(controller)) {
+              seen.add(controller);
+              controller.listen(false);
+            }
+          const signature = JSON.stringify([
+            gui.foldersRecursive().map((f) => [f._title, f._closed, f._hidden]),
+            controllers.map((c) => [
+              c._name,
+              c._disabled,
+              c._hidden,
+              c instanceof ColorController
+                ? (c.updateDisplay(), c.$input.value)
+                : valueOf(c),
+            ]),
+          ]);
+          if (signature !== previous) {
+            previous = signature;
+            refresh();
+          }
+        }),
+      200,
+    );
     return () => {
       clearInterval(timer);
       api.refresh = undefined;
@@ -341,7 +346,7 @@ function SettingsWorkspace({
   );
 }
 export function mountSettingsWorkspace(host: HTMLElement, gui: GUI) {
-  const root = createRoot(host),
+  const root = createRoot(host, "SettingsWorkspace"),
     api = { query: "" } as { query: string; refresh?: () => void };
   host.dataset.reactSettings = "";
   flushSync(() => root.render(<SettingsWorkspace gui={gui} api={api} />));

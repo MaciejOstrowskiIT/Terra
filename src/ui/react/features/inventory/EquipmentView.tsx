@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { createRoot } from "react-dom/client";
+import { createUIRoot as createRoot } from "../../bridge/createUIRoot";
 import { flushSync } from "react-dom";
 import type { WorldMutationStore } from "../../../../persistence/WorldMutationStore";
 import { ViewStore } from "../../bridge/ViewStore";
@@ -140,11 +140,22 @@ export class EquipmentPanel {
     this.root.className = "character-column";
     this.root.setAttribute("aria-label", "Character equipment and survival");
     this.view = new ViewStore(snapshot(source));
-    this.react = createRoot(this.root);
+    this.react = createRoot(this.root, "EquipmentView");
     flushSync(() => this.react.render(<EquipmentView store={this.view} />));
   }
   update(): void {
-    this.view.publish(snapshot(this.source));
+    const next = snapshot(this.source),
+      previous = this.view.getSnapshot();
+    if (
+      next.level === previous.level &&
+      next.stats.every(
+        (s, i) =>
+          s.value === previous.stats[i].value &&
+          s.max === previous.stats[i].max,
+      )
+    )
+      return;
+    this.view.publish(next);
   }
   dispose(): void {
     this.react.unmount();

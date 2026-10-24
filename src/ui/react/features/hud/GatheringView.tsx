@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { createRoot } from "react-dom/client";
+import { createUIRoot as createRoot } from "../../bridge/createUIRoot";
 import { createPortal, flushSync } from "react-dom";
 import { ViewStore } from "../../bridge/ViewStore";
 import { itemIcon } from "../../../ItemIcons";
@@ -72,7 +72,7 @@ function GatheringView({
 export function mountGatheringView(onSelect: (index: number) => void) {
   const host = document.getElementById("hotbar")!,
     floats = document.getElementById("resource-floats")!;
-  const root = createRoot(host),
+  const root = createRoot(host, "GatheringView"),
     store = new ViewStore<{
       slots: HotbarSlotView[];
       rewards: { id: number; text: string; offset: number }[];

@@ -28,6 +28,24 @@ function setup() {
 }
 
 describe("React hand crafting", () => {
+  it("keeps unchanged recipe snapshots stable while publishing actual material/quantity changes", () => {
+    const { inventory, selection, read } = setup();
+    const store = new CraftingViewStore(read());
+    const initial = store.getSnapshot();
+    let updates = 0;
+    store.subscribe(() => updates++);
+    store.publish(read());
+    expect(store.getSnapshot()).toBe(initial);
+    expect(updates).toBe(0);
+    inventory.add("wood", 1);
+    store.publish(read());
+    expect(updates).toBe(1);
+    expect(store.getSnapshot().recipes).toBe(initial.recipes);
+    selection.quantity = 2;
+    store.publish(read());
+    expect(updates).toBe(2);
+    expect(store.getSnapshot().quantity).toBe(2);
+  });
   it("shows reserved material availability and releases it on cancellation", () => {
     const { crafting, read } = setup();
     expect(read().detail?.ingredients.find((i) => i.id === "wood")?.have).toBe(

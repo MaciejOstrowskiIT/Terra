@@ -2,7 +2,7 @@ import "../../../style.css";
 import "../../../styles/90-workspaces.css";
 import "../../../styles/95-mobile.css";
 import "../styles/tailwind.css";
-import { createRoot } from "react-dom/client";
+import { createUIRoot as createRoot } from "../bridge/createUIRoot";
 import {
   WorldMutationStore,
   type MutationRepository,
@@ -71,7 +71,10 @@ function closePanels(): boolean {
   fire.hide();
   return true;
 }
-const root = createRoot(document.getElementById("ui-preview-controls")!);
+const root = createRoot(
+  document.getElementById("ui-preview-controls")!,
+  "UIPreview",
+);
 root.render(
   <nav
     aria-label="UI preview"

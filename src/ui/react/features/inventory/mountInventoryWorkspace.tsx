@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createRoot } from "react-dom/client";
+import { createUIRoot as createRoot } from "../../bridge/createUIRoot";
 import { flushSync } from "react-dom";
 import { WorkspaceHeader } from "../../components/WorkspaceHeader";
 import { BoundElement } from "../../bridge/UIBindings";
@@ -155,7 +155,7 @@ export function mountInventoryWorkspace(
   container: HTMLElement,
   onClose: () => void,
 ): () => void {
-  const root = createRoot(container);
+  const root = createRoot(container, "mountInventoryWorkspace");
   container.dataset.mobileView = "pack";
   flushSync(() =>
     root.render(<InventoryWorkspace container={container} onClose={onClose} />),

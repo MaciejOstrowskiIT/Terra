@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { createRoot } from "react-dom/client";
+import { createUIRoot as createRoot } from "../../bridge/createUIRoot";
 import { flushSync } from "react-dom";
 import { itemIcon } from "../../../ItemIcons";
 import { ViewStore } from "../../bridge/ViewStore";
@@ -317,7 +317,7 @@ export function StationWorkspace({
   );
 }
 export function mountStationWorkspace(container: HTMLElement) {
-  const root = createRoot(container);
+  const root = createRoot(container, "StationWorkspace");
   const live = new ViewStore<StationLiveView>({
     status: "",
     fuel: "",

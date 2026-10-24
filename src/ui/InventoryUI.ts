@@ -11,6 +11,8 @@ import {
   InventoryViewStore,
 } from "./react/features/inventory/InventoryViewStore";
 import { flushSync } from "react-dom";
+import { EventViewBinding } from "./react/bridge/EventViewBinding";
+import type { CraftingJob } from "../crafting/CraftingService";
 import { itemMaximum, effectiveItem } from "../crafting/EquipmentStats";
 import type { WorldMutationStore } from "../persistence/WorldMutationStore";
 import {
@@ -39,8 +41,9 @@ export class InventoryUI {
   private search = "";
   private quantity = 1;
   private equipment: EquipmentPanel;
-  private revision = -1;
-  private craftRevision = -1;
+  private changes: EventViewBinding;
+  private jobs: readonly CraftingJob[] = [];
+  private jobsRevision = -1;
   private elapsed = 0;
   private draggedUntil = 0;
   private dragSource: {
@@ -58,6 +61,9 @@ export class InventoryUI {
     private store: WorldMutationStore,
     private onClose: () => void,
   ) {
+    this.changes = new EventViewBinding(store.subscribeInventory, () =>
+      this.render(),
+    );
     this.root.id = "inventory-screen";
     this.root.hidden = true;
     this.root.setAttribute("role", "dialog");
@@ -503,6 +509,7 @@ export class InventoryUI {
   }
   show(): void {
     this.isOpen = true;
+    this.changes.activate();
     this.root.hidden = false;
     document.body.classList.add("inventory-open");
     this.root
@@ -525,6 +532,7 @@ export class InventoryUI {
       return false;
     }
     this.isOpen = false;
+    this.changes.deactivate();
     this.root.hidden = true;
     this.tooltip.hidden = true;
     this.cursor.hidden = true;
@@ -537,11 +545,6 @@ export class InventoryUI {
     this.elapsed += dt;
     if (this.elapsed < 0.1) return;
     this.elapsed = 0;
-    if (
-      this.revision !== this.store.revision ||
-      this.craftRevision !== this.store.crafting.revision
-    )
-      this.render();
     this.updateProgress();
     this.equipment.update();
   }
@@ -558,14 +561,13 @@ export class InventoryUI {
     this.render();
   }
   private render(): void {
+    this.changes.consume();
     this.equipment.update();
     const attributes = this.store.attributes;
     this.text(
       "character-attributes",
       `Character Lv ${this.store.progression.level} · HP ${Math.round(attributes.health)} · Stamina ${Math.round(attributes.stamina)} · Oxygen ${Math.round(attributes.oxygen)} · Damage ×${attributes.damage.toFixed(2)} · Move ×${attributes.movement.toFixed(2)} · Harvest ×${attributes.harvesting.toFixed(2)} · Craft ×${attributes.crafting.toFixed(2)} · K: skills & perks`,
     );
-    this.revision = this.store.revision;
-    this.craftRevision = this.store.crafting.revision;
     flushSync(() =>
       this.viewStore.publish(
         createInventoryView(this.store, {
@@ -626,10 +628,11 @@ export class InventoryUI {
     this.updateProgress();
   }
   private updateProgress(): void {
-    this.craftingView.tick(
-      this.store.crafting.jobs,
-      this.store.survival.clockMs,
-    );
+    if (this.jobsRevision !== this.store.crafting.revision) {
+      this.jobsRevision = this.store.crafting.revision;
+      this.jobs = this.store.crafting.jobs;
+    }
+    this.craftingView.tick(this.jobs, this.store.survival.clockMs);
   }
   private showTooltip(slot: HTMLElement): void {
     const i = Number(slot.dataset.slot);
@@ -678,6 +681,7 @@ export class InventoryUI {
     uiBindings.text(id, value);
   }
   dispose(): void {
+    this.changes.deactivate();
     this.abort.abort();
     this.unmountCrafting();
     this.unmountPresentation();

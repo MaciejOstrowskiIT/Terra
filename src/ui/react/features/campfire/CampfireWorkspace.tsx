@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
-import { createRoot } from "react-dom/client";
+import { createUIRoot as createRoot } from "../../bridge/createUIRoot";
 import { flushSync } from "react-dom";
 import type { WorldMutationStore } from "../../../../persistence/WorldMutationStore";
 import { COOKING_RECIPES } from "../../../../survival/CookingRecipes";
@@ -166,7 +166,7 @@ export function mountCampfireWorkspace(
   onClose: () => void,
   onAction: (action: CampfireAction, fish: string) => void,
 ) {
-  const root = createRoot(container);
+  const root = createRoot(container, "CampfireWorkspace");
   const store = new ViewStore<{ view: CampfireView | null; notice: string }>({
     view: null,
     notice:

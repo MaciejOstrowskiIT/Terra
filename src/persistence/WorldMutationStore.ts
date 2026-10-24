@@ -327,6 +327,23 @@ export class WorldMutationStore {
   notice = "";
   lastError = "";
   revision = 0;
+  private inventoryListeners = new Set<() => void>();
+  private inventoryStamp = "";
+  /** Inventory presentation changes, independent of world/weather/save revisions. */
+  subscribeInventory = (listener: () => void): (() => void) => {
+    this.inventoryListeners.add(listener);
+    return () => {
+      this.inventoryListeners.delete(listener);
+    };
+  };
+  /** Publish after a complete authoritative restore, never halfway through it. */
+  notifyInventory(): void {
+    if (this.disposed) return;
+    const stamp = `${this.seed}:${this.inventory.revision}:${this.crafting.revision}:${this.progression.revision}:${this.selectedSlot}:${this.ready}:${this.lastError}:${this.survival.dead}`;
+    if (stamp === this.inventoryStamp) return;
+    this.inventoryStamp = stamp;
+    for (const listener of this.inventoryListeners) listener();
+  }
   private dirty = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private saving: Promise<void> | null = null;
@@ -435,6 +452,7 @@ export class WorldMutationStore {
     this.survival.onChange();
     modSession.unbind(this);
     this.ready = false;
+    this.notifyInventory();
     await this.flush();
     const raw = await this.repository.load(seed);
     const result = readSave(raw, seed, newConfig);
@@ -495,6 +513,7 @@ export class WorldMutationStore {
       await this.flush();
     }
     this.crafting.update();
+    this.notifyInventory();
     return true;
   }
   /** Capacity, tool wear, rewards and world damage either all commit or none do. */
@@ -588,6 +607,7 @@ export class WorldMutationStore {
     if (!this.ready) return;
     this.dirty = true;
     this.revision++;
+    this.notifyInventory();
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.timer = undefined;
@@ -640,6 +660,7 @@ export class WorldMutationStore {
       throw error;
     } finally {
       this.saving = null;
+      this.notifyInventory();
     }
   }
   async resetCurrentWorld(): Promise<void> {
@@ -650,6 +671,7 @@ export class WorldMutationStore {
     const seed = this.seed,
       generation = ++this.loadEpoch;
     this.ready = false;
+    this.notifyInventory();
     if (this.timer !== undefined) {
       clearTimeout(this.timer);
       this.timer = undefined;
@@ -692,6 +714,7 @@ export class WorldMutationStore {
     this.survival.onChange();
     modSession.unbind(this);
     this.disposed = true;
+    this.inventoryListeners.clear();
     this.loadEpoch++;
     void this.flush()
       .catch(() => {})

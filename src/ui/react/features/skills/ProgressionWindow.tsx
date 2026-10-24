@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { createRoot } from "react-dom/client";
+import { createUIRoot as createRoot } from "../../bridge/createUIRoot";
 import { createPortal, flushSync } from "react-dom";
 import type { WorldMutationStore } from "../../../../persistence/WorldMutationStore";
 import { attributeKeys } from "../../../../progression/ProgressionRegistry";
@@ -155,7 +155,7 @@ export function mountProgressionWindow(
     launcherHost = document.createElement("div");
   toastHost.style.display = launcherHost.style.display = "contents";
   document.body.append(toastHost, launcherHost);
-  const root = createRoot(host),
+  const root = createRoot(host, "ProgressionWindow"),
     store = new ViewStore<ProgressionView>({
       open: false,
       toast: "",

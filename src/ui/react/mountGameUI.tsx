@@ -1,4 +1,4 @@
-import { createRoot } from "react-dom/client";
+import { createUIRoot as createRoot } from "./bridge/createUIRoot";
 import type { SkillsStore } from "./features/skills/SkillsStore";
 import { GameUI } from "./GameUI";
 import { GameUIController } from "./bridge/GameUIController.ts";
@@ -18,10 +18,8 @@ export function mountGameUI(
   container.id = "react-ui";
   document.body.appendChild(container);
 
-  root = createRoot(container);
-  root.render(
-    <GameUI skillsStore={skillsStore} controller={controller} />,
-  );
+  root = createRoot(container, "mountGameUI");
+  root.render(<GameUI skillsStore={skillsStore} controller={controller} />);
 }
 
 export function unmountGameUI(): void {
@@ -44,7 +42,7 @@ export function connectSkillsStore(
     const container = document.createElement("div");
     container.id = "react-ui";
     document.body.appendChild(container);
-    root = createRoot(container);
+    root = createRoot(container, "mountGameUI");
   }
 
   root.render(

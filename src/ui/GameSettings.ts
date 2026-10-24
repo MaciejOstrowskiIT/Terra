@@ -7,10 +7,10 @@ import { RESOURCE_DEFINITIONS } from "../resources/HarvestingRules";
 import type { WaterDebugView } from "../water/WaterDebugView";
 import type { Species } from "../wildlife/AnimalRegistry";
 
-import type { EngineSettingsContext } from "../core/Engine";
+import type { GameSettingsContext } from "./GameUICoordinator";
 /** Settings registration belongs to UI; services and actions arrive through a typed adapter. */
 export async function buildGameSettings(
-  context: EngineSettingsContext,
+  context: GameSettingsContext,
 ): Promise<void> {
   const [{ DebugPanel }, { TestToolsSettings, localTestTools }] =
     await Promise.all([
@@ -32,28 +32,8 @@ export async function buildGameSettings(
   context.testTools = new TestToolsSettings(
     context.mutations,
     localTestTools(context.mutations),
-    () => {
-      if (context.inventoryUI.isOpen && !context.inventoryUI.hide())
-        return false;
-      if (context.containerUI.isOpen && !context.containerUI.hide())
-        return false;
-      context.skillsUI.hide();
-      context.uiController.closePanel();
-      context.fireUI.hide();
-      context.builder.exit();
-      if (context.flying) context.toggleFly();
-      context.view.hideSettings();
-      context.input.release();
-      context.input.suspended = true;
-      context.input.externalOverlay = true;
-      context.player.stopMovement();
-      context.controls.stop();
-      return true;
-    },
-    () => {
-      context.input.externalOverlay = false;
-      context.input.resumeAfterOverlay();
-    },
+    context.prepareTestTools,
+    context.testToolsClosed,
   );
   const testing = context.panel.gui.addFolder("Testing & sandbox");
   testing

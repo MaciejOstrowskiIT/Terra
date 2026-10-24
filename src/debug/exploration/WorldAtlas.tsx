@@ -1,4 +1,4 @@
-import { createRoot } from "react-dom/client";
+import { createUIRoot as createRoot } from "../../ui/react/bridge/createUIRoot";
 import { flushSync } from "react-dom";
 import { BoundElement, uiBindings } from "../../ui/react/bridge/UIBindings";
 import type * as THREE from "three/webgpu";
@@ -6,7 +6,7 @@ import type { World } from "../../world/World";
 
 export class WorldAtlas {
   private map = document.createElement("section");
-  private view = createRoot(this.map);
+  private view = createRoot(this.map, "WorldAtlas");
   private worker: Worker | null = null;
   private mapSpan = 6000;
   private alive = true;

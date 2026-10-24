@@ -1,11 +1,11 @@
-import { createRoot } from "react-dom/client";
+import { createUIRoot as createRoot } from "../../bridge/createUIRoot";
 import { createPortal, flushSync } from "react-dom";
 
 export function mountTouchLayout(container: HTMLElement) {
   const preference = document.createElement("label");
   preference.className = "input-mode-choice";
   document.body.append(preference);
-  const root = createRoot(container);
+  const root = createRoot(container, "TouchLayout");
   flushSync(() =>
     root.render(
       <>

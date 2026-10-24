@@ -154,6 +154,53 @@ export class CraftingViewStore {
     };
   };
   publish(view: CraftingView): void {
+    const previous = this.view;
+    if (
+      view.recipes.length === previous.recipes.length &&
+      view.recipes.every((r, i) => {
+        const p = previous.recipes[i];
+        return (
+          r.id === p.id &&
+          r.name === p.name &&
+          r.icon === p.icon &&
+          r.category === p.category &&
+          r.seconds === p.seconds
+        );
+      })
+    )
+      view.recipes = previous.recipes;
+    const d = view.detail,
+      p = previous.detail;
+    if (
+      d &&
+      p &&
+      d.name === p.name &&
+      d.icon === p.icon &&
+      d.description === p.description &&
+      d.seconds === p.seconds &&
+      d.ingredients.length === p.ingredients.length &&
+      d.ingredients.every((ingredient, i) => {
+        const old = p.ingredients[i];
+        return (
+          ingredient.id === old.id &&
+          ingredient.name === old.name &&
+          ingredient.icon === old.icon &&
+          ingredient.have === old.have &&
+          ingredient.need === old.need
+        );
+      })
+    )
+      view.detail = p;
+    if (
+      view.recipes === previous.recipes &&
+      view.detail === previous.detail &&
+      view.recipe === previous.recipe &&
+      view.category === previous.category &&
+      Object.is(view.quantity, previous.quantity) &&
+      view.canCraft === previous.canCraft &&
+      view.reason === previous.reason
+    )
+      return;
     this.view = view;
     for (const listener of this.listeners) listener();
   }

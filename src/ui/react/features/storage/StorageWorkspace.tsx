@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
-import { createRoot } from "react-dom/client";
+import { createUIRoot as createRoot } from "../../bridge/createUIRoot";
 import { flushSync } from "react-dom";
 import { ViewStore } from "../../bridge/ViewStore";
 import { WorkspaceHeader } from "../../components/WorkspaceHeader";
@@ -149,7 +149,7 @@ export function mountStorageWorkspace(
   const store = new ViewStore(initial);
   container.dataset.mobileView = "pack";
   container.dataset.reactStorage = "";
-  const root = createRoot(container);
+  const root = createRoot(container, "StorageWorkspace");
   flushSync(() =>
     root.render(
       <StorageWorkspace

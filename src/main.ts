@@ -20,6 +20,7 @@ if (typeof crypto !== "undefined" && !crypto.randomUUID) {
     });
   } catch {}
 }
+import { GameUICoordinator } from "./ui/GameUICoordinator";
 import { Engine } from "./core/Engine";
 import { initializeMods } from "./mods/ModBootstrap";
 import {
@@ -38,6 +39,7 @@ async function start(): Promise<void> {
   }
   installSessionSwitcher();
   engine = new Engine();
+  engine.attachUI(new GameUICoordinator(engine.clientAPI()));
   await engine.start();
 }
 start().catch((error: unknown) => {

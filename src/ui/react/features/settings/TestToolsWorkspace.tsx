@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
-import { createRoot } from "react-dom/client";
+import { createUIRoot as createRoot } from "../../bridge/createUIRoot";
 import { flushSync } from "react-dom";
 import { ViewStore } from "../../bridge/ViewStore";
 
@@ -115,7 +115,7 @@ function TestToolsWorkspace({ store }: { store: ViewStore<TestToolsView> }) {
   );
 }
 export function mountTestToolsWorkspace(host: HTMLElement) {
-  const root = createRoot(host),
+  const root = createRoot(host, "TestToolsWorkspace"),
     store = new ViewStore<TestToolsView>({
       options: [],
       status: "",

@@ -1,4 +1,5 @@
 import type { PerformanceProfiler } from "./PerformanceProfiler";
+import { uiPerformance } from "./UIPerformance";
 export class PerformanceRecorder {
   constructor(
     private profiler: PerformanceProfiler,
@@ -22,6 +23,7 @@ export class PerformanceRecorder {
         },
         frames: this.profiler.frames.all(),
         systems: this.profiler.zoneStats(),
+        ui: uiPerformance.snapshot(),
         workers: this.profiler.workers.all(),
         counters: Object.fromEntries(this.profiler.counters),
         events: this.profiler.events.all(),

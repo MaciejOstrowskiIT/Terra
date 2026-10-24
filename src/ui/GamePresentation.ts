@@ -47,7 +47,10 @@ export class GamePresentation {
   hideSettings(): void {
     this.showSettings(false);
   }
-  private showSettings(open: boolean): void {
+  get settingsOpen(): boolean {
+    return document.body.classList.contains("settings-open");
+  }
+  showSettings(open: boolean): void {
     document.body.classList.toggle("settings-open", open);
     document
       .getElementById("settings")!
@@ -95,7 +98,6 @@ export class GamePresentation {
       opts,
     );
     const settings = (open: boolean) => {
-      this.showSettings(open);
       actions.settings(open);
     };
     listen("settings", () =>

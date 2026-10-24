@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
+import { createUIRoot as createRoot } from "../../bridge/createUIRoot";
 import { itemIcon } from "../../../ItemIcons";
 import { CraftingViewStore } from "./CraftingViewStore";
 
@@ -218,7 +218,7 @@ export function mountCraftingWorkspace(
   container: HTMLElement,
   store: CraftingViewStore,
 ): () => void {
-  const root = createRoot(container);
+  const root = createRoot(container, "CraftingWorkspace");
   container.dataset.reactCrafting = "";
   flushSync(() => root.render(<CraftingWorkspace store={store} />));
   return () => root.unmount();

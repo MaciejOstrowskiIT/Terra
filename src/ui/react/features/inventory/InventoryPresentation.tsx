@@ -1,6 +1,6 @@
 import { memo, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
+import { createUIRoot as createRoot } from "../../bridge/createUIRoot";
 import { itemIcon } from "../../../ItemIcons";
 import {
   InventoryViewStore,
@@ -217,7 +217,7 @@ export function mountInventoryPresentation(
   host.dataset.reactInventoryPresentation = "";
   host.style.display = "contents";
   container.append(host);
-  const root = createRoot(host);
+  const root = createRoot(host, "InventoryPresentation");
   // Native handlers are bound immediately after construction and retain their DOM targets.
   flushSync(() =>
     root.render(<InventoryPresentation store={store} targets={targets} />),

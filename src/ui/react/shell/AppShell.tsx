@@ -1,7 +1,7 @@
 import { LoadingOverlay } from "../features/loading/LoadingOverlay";
 import { WorldIndicators } from "../features/hud/WorldIndicators";
 import { BoundElement } from "../bridge/UIBindings";
-import { createRoot } from "react-dom/client";
+import { createUIRoot as createRoot } from "../bridge/createUIRoot";
 import { flushSync } from "react-dom";
 
 /** Static React host. Dynamic views subscribe independently, never the game loop. */
@@ -412,7 +412,7 @@ export function AppShell() {
 
 export function mountAppShell(): void {
   const host = document.getElementById("app-shell")!;
-  const root = createRoot(host);
+  const root = createRoot(host, "AppShell");
   flushSync(() => root.render(<AppShell />));
   if (import.meta.hot) import.meta.hot.dispose(() => root.unmount());
 }

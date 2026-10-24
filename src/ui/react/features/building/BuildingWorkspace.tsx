@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import { createRoot } from "react-dom/client";
+import { createUIRoot as createRoot } from "../../bridge/createUIRoot";
 import { createPortal, flushSync } from "react-dom";
 import { BoundElement } from "../../bridge/UIBindings";
 import { ViewStore } from "../../bridge/ViewStore";
@@ -185,7 +185,7 @@ export function mountBuildingWorkspace(
   pieces: Piece[],
   actions: Actions,
 ) {
-  const root = createRoot(host),
+  const root = createRoot(host, "BuildingWorkspace"),
     store = new ViewStore({ selected: -1, category: "All" });
   flushSync(() =>
     root.render(

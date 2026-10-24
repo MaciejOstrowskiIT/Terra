@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { createRoot } from "react-dom/client";
+import { createUIRoot as createRoot } from "../../bridge/createUIRoot";
 import { createPortal, flushSync } from "react-dom";
 import type { WorldMutationStore } from "../../../../persistence/WorldMutationStore";
 import { EFFECTS, EFFECT_DETAILS } from "../../../../survival/StatusEffects";
@@ -228,7 +228,7 @@ export function mountSurvivalWorkspace(
   const detail = document.createElement("div");
   detail.className = "survival-detail";
   document.querySelector("#inventory-screen .pack-column")!.append(detail);
-  const root = createRoot(host),
+  const root = createRoot(host, "SurvivalWorkspace"),
     store = new ViewStore(initial);
   flushSync(() =>
     root.render(
