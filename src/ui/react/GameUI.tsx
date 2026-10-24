@@ -2,12 +2,14 @@ import { useSyncExternalStore } from "react";
 import { gameUIStore } from "./bridge/GameUIStore";
 import type { SkillsStore } from "./features/skills/SkillsStore";
 import { SkillsPanel } from "./features/skills/SkillsPanel";
+import { GameUIController } from "./bridge/GameUIController.ts";
 
 interface GameUIProps {
   skillsStore?: SkillsStore;
+  controller: GameUIController;
 }
 
-export function GameUI({skillsStore}: GameUIProps) {
+export function GameUI({ skillsStore, controller }: GameUIProps) {
   const {activePanel} = useSyncExternalStore(
     gameUIStore.subscribe,
     gameUIStore.getSnapshot,
@@ -34,7 +36,7 @@ export function GameUI({skillsStore}: GameUIProps) {
         <button
           type="button"
           className="rounded bg-slate-800 px-4 py-2 text-white"
-          onClick={ () => gameUIStore.setActivePanel("skills") }
+          onClick={ () => controller.togglePanel("skills")}
         >
           Skills
         </button>
@@ -42,7 +44,7 @@ export function GameUI({skillsStore}: GameUIProps) {
         <button
           type="button"
           className="rounded bg-slate-800 px-4 py-2 text-white"
-          onClick={ () => gameUIStore.setActivePanel("none") }
+          onClick={ () => controller.closePanel() }
         >
           Close
         </button>
@@ -51,16 +53,16 @@ export function GameUI({skillsStore}: GameUIProps) {
       {/* Skills Panel */ }
       {activePanel === "skills" && skillsStore && (
         <div
-          className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-6"
+          className="react-game-panel pointer-events-auto fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-6"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
-              gameUIStore.setActivePanel("none");
+              controller.closePanel();
             }
           }}
         >
           <SkillsPanel
             store={skillsStore}
-            onClose={() => gameUIStore.setActivePanel("none")}
+            onClose={() => controller.closePanel()}
           />
         </div>
       )}

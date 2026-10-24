@@ -29,6 +29,7 @@ export class InputManager {
   onToggleBuilding: () => void = () => {};
   onSecondary: () => void = () => {};
   onCloseInventory: () => boolean = () => false;
+  onEscape: () => boolean = () => false;
   onToggleFly: () => void = () => {};
   onActiveChange: (active: boolean) => void = () => {};
   onAttackEnd: () => void = () => {};
@@ -63,7 +64,9 @@ export class InputManager {
           e.stopPropagation();
           if (e.repeat || this.escapeHeld) return;
           this.escapeHeld = true;
-          if (!this.onCloseInventory()) this.release();
+          if (!this.onEscape() && !this.onCloseInventory()) {
+            this.release();
+          }
           return;
         }
         if (e.code === "Tab") {

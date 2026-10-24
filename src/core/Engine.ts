@@ -84,8 +84,11 @@ import { terrainPlacementCheck, rotation } from "../building/BuildingPhysics";
 import type { BuildingPlacement } from "../building/BuildingTypes";
 import { SkillsStore } from "../ui/react/features/skills/SkillsStore";
 import { connectSkillsStore } from "../ui/react/mountGameUI";
+import { gameUIStore } from "../ui/react/bridge/GameUIStore.ts";
+import { GameUIController } from "../ui/react/bridge/GameUIController.ts";
 
 export class Engine {
+  private readonly uiController = new GameUIController();
   private water!: WaterVolumeSystem;
   private waterPresentation!: WaterPresentation;
   private fishing!: FishingWorld;
@@ -509,31 +512,68 @@ export class Engine {
       this.input.onToggleSkills(),
     );
     const reactSkillsStore = new SkillsStore(this.mutations.progression);
-    connectSkillsStore(reactSkillsStore);
+    connectSkillsStore(reactSkillsStore, this.uiController);
+    // this.input.onToggleSkills = () => {
+    //   this.uiController.togglePanel("skills");
+    // };
     this.input.onToggleSkills = () => {
-      if (this.skillsUI.isOpen) {
-        closeSkills();
-        return;
+      if (this.uiController.getScreen().type === "panel") {
+        const screen = this.uiController.getScreen();
+
+        if (screen.type === "panel" && screen.panel === "skills") {
+          this.uiController.closePanel();
+          this.input.resumeAfterOverlay();
+          return;
+        }
       }
+
       if (
         !this.spawn.ready ||
         this.loadingSave ||
         this.failed ||
         this.mutations.survival.dead
-      )
-        return;
+      ) return;
+
       if (this.inventoryUI.isOpen && !this.inventoryUI.hide()) return;
       if (this.containerUI.isOpen && !this.containerUI.hide()) return;
+
       this.fireUI.hide();
       this.builder.exit();
+
       if (this.flying) this.toggleFly();
+
       this.input.release();
       this.input.suspended = true;
       this.player.stopMovement();
       this.controls.stop();
-      this.skillsUI.show();
+
+      this.uiController.openPanel("skills");
+    };
+    this.input.onEscape = () => {
+      const screen = this.uiController.getScreen();
+
+      if (screen.type !== "panel") return false;
+
+      this.uiController.closePanel();
+
+      if (screen.panel === "skills") {
+        this.input.resumeAfterOverlay();
+      }
+
+      return true;
     };
     this.input.onCloseInventory = () => {
+      if (gameUIStore.getSnapshot().activePanel === "skills") {
+        gameUIStore.setActivePanel("none");
+        this.input.resumeAfterOverlay();
+        return true;
+      }
+
+      if (this.skillsUI.isOpen) {
+        closeSkills();
+        return true;
+      }
+
       if (this.skillsUI.isOpen) {
         closeSkills();
         return true;
@@ -582,7 +622,12 @@ export class Engine {
     this.input.onToggleFly = () => this.toggleFly();
     this.input.onActiveChange = (active) => {
       if (active) this.metrics.reset();
-      document.body.classList.toggle("flying", active);
+      const screen = this.uiController.getScreen();
+
+      document.body.classList.toggle(
+        "flying",
+        active || screen.type === "panel",
+      );
       document.getElementById("explore-label")!.textContent = active
         ? "Exploring"
         : "Enter world";

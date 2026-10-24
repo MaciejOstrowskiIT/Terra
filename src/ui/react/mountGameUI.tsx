@@ -1,18 +1,27 @@
 import { createRoot } from "react-dom/client";
 import type { SkillsStore } from "./features/skills/SkillsStore";
 import { GameUI } from "./GameUI";
+import { GameUIController } from "./bridge/GameUIController.ts";
 
 let root: ReturnType<typeof createRoot> | undefined;
+let controller: GameUIController | undefined;
 
-export function mountGameUI(skillsStore?: SkillsStore): void {
+export function mountGameUI(
+  skillsStore?: SkillsStore,
+  uiController?: GameUIController,
+): void {
   if (root) return;
+
+  controller = uiController ?? new GameUIController();
 
   const container = document.createElement("div");
   container.id = "react-ui";
   document.body.appendChild(container);
 
   root = createRoot(container);
-  root.render(<GameUI skillsStore={skillsStore} />);
+  root.render(
+    <GameUI skillsStore={skillsStore} controller={controller} />,
+  );
 }
 
 export function unmountGameUI(): void {
@@ -21,11 +30,18 @@ export function unmountGameUI(): void {
   document.getElementById("react-ui")?.remove();
 }
 
-export function connectSkillsStore(skillsStore: SkillsStore): void {
+export function connectSkillsStore(
+  skillsStore: SkillsStore,
+  uiController: GameUIController,
+): void {
+  controller = uiController;
+
   if (!root) {
-    mountGameUI(skillsStore);
+    mountGameUI(skillsStore, uiController);
     return;
   }
 
-  root.render(<GameUI skillsStore={skillsStore} />);
+  root.render(
+    <GameUI skillsStore={skillsStore} controller={uiController} />,
+  );
 }
