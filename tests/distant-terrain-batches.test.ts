@@ -3,7 +3,7 @@ import * as THREE from "three/webgpu";
 import { DistantTerrainBatches } from "../src/world/DistantTerrainBatches";
 import { distantTerrainIndices } from "../src/world/DistantTerrainData";
 
-const VERTICES = 33 * 33 * 2;
+const VERTICES = 33 * 33;
 function patch(x: number, z: number, birth = 3): THREE.Mesh {
   const geometry = new THREE.BufferGeometry();
   const positions = new Float32Array(VERTICES * 3);
@@ -62,7 +62,7 @@ describe("distant terrain sector batching", () => {
       let indexOffset = 0;
       for (const source of sector.sources.values()) {
         expect(source.mesh.parent).toBeNull();
-        for (const i of [0, 41, 1088, 1500, 2177]) {
+        for (const i of [0, 41, 512, 1088]) {
           const input = source.mesh.geometry.getAttribute("position");
           const a = new THREE.Vector3()
             .fromBufferAttribute(input, i)

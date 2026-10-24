@@ -495,3 +495,9 @@ Client terrain collision now streams under a separate soft 1 ms budget. Large su
 Object-independent LOD, forest and water-sky uniforms now share buffers per render call. Detailed diagnostics separate uniform uploads from geometry uploads. See [render submission measurements and pixel-parity validation](docs/render-submit-uniforms.md).
 
 Distant terrain patches now batch into static 2×2 sectors while preserving worker generation, near-terrain masks and landscape detail. See [sector batching measurements, memory and culling tradeoffs](docs/horizon-sector-batching.md).
+
+The WebGPU renderer also defers draws that reference an unfinished asynchronous pipeline, preventing invalid GPU submissions during streamed material preparation and queue resets. The same report includes the native before/after regression check.
+
+Live terrain now joins LOD boundaries with one batched transition-strip mesh instead of downward walls. Detailed terrain and collision data stay intact, and render distance is unchanged. See [terrain seam architecture, measurements and validation](docs/terrain-seams.md).
+
+Terrain transitions now cache local surface plans and reuse vertex ranges. Client collider/chunk/horizon/material streaming shares a soft CPU budget, and unchanged seam buffers no longer upload every frame. See [client streaming changes, controlled renderer comparison and remaining limits](docs/client-streaming-optimization.md).

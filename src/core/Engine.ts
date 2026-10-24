@@ -223,7 +223,7 @@ export class Engine {
       this.physics,
       this.config,
       (id) => this.mutations.isRemoved(id),
-      { activationBudgetMs: 1 },
+      { activationBudgetMs: 1, streamingBudget: this.world.streaming },
     );
     this.world.chunks.onAdded = (key, data, x, z) =>
       this.terrainPhysics.add(key, data, x, z);
@@ -652,6 +652,7 @@ export class Engine {
       this.scene,
       this.camera,
       new URLSearchParams(location.search).get("renderPreparation") !== "off",
+      this.world.streaming,
     );
     this.world.chunks.prepareDecorations = (root) =>
       this.renderPreparation.enqueue(root);
@@ -2220,6 +2221,7 @@ export class Engine {
     this.profiling.beginFrame();
     try {
       const dt = Math.min(rawDelta, 0.05);
+      this.world.streaming.beginFrame();
       if (this.previousTime) this.metrics.record(rawDelta * 1000);
       this.previousTime = time;
       const updateZone = profiler.begin("game.update");
@@ -2266,7 +2268,7 @@ export class Engine {
         this.mutations.survival.hour,
       );
       this.water.beginFrame();
-      this.world.update(this.camera, this.mutations.survival.hour);
+      this.world.update(this.camera, this.mutations.survival.hour, true);
       this.animals.config.simulationRadius =
         this.config.simulationDistance ?? 160;
       this.animals.config.sleepRadius =
@@ -2538,6 +2540,7 @@ export class Engine {
       this.quality.update(rawDelta, this.spawn.ready && this.input.active);
       profiler.end(updateZone);
       this.renderPreparation.update();
+      this.world.streaming.report();
       this.profiling.beforeRender();
       this.renderer.info.reset();
       const renderZone = profiler.begin("render.submit");

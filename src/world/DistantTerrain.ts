@@ -6,6 +6,7 @@ import { profiler } from "../profiling/PerformanceProfiler";
 import { DistantVegetation } from "./DistantVegetation";
 import { freezeWorldTransforms } from "./StaticWorldTransforms";
 import { DistantTerrainBatches } from "./DistantTerrainBatches";
+import type { StreamingBudget } from "../core/StreamingBudget";
 import type {
   ChunkData,
   ChunkRequest,
@@ -18,6 +19,7 @@ interface Patch {
   mesh: THREE.Mesh;
   geometry: THREE.BufferGeometry;
   data: ChunkData;
+  surfaceIndices: Uint32Array;
 }
 /** Independent horizon: bounded coarse heightfields, one worker, no gameplay entities. */
 export class DistantTerrain {
@@ -39,6 +41,8 @@ export class DistantTerrain {
   private failures = 0;
   private running: ChunkRequest | null = null;
   generationMs = 0;
+  surfaceRevision = 0;
+  streamingBudget?: StreamingBudget;
   error = "";
   constructor(
     private scene: THREE.Scene,
@@ -100,6 +104,7 @@ export class DistantTerrain {
     coverage: Iterable<string>,
     revision: number,
   ): void {
+    const streamingStart = performance.now();
     this.clock.value = performance.now() / 1000;
     if (revision !== this.coverageRevision) {
       this.coverageRevision = revision;
@@ -169,7 +174,11 @@ export class DistantTerrain {
       );
     }
     // Bound attachment and retirement work; no synchronous world-wide rebuilding.
-    const response = this.ready.shift();
+    const response =
+      this.ready.length &&
+      (!this.streamingBudget || this.streamingBudget.permit("horizon"))
+        ? this.ready.shift()
+        : undefined;
     if (response?.data && this.wanted.has(`${response.x},${response.z}`)) {
       this.generationMs = response.generationMs ?? 0;
       this.vegetation.stats.generationMs = response.forestGenerationMs ?? 0;
@@ -195,6 +204,7 @@ export class DistantTerrain {
         patch.mesh.removeFromParent();
         patch.geometry.dispose();
         this.patches.delete(key);
+        this.surfaceRevision++;
         this.vegetation.remove(key);
       }
     }
@@ -218,23 +228,19 @@ export class DistantTerrain {
     profiler.setCounter("horizon.patches", this.patches.size);
     profiler.setCounter("horizon.queued", this.queued);
     profiler.setCounter("horizon.generationMs", this.generationMs);
+    this.streamingBudget?.charge(streamingStart);
   }
   private createPatch(x: number, z: number, data: ChunkData): Patch {
     const base = data.positions.length / 3,
-      positions = new Float32Array(data.positions.length * 2),
+      positions = data.positions.slice(),
       normals = new Float32Array(positions.length),
       colors = new Float32Array(positions.length);
     positions.set(data.positions);
-    positions.set(data.positions, data.positions.length);
     normals.set(data.normals);
-    normals.set(data.normals, data.normals.length);
     colors.set(data.colors);
-    colors.set(data.colors, data.colors.length);
-    for (let i = base; i < base * 2; i++)
-      positions[i * 3 + 1] -= this.config.chunkSize;
     const geometry = new THREE.BufferGeometry();
     geometry.setIndex(
-      new THREE.BufferAttribute(new Uint32Array(32 * 32 * 30), 1),
+      new THREE.BufferAttribute(new Uint32Array(32 * 32 * 6), 1),
     );
     for (const [name, array] of [
       ["position", positions],
@@ -246,7 +252,7 @@ export class DistantTerrain {
     geometry.setAttribute(
       "streamBirth",
       new THREE.BufferAttribute(
-        new Float32Array(base * 2).fill(this.clock.value),
+        new Float32Array(base).fill(this.clock.value),
         1,
       ),
     );
@@ -261,10 +267,12 @@ export class DistantTerrain {
     mesh.matrixAutoUpdate = false;
     mesh.name = "Distant terrain heightfield";
     freezeWorldTransforms(mesh);
-    return { x, z, mesh, geometry, data };
+    return { x, z, mesh, geometry, data, surfaceIndices: data.indices };
   }
   private mask(patch: Patch): void {
     const indices = distantTerrainIndices(patch.x, patch.z, this.covered);
+    patch.surfaceIndices = indices;
+    this.surfaceRevision++;
     patch.geometry.index!.array.set(indices);
     patch.geometry.index!.needsUpdate = true;
     patch.geometry.setDrawRange(0, indices.length);
@@ -305,6 +313,7 @@ export class DistantTerrain {
     };
   }
   reset(): void {
+    this.surfaceRevision++;
     this.batches.clear();
     this.vegetation.clear();
     this.epoch++;

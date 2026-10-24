@@ -3,8 +3,8 @@ import { HORIZON_SEGMENTS } from "./DistantTerrainData";
 import { freezeWorldTransforms } from "./StaticWorldTransforms";
 import { profileObject } from "../profiling/ProfileTags";
 
-const VERTICES = (HORIZON_SEGMENTS + 1) ** 2 * 2;
-const INDICES = HORIZON_SEGMENTS ** 2 * 30;
+const VERTICES = (HORIZON_SEGMENTS + 1) ** 2;
+const INDICES = HORIZON_SEGMENTS ** 2 * 6;
 interface Source {
   mesh: THREE.Mesh;
   slot: number;

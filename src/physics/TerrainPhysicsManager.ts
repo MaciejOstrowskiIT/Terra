@@ -4,10 +4,12 @@ import { groups, Layers, type PhysicsWorld } from "./PhysicsWorld";
 import type { ChunkData, WorldConfig } from "../world/types";
 import { isHarvestable, resourceId } from "../resources/ResourceIdentity";
 import { terrainColliderTiles } from "./TerrainColliderGeometry";
+import type { StreamingBudget } from "../core/StreamingBudget";
 
 export interface TerrainPhysicsOptions {
   /** Client-only opt-in; undefined preserves synchronous authoritative loading. */
   activationBudgetMs?: number;
+  streamingBudget?: StreamingBudget;
 }
 
 interface Entry {
@@ -176,7 +178,8 @@ export class TerrainPhysicsManager {
       return;
     }
     const start = performance.now(),
-      deadline = start + budget;
+      deadline =
+        this.options.streamingBudget?.deadline(budget) ?? start + budget;
     let steps = 0;
     do {
       let nearest: Entry | undefined,
@@ -201,6 +204,7 @@ export class TerrainPhysicsManager {
     } while (steps < 256 && performance.now() < deadline);
     this.diagnostics.queued = this.pending.size;
     this.diagnostics.sliceMs = performance.now() - start;
+    this.options.streamingBudget?.charge(start);
   }
   private *createColliders(entry: Entry): Generator<void> {
     const ox = entry.x * this.config.chunkSize,

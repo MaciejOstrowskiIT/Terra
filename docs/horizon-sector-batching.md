@@ -31,10 +31,20 @@ Pixel comparison at frozen shader time (640×360) differed by at most 1/255 in 3
 - Coarser culling draws about 5.6% more triangles in the fixed view and 3.9% more during the sweep. Larger sectors were deliberately avoided.
 - Sector capacity occupied 20,160,000 bytes (19.23 MiB) in this scene, with CPU and GPU buffers; original patch buffers remain as CPU sources for masks and LOD transitions. This is a CPU submission optimization, not a memory optimization.
 - Attachments and mask refreshes still cost CPU work, though unchanged frames do not repack buffers. Active worker jobs and attachments retain the existing limits.
-- An initial prototype benchmark startup encountered a native `GPURenderPipeline` type error. Subsequent fresh WebGPU and WebGL benchmark starts completed with zero preparation failures/errors. Its cause was not established; no renderer pipeline fix is claimed here.
+- An initial prototype benchmark startup encountered a native `GPURenderPipeline` type error. Subsequent fresh WebGPU and WebGL benchmark starts completed with zero preparation failures/errors. Follow-up investigation reproduced a related pending-pipeline race; its guard and native regression are documented below.
 
 ## Validation
 
 - Four focused tests cover exact triangle/attribute packing, negative coordinates and bounds, masks, slot reuse, reference toggling and owned-resource disposal.
 - Full automated suite: 547 passed, 3 skipped.
 - Client production build and server TypeScript check passed. Existing bundle-size warning remains.
+
+Streaming validation at render distance 64: 718 m travelled, 574 exact index-count/mask checks passed, zero preparation failures; the largest measured sector-index update was 0.8 ms. The whole-world travel check still reached 31.5 ms CPU work in one iteration, so this does not eliminate every streaming spike. Raw data: [streaming check](horizon-sector-streaming.json).
+
+## Pending-pipeline crash fix
+
+`src/core/PendingPipelineGuard.ts` protects the shared WebGPU renderer against drawing a native pipeline that `compileAsync` has not finished creating. Three r180 inserts the pipeline into its cache first. Another object can reuse it, or clearing the preparation queue can reveal the original mesh before it is ready. Only draws backed by a tracked unfinished compilation are deferred; unrelated errors still propagate and WebGL is unchanged. No scene scans or waits are introduced per frame. `render.pipelineDeferredDraws` counts deferred draws in profiler captures.
+
+The native regression at `/scripts/pending-pipeline-check.html?guard=0` holds actual GPU pipeline completion until a queue reset and draw attempt. It reproduces `No pipeline set` and an invalid command-buffer submission. With the guard enabled (omit the query), the same case renders without validation errors and resumes the deferred mesh once compilation completes. See [before](pending-pipeline-before.json) and [after](pending-pipeline-after.json). This establishes a concrete pipeline race, but cannot prove every reported browser crash has this cause.
+
+After this fix, the full suite passed **550 tests, 3 skipped**, and the production build passed. The guard adds regression coverage for shared pending pipelines, unrelated ready meshes, duplicate installation and unchanged WebGL behavior.

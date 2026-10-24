@@ -1,5 +1,6 @@
 import * as THREE from "three/webgpu";
 import { profiler } from "../profiling/PerformanceProfiler";
+import type { StreamingBudget } from "./StreamingBudget";
 
 /** Spread first-use TSL graph builds across frames before streamed vegetation is visible. */
 export class RenderPreparation {
@@ -18,6 +19,7 @@ export class RenderPreparation {
     private scene: THREE.Scene,
     private camera: THREE.Camera,
     readonly enabled = true,
+    public streamingBudget?: StreamingBudget,
   ) {}
   get pending(): number {
     return this.queue.size + (this.inFlight ? 1 : 0);
@@ -51,6 +53,9 @@ export class RenderPreparation {
     profiler.setCounter("render.preparation.compiled", this.stats.compiled);
     profiler.setCounter("render.preparation.reused", this.stats.reused);
     if (this.dead || !this.enabled || this.inFlight || !this.queue.size) return;
+    if (this.streamingBudget && !this.streamingBudget.permit("preparation"))
+      return;
+    const startedAt = performance.now();
     this.camera.updateMatrixWorld();
     this.matrix.multiplyMatrices(
       this.camera.projectionMatrix,
@@ -85,7 +90,7 @@ export class RenderPreparation {
         selected = mesh;
       }
     }
-    if (!selected) return;
+    if (!selected) { this.streamingBudget?.charge(startedAt); return; }
     const mesh = selected,
       epoch = this.epoch,
       lease = this.queue.get(mesh)!,
@@ -131,6 +136,8 @@ export class RenderPreparation {
       mesh.visible = false;
       for (const [light, mask] of lights) light.layers.mask = mask;
       this.renderer.setRenderTarget(target);
+      this.streamingBudget?.charge(startedAt);
+      this.streamingBudget?.report();
     }
     void promise
       .then(() => {

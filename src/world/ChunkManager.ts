@@ -7,6 +7,7 @@ import * as THREE from "three/webgpu";
 import { DetailResources, TerrainChunk } from "./TerrainChunk";
 import { DistantTerrainChunk } from "./TerrainGeometry";
 import { RegionalVegetationBatches } from "./RegionalVegetationBatches";
+import type { StreamingBudget } from "../core/StreamingBudget";
 import type {
   ChunkData,
   ChunkRequest,
@@ -31,6 +32,7 @@ export class ChunkManager {
   readonly regional: RegionalVegetationBatches;
   /** Soft CPU budget; an indivisible terrain/collider call can exceed it. */
   workBudgetMs = 3;
+  streamingBudget?: StreamingBudget;
   private detailQueue = new Map<TerrainChunk, { x: number; z: number }>();
   private refreshQueue = new Set<string>();
   /** Only full-detail chunks enter gameplay targeting and the physics adapter. */
@@ -374,7 +376,9 @@ export class ChunkManager {
   }
   private attachNext(position: THREE.Vector3): void {
     const retirementStarted = performance.now();
-    const deadline = retirementStarted + this.workBudgetMs;
+    const deadline =
+      this.streamingBudget?.deadline(this.workBudgetMs) ??
+      retirementStarted + this.workBudgetMs;
     let didAttach = false;
     let retired = 0;
     for (const key of this.retiring) {
@@ -567,6 +571,7 @@ export class ChunkManager {
     profiler.setCounter("streaming.detailJobs", this.detailQueue.size);
     profiler.setCounter("streaming.refreshJobs", this.refreshQueue.size);
     profiler.setCounter("streaming.budgetMs", this.workBudgetMs);
+    this.streamingBudget?.charge(retirementStarted);
     this.dispatch();
   }
   applyAppearance(): void {

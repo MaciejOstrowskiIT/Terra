@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import * as THREE from "three/webgpu";
 import { RenderPreparation } from "../src/core/RenderPreparation";
+import { StreamingBudget } from "../src/core/StreamingBudget";
 
 function fixture(compile?: () => Promise<unknown>) {
   const scene = new THREE.Scene(),
@@ -56,6 +57,24 @@ const settle = async () => {
   await Promise.resolve();
 };
 describe("streamed vegetation preparation", () => {
+  it("shares the streaming limit while allowing bounded progress under sustained load", async () => {
+    const f = fixture(),
+      b = new StreamingBudget(1);
+    f.queue.streamingBudget = b;
+    f.queue.enqueue(f.root);
+    b.beginFrame();
+    b.charge(performance.now() - 2);
+    f.queue.update();
+    expect(f.calls()).toBe(0);
+    for (let i = 0; i < 7; i++) {
+      b.beginFrame();
+      b.charge(performance.now() - 2);
+      f.queue.update();
+    }
+    expect(f.calls()).toBe(1);
+    await settle();
+    f.queue.dispose();
+  });
   it("reuses a prepared mesh after a lease change, recompiling only after a source change", async () => {
     const f = fixture(),
       mesh = f.meshes[0];

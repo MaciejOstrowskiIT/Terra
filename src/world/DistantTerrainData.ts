@@ -66,7 +66,7 @@ export function generateDistantTerrain(
   };
 }
 
-/** Aligned cells permit exact holes beneath the loaded base chunks. Vertical seams hide tessellation differences. */
+/** Aligned cells permit exact holes beneath the loaded base chunks. */
 export function distantTerrainIndices(
   tx: number,
   tz: number,
@@ -74,7 +74,6 @@ export function distantTerrainIndices(
 ): Uint32Array {
   const n = HORIZON_SEGMENTS,
     stride = n + 1,
-    base = stride * stride,
     output: number[] = [];
   const visible = (x: number, z: number) =>
     x >= 0 &&
@@ -84,18 +83,12 @@ export function distantTerrainIndices(
     !covered.has(
       `${tx * HORIZON_SPAN + Math.floor((x * HORIZON_SPAN) / n)},${tz * HORIZON_SPAN + Math.floor((z * HORIZON_SPAN) / n)}`,
     );
-  const skirt = (a: number, b: number) =>
-    output.push(a, b, a + base, b, b + base, a + base);
   for (let z = 0; z < n; z++)
     for (let x = 0; x < n; x++) {
       if (!visible(x, z)) continue;
       const a = z * stride + x,
         b = a + stride;
       output.push(a, b, a + 1, a + 1, b, b + 1);
-      if (!visible(x - 1, z)) skirt(b, a);
-      if (!visible(x + 1, z)) skirt(a + 1, b + 1);
-      if (!visible(x, z - 1)) skirt(a, a + 1);
-      if (!visible(x, z + 1)) skirt(b + 1, b);
     }
   return new Uint32Array(output);
 }

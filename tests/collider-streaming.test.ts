@@ -6,6 +6,7 @@ import { PlayerController } from "../src/player/PlayerController";
 import { TerrainGenerator } from "../src/world/TerrainGenerator";
 import { defaultConfig, type ChunkData } from "../src/world/types";
 import { resourceId } from "../src/resources/ResourceIdentity";
+import { StreamingBudget } from "../src/core/StreamingBudget";
 
 const config = {
   ...defaultConfig,
@@ -38,6 +39,22 @@ function triangles(data: Pick<ChunkData, "positions" | "indices">): string[] {
 }
 
 describe("budgeted exact terrain collision", () => {
+  it("keeps making safe ground progress even with an exhausted shared client budget", async () => {
+    manager.dispose();
+    const budget = new StreamingBudget(0);
+    manager = new TerrainPhysicsManager(physics, config, () => false, {
+      activationBudgetMs: 1,
+      streamingBudget: budget,
+    });
+    manager.add("0,0", generator.generateChunk(0, 0, false), 0, 0);
+    expect(manager.hasSupport(64, 64)).toBe(false);
+    for (let i = 0; i < 256 && !manager.hasSupport(64, 64); i++) {
+      budget.beginFrame();
+      manager.update(at);
+    }
+    expect(manager.hasSupport(64, 64)).toBe(true);
+    expect(physics.colliderCount).toBeGreaterThan(0);
+  });
   let physics: PhysicsWorld, manager: TerrainPhysicsManager;
   beforeEach(async () => {
     physics = await PhysicsWorld.create();

@@ -131,7 +131,7 @@ export class MultiplayerGame {
       this.physics,
       welcome.config,
       (id) => store.isRemoved(id),
-      { activationBudgetMs: 1 },
+      { activationBudgetMs: 1, streamingBudget: this.world.streaming },
     );
     this.world.chunks.onAdded = (key, data, x, z) =>
       this.terrain.add(key, data, x, z);
@@ -175,6 +175,8 @@ export class MultiplayerGame {
       this.renderer,
       this.scene,
       this.camera,
+      true,
+      this.world.streaming,
     );
     this.world.chunks.prepareDecorations = (root) =>
       this.preparation.enqueue(root);
@@ -608,8 +610,9 @@ export class MultiplayerGame {
     this.terrain.setLocalSimulationDistance(
       this.world.config.simulationDistance ?? 160,
     );
+    this.world.streaming.beginFrame();
     this.terrain.update(at);
-    this.world.update(this.camera, this.projection.store.survival.hour);
+    this.world.update(this.camera, this.projection.store.survival.hour, true);
     if (this.ready && this.session.state === "Connected") {
       this.accumulator += dt;
       let steps = 0;
@@ -810,6 +813,7 @@ export class MultiplayerGame {
       if (!this.metrics.hidden) this.metrics.textContent = networkReport();
     }
     this.preparation.update();
+    this.world.streaming.report();
     this.fpsElapsed += dt;
     this.fpsFrames++;
     if (this.fpsElapsed >= 0.5) {

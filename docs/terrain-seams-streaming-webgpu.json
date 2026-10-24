@@ -1,0 +1,74 @@
+{
+  "seams": {
+    "triangles": 3720,
+    "vertices": 3920,
+    "rebuildMs": 0,
+    "bytes": 491520,
+    "rebuilds": 196,
+    "topologyMs": 0,
+    "fillMs": 0
+  },
+  "maxSeamUpdateMs": 12,
+  "gpuErrors": [],
+  "horizonBatches": {
+    "sectors": 78,
+    "bytes": 21258432,
+    "updateMs": 0,
+    "updates": 1219
+  },
+  "maskChecks": 678,
+  "maxBatchUpdateMs": 0.6999999284744263,
+  "type": "Lifecycle and CPU-work check; task-driven, not FPS or frame intervals; excludes gameplay physics/UI",
+  "backend": "WebGPU",
+  "seed": "alpine-asasd",
+  "renderDistance": 64,
+  "detailDistance": 6,
+  "travelMeters": 718,
+  "steps": 20287,
+  "startupSteps": 19262,
+  "settlingSteps": 663,
+  "maxQueue": 553,
+  "initial": {
+    "near": 121,
+    "horizon": 260,
+    "regional": {
+      "batches": 113,
+      "sources": 317,
+      "instances": 4478,
+      "rebuildMs": 0,
+      "rebuilt": 151
+    }
+  },
+  "final": {
+    "near": 121,
+    "horizon": 266,
+    "regional": {
+      "batches": 15,
+      "sources": 23,
+      "instances": 178,
+      "rebuildMs": 0,
+      "rebuilt": 267
+    },
+    "regionalPool": {
+      "created": 124,
+      "reused": 143,
+      "evicted": 0,
+      "active": 15,
+      "idle": 109,
+      "bytes": 9650176,
+      "idleBytes": 8482816
+    }
+  },
+  "travelCPU": {
+    "mean": 1.9408333357837466,
+    "p95": 6.899999976158142,
+    "p99": 11.200000047683716,
+    "max": 14.300000071525574
+  },
+  "streamWork": {
+    "p95": 0.3999999761581421,
+    "max": 0.6000000238418579
+  },
+  "failures": 0,
+  "errors": []
+}

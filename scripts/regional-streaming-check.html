@@ -9,10 +9,13 @@
       id="status"
       style="
         position: fixed;
-        top: 0;
+        bottom: 0;
         left: 8px;
         background: #123d;
         padding: 8px;
+        max-height: 110px;
+        max-width: 600px;
+        overflow: auto;
       "
     ></pre>
     <script type="module">
@@ -35,6 +38,10 @@
           channel.port2.postMessage(0);
         });
       const renderer = await createRenderer(document.querySelector("canvas"));
+      const gpuErrors = [];
+      renderer.backend.device?.addEventListener("uncapturederror", (event) =>
+        gpuErrors.push(event.error.message),
+      );
       renderer.setPixelRatio(1);
       renderer.setSize(1280, 720);
       renderer.domElement.style = "width:100vw;height:100vh";
@@ -52,32 +59,50 @@
         world = new World(scene, config),
         prep = new RenderPreparation(renderer, scene, camera);
       world.distant.vegetation.adaptive = false;
+      prep.streamingBudget=world.streaming;
       world.chunks.prepareDecorations = (root) => prep.enqueue(root);
       profiler.enabled = true;
       camera.position.set(137, world.generator.height(137, 292) + 80, 292);
       camera.rotation.order = "YXZ";
       camera.rotation.set(-0.18, -1.2, 0);
       const status = document.querySelector("#status");
+      const query = new URLSearchParams(location.search);
+      const originX = Number(query.get('x') ?? 137), originZ = Number(query.get('z') ?? 292);
+      camera.position.set(originX,world.generator.height(originX,originZ)+80,originZ);
       let steps = 0,
         maxQueue = 0;
       const travelWork = [],
         streamWork = [];
-      let maskChecks = 0, maxBatchUpdateMs = 0;
+      const seamWork=[], sharedWork=[];
+      let maskChecks = 0,
+        maxBatchUpdateMs = 0,
+        maxSeamUpdateMs = 0;
       function checkMasks() {
-        let expected = 0, actual = 0;
+        let expected = 0,
+          actual = 0;
         for (const patch of world.distant.patches.values())
-          if (patch.mesh.visible) expected += patch.mesh.geometry.drawRange.count;
+          if (patch.mesh.visible)
+            expected += patch.mesh.geometry.drawRange.count;
         for (const sector of world.distant.batches.sectors.values())
           actual += sector.mesh.geometry.drawRange.count;
-        if (expected !== actual) throw new Error(`Horizon masks differ: ${expected} / ${actual}`);
+        if (expected !== actual)
+          throw new Error(`Horizon masks differ: ${expected} / ${actual}`);
         maskChecks++;
       }
       async function step(phase) {
         const t = performance.now();
         world.update(camera, 9);
-        maxBatchUpdateMs = Math.max(maxBatchUpdateMs, world.distant.batches.stats.updateMs);
+        maxSeamUpdateMs = Math.max(
+          maxSeamUpdateMs,
+          world.seams.stats.rebuildMs,
+        );
+        maxBatchUpdateMs = Math.max(
+          maxBatchUpdateMs,
+          world.distant.batches.stats.updateMs,
+        );
         if (steps % 30 === 0) checkMasks();
         prep.update();
+        if(phase==='travel'){seamWork.push(world.seams.stats.rebuildMs);sharedWork.push(world.streaming.stats.usedMs);}
         renderer.info.reset();
         renderer.render(scene, camera);
         const work = performance.now() - t;
@@ -106,35 +131,51 @@
         return queued;
       }
       let startupSteps = 0;
-      const startupAt=performance.now();
+      const startupAt = performance.now();
       while (await step("startup"))
-        if (++startupSteps > 1000000 || performance.now()-startupAt>120000) throw new Error("Startup did not settle");
+        if (++startupSteps > 1000000 || performance.now() - startupAt > 120000)
+          throw new Error("Startup did not settle");
       const initial = {
         near: world.chunks.chunks.size,
         horizon: world.distant.patches.size,
         regional: { ...world.chunks.regional.stats },
       };
-      for (let i = 0; i < 360; i++) {
-        camera.position.x = 137 + i * 2;
-        camera.position.y = world.generator.height(camera.position.x, 292) + 80;
+      const overview = new URLSearchParams(location.search).has("overview");
+      for (let i = 0; i < (overview ? 0 : 360); i++) {
+        camera.position.x = originX + i * 2;
+        camera.position.y = world.generator.height(camera.position.x, originZ) + 80;
         await step("travel");
       }
       let settlingSteps = 0;
-      const settleAt=performance.now();
+      const settleAt = performance.now();
       while (await step("settling"))
-        if (++settlingSteps > 1000000 || performance.now()-settleAt>120000) throw new Error("Travel did not settle");
+        if (++settlingSteps > 1000000 || performance.now() - settleAt > 120000)
+          throw new Error("Travel did not settle");
       const sorted = (a) => [...a].sort((a, b) => a - b),
         pct = (a, p) => sorted(a)[Math.floor(a.length * p)];
       checkMasks();
+      if (overview) {
+        const ground=Math.max(world.generator.height(originX,originZ),config.seaLevel);
+        camera.position.set(originX,ground+650,originZ+250);
+        camera.lookAt(originX,ground-20,originZ-300);
+        renderer.render(scene, camera);
+      }
       status.textContent = JSON.stringify(
         {
-          horizonBatches: { ...world.distant.batches.stats }, maskChecks, maxBatchUpdateMs,
+          seams: { ...world.seams.stats },
+          seamTravel: {p95:pct(seamWork,.95),max:Math.max(...seamWork)},
+          sharedTravel: {p95:pct(sharedWork,.95),max:Math.max(...sharedWork)},
+          maxSeamUpdateMs,
+          gpuErrors,
+          horizonBatches: { ...world.distant.batches.stats },
+          maskChecks,
+          maxBatchUpdateMs,
           type: "Lifecycle and CPU-work check; task-driven, not FPS or frame intervals; excludes gameplay physics/UI",
           backend: renderer.backend.isWebGPUBackend ? "WebGPU" : "WebGL 2",
           seed: config.seed,
           renderDistance: 64,
           detailDistance: 6,
-          travelMeters: 718,
+          travelMeters: overview ? 0 : 718,
           steps,
           startupSteps,
           settlingSteps,

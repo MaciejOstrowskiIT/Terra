@@ -46,6 +46,7 @@ try {
  }
  configureSharing(shared);
  const preparation = new RenderPreparation(renderer,scene,camera);
+ preparation.streamingBudget=world.streaming;
  world.chunks.prepareDecorations = root => preparation.enqueue(root);
  const yieldTask = () => new Promise(resolve => {
    const channel=new MessageChannel();channel.port1.onmessage=()=>{
@@ -62,6 +63,9 @@ try {
    await yieldTask();
  }
  const operations={},undo=[];
+ const seamAB=q.has('seamAB'), seamStatic=world.seams.mesh.geometry;
+ const seamDynamic=seamAB?seamStatic.clone():null;
+ if(seamDynamic){for(const a of Object.values(seamDynamic.attributes))a.setUsage(THREE.DynamicDrawUsage);seamDynamic.index.setUsage(THREE.DynamicDrawUsage);}
  function probe(target,key,label){
    if(!target||typeof target[key]!=='function')return;
    const original=target[key],owned=Object.hasOwn(target,key);
@@ -70,13 +74,15 @@ try {
    undo.push(()=>{if(owned)target[key]=original;else delete target[key];});
  }
  const reports=[];
- const paired=q.has('ab'),passes=paired?12:4;
+ const paired=q.has('ab')||seamAB,passes=paired?12:4;
  for(let pass=0;pass<passes;pass++){
    phaseLabel=`pass ${pass}`;
    status.textContent=`Measuring renderer: phase ${pass+1}/${passes}`;
    const sweep=pass%2===1, detailed=pass>=(paired?8:2);
-   const phaseSharing=paired?Math.floor(pass/2)%2===1:shared;
-   if(paired)configureSharing(phaseSharing,true);
+   const phaseSharing=paired&&!seamAB?Math.floor(pass/2)%2===1:shared;
+   const legacySeamUploads=seamAB&&Math.floor(pass/2)%2===0;
+   if(seamAB)world.seams.mesh.geometry=legacySeamUploads?seamDynamic:seamStatic;
+   if(paired&&!seamAB)configureSharing(phaseSharing,true);
    if(pass===(paired?8:2)){
      for(const [target,key,label] of [
        [renderer,'_projectObject','project/cull'],[renderer,'_renderObjectDirect','render object'],
@@ -100,10 +106,11 @@ try {
    await flushGPU();
    const mean=key=>rows.reduce((s,r)=>s+r[key],0)/rows.length;
    const sorted=rows.map(r=>r.cpu).sort((a,b)=>a-b);
-   reports.push({shared:phaseSharing,sweep,detailed,cpuMeanMs:mean('cpu'),cpuMedianMs:sorted[128],cpuP95Ms:sorted[243],draws:mean('draws'),triangles:mean('triangles'),
+   reports.push({shared:phaseSharing,legacySeamUploads,sweep,detailed,cpuMeanMs:mean('cpu'),cpuMedianMs:sorted[128],cpuP95Ms:sorted[243],draws:mean('draws'),triangles:mean('triangles'),
      operations:detailed?structuredClone(operations):null});
  }
  for(const restore of undo)restore();
+ world.seams.mesh.geometry=seamStatic;seamDynamic?.dispose();
  // Pixel parity uses a fixed shader clock after the performance measurement.
  // Keep the identical meshes/camera; only change the uniform buffer frequency.
  const parityTarget=new THREE.RenderTarget(640,360);

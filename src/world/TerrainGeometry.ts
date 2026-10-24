@@ -8,7 +8,21 @@ import type { ChunkData } from "./types";
 export function terrainGeometry(
   data: ChunkData,
   size: number,
+  skirts = true,
 ): THREE.BufferGeometry {
+  if (!skirts) {
+    const geometry = new THREE.BufferGeometry();
+    for (const [name, array] of [
+      ["position", data.positions],
+      ["normal", data.normals],
+      ["color", data.colors],
+      ["biomeColor", data.biomeColors ?? data.colors],
+    ] as const)
+      geometry.setAttribute(name, new THREE.BufferAttribute(array.slice(), 3));
+    geometry.setIndex(new THREE.BufferAttribute(data.indices.slice(), 1));
+    geometry.computeBoundingSphere();
+    return geometry;
+  }
   const n =
       data.gridResolution ??
       Math.round(Math.sqrt(data.positions.length / 3)) - 1,
@@ -71,7 +85,7 @@ export class DistantTerrainChunk {
     material: THREE.Material,
     waterMaterial?: THREE.Material,
   ) {
-    this.geometry = terrainGeometry(data, size);
+    this.geometry = terrainGeometry(data, size, false);
     this.morph = new TerrainMorph(this.geometry);
     this.mesh = new THREE.Mesh(this.geometry, material);
     this.mesh.position.set(x * size, 0, z * size);

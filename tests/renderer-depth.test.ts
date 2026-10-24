@@ -3,6 +3,7 @@ const state = vi.hoisted(() => ({ options: [] as Record<string, unknown>[] }));
 vi.mock("three/webgpu", () => ({
   ACESFilmicToneMapping: 4,
   WebGPURenderer: class {
+    backend = { isWebGPUBackend: false };
     info = { autoReset: true };
     toneMapping = 0;
     toneMappingExposure = 1;

@@ -1,4 +1,5 @@
 import * as THREE from "three/webgpu";
+import { installPendingPipelineGuard } from "./PendingPipelineGuard";
 
 export async function createRenderer(
   canvas: HTMLCanvasElement,
@@ -19,5 +20,6 @@ export async function createRenderer(
   renderer.toneMappingExposure = 1.15;
   renderer.info.autoReset = false;
   await renderer.init(); // Automatically selects WebGL 2 when WebGPU is unavailable.
+  installPendingPipelineGuard(renderer);
   return renderer;
 }

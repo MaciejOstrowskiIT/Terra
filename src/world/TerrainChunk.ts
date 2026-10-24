@@ -246,7 +246,7 @@ export class TerrainChunk {
     waterMaterial?: THREE.Material,
     deferDetails = false,
   ) {
-    this.geometry = terrainGeometry(data, size);
+    this.geometry = terrainGeometry(data, size, false);
     this.morph = new TerrainMorph(this.geometry);
     this.terrainMesh = new THREE.Mesh(this.geometry, material);
     this.group.add(this.terrainMesh);
