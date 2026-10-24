@@ -14,10 +14,12 @@ export class WorldLoadingScreen {
   private lastText = "";
   private disposed = false;
   private failure = "";
+  private startedAt = 0;
   get ready(): boolean {
     return this.gate.ready;
   }
   begin(): void {
+    this.startedAt = performance.now();
     this.disposed = false;
     this.failure = "";
     this.epoch++;
@@ -75,7 +77,8 @@ export class WorldLoadingScreen {
       terrain,
       landscape,
       pending:
-        world.chunks.queued + preparation.pending + world.chunks.morphing,
+        world.chunks.startupPending +
+        preparation.pendingFor(world.chunks.isStartupMesh),
     };
     const complete =
       ground &&
@@ -129,7 +132,24 @@ export class WorldLoadingScreen {
               : `Checking frame stability · ${this.gate.stableFrames} / 16`;
     this.text("Preparing your world", detail);
     if (ready) {
+      world.chunks.startupLoading = false;
+      performance.measure("terra.worldReady", {
+        start: this.startedAt,
+        end: performance.now(),
+      });
       const root = document.getElementById("loading");
+      if (root)
+        root.dataset.startupReport = JSON.stringify({
+          elapsedMs: performance.now() - this.startedAt,
+          navigationMs: performance.now(),
+          frameMs,
+          workMs,
+          firstView: terrain,
+          backgroundQueued: world.chunks.queued,
+          cache: world.chunks.cacheStats,
+          horizonCache: world.distant.cacheStats,
+          preparation: preparation.stats,
+        });
       root?.classList.add("hidden");
       root?.setAttribute("aria-hidden", "true");
       document.body.classList.remove("world-loading");

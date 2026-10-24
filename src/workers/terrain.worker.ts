@@ -1,3 +1,7 @@
+import {
+  GeneratedChunkCache,
+  generatedChunkKey,
+} from "../world/GeneratedChunkCache";
 import { generationMetadata } from "../world/GenerationMetadata";
 import { TerrainGenerator } from "../world/TerrainGenerator";
 import { ContinentalGenerator } from "../world/ContinentalGenerator";
@@ -5,26 +9,38 @@ import type { ChunkRequest, ChunkResponse } from "../world/types";
 
 let generator: TerrainGenerator | undefined;
 let configKey = "";
-self.onmessage = (event: MessageEvent<ChunkRequest>) => {
+const cache = new GeneratedChunkCache();
+self.onmessage = async (event: MessageEvent<ChunkRequest>) => {
   const { id, epoch, x, z, config, detailLevel, segments } = event.data;
   const started = performance.now();
   try {
     const key = JSON.stringify({
       seed: config.seed,
-      generation: generationMetadata(config),
+      generation: generationMetadata(config, config.generatorVersion ?? 1),
     });
-    if (key !== configKey) {
+    const cacheStarted = performance.now();
+    const cacheKey = generatedChunkKey(event.data);
+    const cached =
+      event.data.cache === false ? null : await cache.read(cacheKey);
+    const cacheReadMs = performance.now() - cacheStarted;
+    if (!cached && key !== configKey) {
       generator = new TerrainGenerator(config);
       configKey = key;
     }
-    const data = generator!.generateChunk(
-      x,
-      z,
-      detailLevel !== "far",
-      segments,
-      detailLevel === "far",
-    );
+
+    const data =
+      cached ??
+      generator!.generateChunk(
+        x,
+        z,
+        detailLevel !== "far",
+        segments,
+        detailLevel === "far",
+      );
+    if (!cached && event.data.cache !== false) void cache.write(cacheKey, data);
     const response: ChunkResponse = {
+      cacheHit: !!cached,
+      cacheReadMs,
       id,
       epoch,
       x,
@@ -32,7 +48,7 @@ self.onmessage = (event: MessageEvent<ChunkRequest>) => {
       detailLevel,
       data,
       waterGenerationMs:
-        generator!.implementation instanceof ContinentalGenerator
+        !cached && generator!.implementation instanceof ContinentalGenerator
           ? generator!.implementation.lastWaterGenerationMs
           : 0,
       generationMs: performance.now() - started,

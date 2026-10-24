@@ -2,12 +2,35 @@ import * as THREE from "three/webgpu";
 import { profiler } from "../profiling/PerformanceProfiler";
 import type { StreamingBudget } from "./StreamingBudget";
 
+interface Entry {
+  mesh: THREE.InstancedMesh;
+  lease: number;
+  signature: string;
+}
+
 /** Spread first-use TSL graph builds across frames before streamed vegetation is visible. */
 export class RenderPreparation {
   private queue = new Map<THREE.InstancedMesh, number>();
-  private inFlight: { mesh: THREE.InstancedMesh; lease: number } | null = null;
+  private inFlight: { entries: Entry[] } | null = null;
+  isStartupRelevant?: (mesh: THREE.InstancedMesh) => boolean;
+  /** Compatible objects still receive real per-object backend bindings. */
+  batchLimit = 2;
+  private quickBatches = 0;
+  private materialSignature(mesh: THREE.InstancedMesh): string {
+    const materials = Array.isArray(mesh.material)
+      ? mesh.material
+      : [mesh.material];
+    return materials.map((m) => `${m.uuid}/${m.version}`).join(",");
+  }
   private prepared = new WeakMap<THREE.InstancedMesh, string>();
-  readonly stats = { compiled: 0, reused: 0 };
+  readonly stats = {
+    compiled: 0,
+    reused: 0,
+    batches: 0,
+    largestBatch: 0,
+    cpuMs: 0,
+    superseded: 0,
+  };
   private epoch = 0;
   private dead = false;
   private frustum = new THREE.Frustum();
@@ -22,7 +45,20 @@ export class RenderPreparation {
     public streamingBudget?: StreamingBudget,
   ) {}
   get pending(): number {
-    return this.queue.size + (this.inFlight ? 1 : 0);
+    return this.queue.size + (this.inFlight?.entries.length ?? 0);
+  }
+  /** A final regional batch owns this source now. Keep its current visibility
+   * until that batch commits, but avoid compiling an intermediate representation. */
+  supersede(mesh: THREE.InstancedMesh): void {
+    if (this.queue.delete(mesh)) this.stats.superseded++;
+  }
+  pendingFor(relevant: (mesh: THREE.InstancedMesh) => boolean): number {
+    let count = 0;
+    for (const mesh of this.queue.keys())
+      if (this.attached(mesh) && relevant(mesh)) count++;
+    for (const entry of this.inFlight?.entries ?? [])
+      if (this.attached(entry.mesh) && relevant(entry.mesh)) count++;
+    return count;
   }
   enqueue(root: THREE.Object3D): void {
     if (!this.enabled || this.dead) return;
@@ -84,23 +120,49 @@ export class RenderPreparation {
       mesh.getWorldPosition(this.position);
       const score =
         this.position.distanceToSquared(this.camera.position) +
-        (this.frustum.intersectsObject(mesh) ? 0 : 1e10);
+        (this.frustum.intersectsObject(mesh) ? 0 : 1e10) +
+        (this.isStartupRelevant && !this.isStartupRelevant(mesh) ? 1e12 : 0);
       if (score < best) {
         best = score;
         selected = mesh;
       }
     }
-    if (!selected) { this.streamingBudget?.charge(startedAt); return; }
-    const mesh = selected,
-      epoch = this.epoch,
-      lease = this.queue.get(mesh)!,
-      signature = this.signature(mesh);
-    this.queue.delete(mesh);
-    const job = { mesh, lease };
+    if (!selected) {
+      this.streamingBudget?.charge(startedAt);
+      return;
+    }
+    const signature = this.materialSignature(selected),
+      epoch = this.epoch;
+    const entries: Entry[] = [];
+    const add = (mesh: THREE.InstancedMesh, lease: number) => {
+      entries.push({ mesh, lease, signature: this.signature(mesh) });
+      this.queue.delete(mesh);
+    };
+    add(selected, this.queue.get(selected)!);
+    const limit = this.isStartupRelevant?.(selected)
+      ? this.batchLimit
+      : Math.min(2, this.batchLimit);
+    for (const [mesh, lease] of this.queue) {
+      if (entries.length >= limit) break;
+      if (
+        this.attached(mesh) &&
+        Number(mesh.userData.vegetationLease ?? 0) === lease &&
+        this.materialSignature(mesh) === signature &&
+        (!this.isStartupRelevant ||
+          this.isStartupRelevant(mesh) === this.isStartupRelevant(selected))
+      )
+        add(mesh, lease);
+    }
+    const job = { entries };
     this.inFlight = job;
+    this.stats.batches++;
+    this.stats.largestBatch = Math.max(this.stats.largestBatch, entries.length);
     const cameraMask = this.camera.layers.mask,
-      meshMask = mesh.layers.mask,
-      cull = mesh.frustumCulled,
+      meshState = entries.map(({ mesh }) => ({
+        mesh,
+        mask: mesh.layers.mask,
+        cull: mesh.frustumCulled,
+      })),
       target = this.renderer.getRenderTarget(),
       lights: [THREE.Object3D, number][] = [];
     // Compile the real scene (fog, environment, lights), selecting just one mesh.
@@ -112,9 +174,11 @@ export class RenderPreparation {
       }
     });
     this.camera.layers.set(31);
-    mesh.layers.enable(31);
-    mesh.visible = true;
-    mesh.frustumCulled = false;
+    for (const { mesh } of entries) {
+      mesh.layers.enable(31);
+      mesh.visible = true;
+      mesh.frustumCulled = false;
+    }
     let promise: Promise<unknown>;
     try {
       // r180 renders tone-mapped output through this target. Match that context.
@@ -131,19 +195,33 @@ export class RenderPreparation {
       promise = Promise.reject(error);
     } finally {
       this.camera.layers.mask = cameraMask;
-      mesh.layers.mask = meshMask;
-      mesh.frustumCulled = cull;
-      mesh.visible = false;
+      for (const { mesh, mask, cull } of meshState) {
+        mesh.layers.mask = mask;
+        mesh.frustumCulled = cull;
+        mesh.visible = false;
+      }
       for (const [light, mask] of lights) light.layers.mask = mask;
       this.renderer.setRenderTarget(target);
+      const elapsed = performance.now() - startedAt;
+      this.stats.cpuMs += elapsed;
+      // Keep later batches small when backend object preparation is expensive.
+      if (elapsed > 3 && entries.length > 1) {
+        this.batchLimit = Math.max(1, Math.floor(entries.length / 2));
+        this.quickBatches = 0;
+      } else if (elapsed < 1 && ++this.quickBatches >= 3) {
+        this.batchLimit = Math.min(8, this.batchLimit + 1);
+        this.quickBatches = 0;
+      }
       this.streamingBudget?.charge(startedAt);
       this.streamingBudget?.report();
     }
     void promise
       .then(() => {
         if (epoch === this.epoch && !this.dead) {
-          this.prepared.set(mesh, signature);
-          this.stats.compiled++;
+          for (const entry of entries) {
+            this.prepared.set(entry.mesh, entry.signature);
+            this.stats.compiled++;
+          }
         }
       })
       .catch((error) => {
@@ -157,11 +235,13 @@ export class RenderPreparation {
       })
       .finally(() => {
         if (epoch !== this.epoch || this.dead) return;
-        if (
-          this.attached(mesh) &&
-          Number(mesh.userData.vegetationLease ?? 0) === lease
-        )
-          mesh.visible = true;
+        for (const { mesh, lease } of entries) {
+          if (
+            this.attached(mesh) &&
+            Number(mesh.userData.vegetationLease ?? 0) === lease
+          )
+            mesh.visible = true;
+        }
         if (this.inFlight === job) this.inFlight = null;
       });
   }
@@ -174,13 +254,12 @@ export class RenderPreparation {
       )
         mesh.visible = true;
     this.queue.clear();
-    if (
-      this.inFlight &&
-      this.attached(this.inFlight.mesh) &&
-      Number(this.inFlight.mesh.userData.vegetationLease ?? 0) ===
-        this.inFlight.lease
-    )
-      this.inFlight.mesh.visible = true;
+    for (const { mesh, lease } of this.inFlight?.entries ?? [])
+      if (
+        this.attached(mesh) &&
+        Number(mesh.userData.vegetationLease ?? 0) === lease
+      )
+        mesh.visible = true;
     this.inFlight = null;
   }
   dispose(): void {

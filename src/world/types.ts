@@ -107,6 +107,8 @@ export interface ChunkData {
   details: Detail[];
 }
 export interface ChunkRequest {
+  /** Client worker cache only; never changes generation or save data. */
+  cache?: boolean;
   id: number;
   epoch: number;
   x: number;
@@ -121,4 +123,6 @@ export interface ChunkResponse extends Omit<ChunkRequest, "config"> {
   generationMs?: number;
   waterGenerationMs?: number;
   forestGenerationMs?: number;
+  cacheHit?: boolean;
+  cacheReadMs?: number;
 }

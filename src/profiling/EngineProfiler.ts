@@ -25,12 +25,11 @@ import {
   type ComparisonSample,
 } from "./PerformanceComparison";
 import { PerformanceRecorder } from "./PerformanceRecorder";
-import { PerformanceDevToolsUI } from "./PerformanceDevToolsUI";
+import type { PerformanceDevToolsUI } from "./PerformanceDevToolsUI";
 import { RingBuffer } from "./RingBuffer";
 import { ChunkDebugView } from "./ChunkDebugView";
 import { TerrainGenerator } from "../world/TerrainGenerator";
 import { profileObject } from "./ProfileTags";
-import "./profiler.css";
 import { modSession } from "../mods/ModSession";
 
 export interface ProfilerBindings {
@@ -65,7 +64,8 @@ export class EngineProfiler {
   readonly comparison = new PerformanceComparison();
   readonly recorder: PerformanceRecorder;
   readonly chunkView: ChunkDebugView;
-  readonly ui: PerformanceDevToolsUI;
+  ui?: PerformanceDevToolsUI;
+  private uiLoad?: Promise<void>;
   readonly memory = new RingBuffer<{
     time: number;
     heap: number | null;
@@ -132,7 +132,7 @@ export class EngineProfiler {
       () => bindings.world.config.chunkSize,
     );
     this.recorder = new PerformanceRecorder(profiler, () => this.context());
-    this.ui = new PerformanceDevToolsUI(this);
+
     window.addEventListener(
       "keydown",
       (e) => {
@@ -178,6 +178,26 @@ export class EngineProfiler {
     if (new URLSearchParams(location.search).get("profile") === "render")
       this.startRecording();
   }
+  private syncUI(): void {
+    if (this.ui) {
+      this.ui.sync();
+      return;
+    }
+    this.uiLoad ??= import("./PerformanceDevToolsUI")
+      .then(({ PerformanceDevToolsUI }) => {
+        if (!this.disposed) {
+          this.ui = new PerformanceDevToolsUI(this);
+          this.ui.sync();
+        }
+      })
+      .catch((error) => {
+        this.uiLoad = undefined;
+        profiler.event(
+          `Unable to load performance tools: ${String(error)}`,
+          "error",
+        );
+      });
+  }
   private mode(mode: "off" | "hud" | "detailed"): void {
     if (mode === this.activeMode) return;
     this.instrumentation.restore();
@@ -215,18 +235,18 @@ export class EngineProfiler {
     this.backgroundCapture = true;
     this.hud = true;
     this.refreshMode();
-    this.ui.sync();
+    this.syncUI();
   }
   stopRecording(): void {
     profiler.recording = false;
     this.backgroundCapture = false;
     this.refreshMode();
-    this.ui.sync();
+    this.syncUI();
   }
   toggleHUD(): void {
     this.hud = !this.hud;
     this.refreshMode();
-    this.ui.sync();
+    this.syncUI();
   }
   togglePanel(): void {
     if (this.panel) {
@@ -256,7 +276,7 @@ export class EngineProfiler {
       this.bindings.input.externalOverlay = true;
     }
     this.refreshMode();
-    this.ui.sync();
+    this.syncUI();
   }
   get simulationActive(): boolean {
     return (
@@ -525,7 +545,10 @@ export class EngineProfiler {
     const collision = b.terrainPhysics.diagnostics;
     profiler.setCounter("terrain.colliders.queued", collision.queued);
     profiler.setCounter("terrain.colliders.sliceMs", collision.sliceMs);
-    profiler.setCounter("terrain.colliders.createdThisFrame", collision.created);
+    profiler.setCounter(
+      "terrain.colliders.createdThisFrame",
+      collision.created,
+    );
     profiler.setCounter("terrain.colliders.completed", collision.completed);
     const r = this.render.snapshot(),
       heap =
@@ -557,7 +580,7 @@ export class EngineProfiler {
     }
     if (profiler.enabled && now - this.lastUI >= 250) {
       this.lastUI = now;
-      profiler.measure("profiler.ui", () => this.ui.update());
+      profiler.measure("profiler.ui", () => this.ui?.update());
     }
     if (
       !profiler.enabled &&
@@ -565,7 +588,7 @@ export class EngineProfiler {
       now - this.lastUI >= 1000
     ) {
       this.lastUI = now;
-      this.ui.progressOnly();
+      this.ui?.progressOnly();
     }
     const data = this.frameData;
     data.interval = interval;
@@ -608,7 +631,7 @@ export class EngineProfiler {
     };
     this.abRestore = restore;
     this.comparison.start(feature, restore);
-    this.ui.update();
+    this.ui?.update();
     if (feature === "profiler-overhead") this.mode("off");
   }
   cancelComparison(): void {
@@ -678,7 +701,7 @@ export class EngineProfiler {
     this.render.dispose();
     this.inspector.dispose();
     this.chunkView.dispose();
-    this.ui.dispose();
+    this.ui?.dispose();
     profiler.dispose();
   }
 }

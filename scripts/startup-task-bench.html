@@ -1,0 +1,107 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Startup work benchmark</title>
+  </head>
+  <body>
+    <script type="module">
+      import "/src/style.css";
+      import "/src/styles/90-workspaces.css";
+      const html = await (await fetch("/")).text(),
+        parsed = new DOMParser().parseFromString(html, "text/html");
+      for (const script of parsed.querySelectorAll("script")) script.remove();
+      document.body.replaceChildren(...parsed.body.childNodes);
+      const result = document.createElement("pre");
+      result.id = "benchmark-result";
+      result.style =
+        "position:fixed;bottom:0;left:0;max-height:240px;overflow:auto;background:#14251cee;color:white;z-index:10001;font:12px monospace";
+      document.body.append(result);
+      const started = performance.now(),
+        stages = [],
+        errors = [];
+      addEventListener("error", (e) => errors.push(e.message));
+      addEventListener("unhandledrejection", (e) =>
+        errors.push(String(e.reason)),
+      );
+      const { initializeMods } = await import("/src/mods/ModBootstrap.ts");
+      await initializeMods();
+      const { Engine } = await import("/src/core/Engine.ts");
+      const engine = new Engine();
+      await engine.start();
+      engine.renderer.setAnimationLoop(null);
+      engine.renderer.backend.device?.addEventListener("uncapturederror", (e) =>
+        errors.push(e.error.message),
+      );
+      const channel = new MessageChannel(),
+        work = [];
+      let frames = 0,
+        readyAt = 0;
+      channel.port1.onmessage = () => {
+        try {
+          const at = performance.now();
+          engine.frame(at);
+          work.push(performance.now() - at);
+          frames++;
+          const loader = document.querySelector("#loading"),
+            detail = loader.querySelector("p")?.textContent || "",
+            category = detail.replace(/\d+(?:\.\d+)?/g, "#");
+          if (stages.at(-1)?.category !== category)
+            stages.push({ ms: performance.now() - started, category, detail });
+          if (!readyAt && loader.getAttribute("aria-hidden") === "true")
+            readyAt = performance.now() - started;
+          const settled =
+            readyAt &&
+            engine.world.chunks.queued === 0 &&
+            engine.renderPreparation.pending === 0 &&
+            engine.world.distant.queued === 0;
+          if (settled) {
+            const sorted = [...work].sort((a, b) => a - b);
+            result.textContent = JSON.stringify(
+              {
+                done: true,
+                method:
+                  "task-pumped real Engine; throughput/CPU, not display FPS",
+                seed: engine.config.seed,
+                viewport: [innerWidth, innerHeight],
+                readyMs: readyAt,
+                settledMs: performance.now() - started,
+                frames,
+                work: {
+                  p95: sorted[Math.floor(sorted.length * 0.95)],
+                  max: sorted.at(-1),
+                },
+                stages,
+                report: JSON.parse(loader.dataset.startupReport || "null"),
+                draws: engine.renderer.info.render.drawCalls,
+                triangles: engine.renderer.info.render.triangles,
+                cache: engine.world.chunks.cacheStats,
+                horizonCache: engine.world.distant.cacheStats,
+                preparation: engine.renderPreparation.stats,
+                errors,
+              },
+              null,
+              2,
+            );
+            engine.dispose();
+            channel.port1.close();
+            channel.port2.close();
+            return;
+          }
+          if (frames % 50 === 0)
+            result.textContent =
+              "Loading work: " + frames + " frames · " + detail;
+          channel.port2.postMessage(0);
+        } catch (error) {
+          result.textContent = JSON.stringify({
+            done: true,
+            error: String(error),
+            errors,
+          });
+          engine.dispose();
+        }
+      };
+      channel.port2.postMessage(0);
+    </script>
+  </body>
+</html>

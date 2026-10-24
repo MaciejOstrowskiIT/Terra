@@ -67,7 +67,9 @@ export class World {
     else this.fog.disable();
   }
   update(camera: THREE.Camera, hour = 9, frameStarted = false): void {
+    this.streaming.loading = this.chunks.startupLoading;
     if (!frameStarted) this.streaming.beginFrame();
+    this.chunks.setView(camera);
     this.chunks.update(camera.position);
     if (this.coverageRevision !== this.chunks.revision) {
       this.coverageRevision = this.chunks.revision;

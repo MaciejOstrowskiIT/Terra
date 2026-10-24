@@ -41,6 +41,7 @@ export class DistantTerrain {
   private failures = 0;
   private running: ChunkRequest | null = null;
   generationMs = 0;
+  readonly cacheStats = { hits: 0, misses: 0, readMs: 0 };
   surfaceRevision = 0;
   streamingBudget?: StreamingBudget;
   error = "";
@@ -105,6 +106,12 @@ export class DistantTerrain {
       if (!this.running || r.id !== this.running.id || r.epoch !== this.epoch)
         return;
       this.running = null;
+      if (r.cacheHit !== undefined) {
+        this.cacheStats[r.cacheHit ? "hits" : "misses"]++;
+        this.cacheStats.readMs += r.cacheReadMs ?? 0;
+        profiler.setCounter("horizon.cache.hits", this.cacheStats.hits);
+        profiler.setCounter("horizon.cache.misses", this.cacheStats.misses);
+      }
       if (r.error) this.error = r.error;
       else if (this.wanted.has(`${r.x},${r.z}`)) this.ready.push(r);
     };
@@ -239,6 +246,9 @@ export class DistantTerrain {
       const job = this.queue.shift();
       if (job) {
         this.running = {
+          cache:
+            typeof location === "undefined" ||
+            new URLSearchParams(location.search).get("terrainCache") !== "off",
           id: ++this.nextId,
           epoch: this.epoch,
           x: job.x,

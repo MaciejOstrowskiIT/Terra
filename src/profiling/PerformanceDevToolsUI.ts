@@ -1,3 +1,4 @@
+import "./profiler.css";
 import type { EngineProfiler } from "./EngineProfiler";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { isolationFeatures } from "./IsolationController";
