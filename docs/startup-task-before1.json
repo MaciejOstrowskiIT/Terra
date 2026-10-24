@@ -1,0 +1,51 @@
+{
+  "done": true,
+  "method": "task-pumped real Engine; throughput/CPU, not display FPS",
+  "seed": "startup-perf-fixed",
+  "viewport": [
+    1280,
+    720
+  ],
+  "readyMs": 9344.700000047684,
+  "settledMs": 9344.700000047684,
+  "frames": 293,
+  "work": {
+    "p95": 32.700000047683716,
+    "max": 139.20000004768372
+  },
+  "stages": [
+    {
+      "ms": 2854.2000000476837,
+      "category": "Preparing safe ground and collisions…",
+      "detail": "Preparing safe ground and collisions…"
+    },
+    {
+      "ms": 3132.399999976158,
+      "category": "Terrain and vegetation · # / # areas ready",
+      "detail": "Terrain and vegetation · 10 / 57 areas ready"
+    },
+    {
+      "ms": 3856.2000000476837,
+      "category": "Preparing vegetation, materials and transitions · # tasks remaining",
+      "detail": "Preparing vegetation, materials and transitions · 310 tasks remaining"
+    },
+    {
+      "ms": 9282.200000047684,
+      "category": "Finishing the first frame on your graphics device…",
+      "detail": "Finishing the first frame on your graphics device…"
+    },
+    {
+      "ms": 9295.600000023842,
+      "category": "Checking frame stability · # / #",
+      "detail": "Checking frame stability · 1 / 16"
+    }
+  ],
+  "report": null,
+  "draws": 127,
+  "triangles": 473078,
+  "preparation": {
+    "compiled": 223,
+    "reused": 0
+  },
+  "errors": []
+}

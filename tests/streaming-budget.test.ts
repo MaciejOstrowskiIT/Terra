@@ -44,4 +44,11 @@ describe("shared client streaming budget", () => {
     for (const limit of [-1, NaN, Infinity])
       expect(() => new StreamingBudget(limit)).toThrow();
   });
+  it("restores the gameplay budget immediately after a readiness loader releases it", () => {
+    const budget = new StreamingBudget(3);
+    budget.loading = true;
+    expect(budget.remainingMs).toBe(8);
+    budget.loading = false;
+    expect(budget.remainingMs).toBe(3);
+  });
 });

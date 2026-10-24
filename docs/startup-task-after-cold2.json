@@ -1,0 +1,83 @@
+{
+  "done": true,
+  "method": "task-pumped real Engine; throughput/CPU, not display FPS",
+  "seed": "startup-perf-fixed",
+  "viewport": [
+    1280,
+    720
+  ],
+  "readyMs": 6794.200000047684,
+  "settledMs": 7336.299999952316,
+  "frames": 155,
+  "work": {
+    "p95": 54.199999928474426,
+    "max": 206
+  },
+  "stages": [
+    {
+      "ms": 2358.2000000476837,
+      "category": "Preparing safe ground and collisions…",
+      "detail": "Preparing safe ground and collisions…"
+    },
+    {
+      "ms": 2848.399999976158,
+      "category": "Terrain and vegetation · # / # areas ready",
+      "detail": "Terrain and vegetation · 11 / 24 areas ready"
+    },
+    {
+      "ms": 3271.600000023842,
+      "category": "Preparing vegetation, materials and transitions · # tasks remaining",
+      "detail": "Preparing vegetation, materials and transitions · 169 tasks remaining"
+    },
+    {
+      "ms": 6311.100000023842,
+      "category": "Finishing the first frame on your graphics device…",
+      "detail": "Finishing the first frame on your graphics device…"
+    },
+    {
+      "ms": 6369.600000023842,
+      "category": "Checking frame stability · # / #",
+      "detail": "Checking frame stability · 1 / 16"
+    }
+  ],
+  "report": {
+    "elapsedMs": 5870.799999952316,
+    "navigationMs": 6857.699999928474,
+    "frameMs": 27.200000047683716,
+    "workMs": 26,
+    "firstView": {
+      "loaded": 24,
+      "total": 24
+    },
+    "backgroundQueued": 8,
+    "cache": {
+      "hits": 0,
+      "misses": 57,
+      "readMs": 0.5000001192092896
+    },
+    "preparation": {
+      "compiled": 121,
+      "reused": 0,
+      "batches": 121,
+      "largestBatch": 2,
+      "cpuMs": 2802.79999935627,
+      "superseded": 138
+    }
+  },
+  "draws": 127,
+  "triangles": 473078,
+  "cache": {
+    "hits": 0,
+    "misses": 57,
+    "readMs": 0.5000001192092896
+  },
+  "preparation": {
+    "compiled": 143,
+    "reused": 0,
+    "batches": 141,
+    "largestBatch": 2,
+    "cpuMs": 3212.899999499321,
+    "superseded": 138
+  },
+  "errors": []
+}

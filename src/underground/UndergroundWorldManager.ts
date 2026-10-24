@@ -38,7 +38,7 @@ export function applyUndergroundConfig(
   config: WorldConfig,
   store: WorldMutationStore,
 ): void {
-  config.caveVersion = store.underground.version;
+  config.caveVersion = config.seed === "blank" ? 0 : store.underground.version;
   config.caveBlockedRegions = [...store.underground.blockedRegions];
   config.caveEntranceVersion = 2;
   config.caveLegacyEntranceRegions = [

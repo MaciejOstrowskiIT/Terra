@@ -1,3 +1,4 @@
+import { BlankTerrainGenerator } from "./BlankTerrainGenerator";
 import { LegacyTerrainGenerator } from "./LegacyTerrainGenerator";
 import { ContinentalGenerator } from "./ContinentalGenerator";
 import type { WorldGenerator, Surface, RegionInfo } from "./WorldGenerator";
@@ -9,12 +10,19 @@ export class TerrainGenerator implements WorldGenerator {
   private legacyLODs = new Map<number, LegacyTerrainGenerator>();
   readonly config: WorldConfig;
   constructor(config: WorldConfig) {
-    this.config = { ...config };
+    this.config = {
+      ...config,
+      ...(config.seed === "blank"
+        ? { vegetationDensity: 0, caveVersion: 0 as const }
+        : {}),
+    };
     this.version = config.generatorVersion ?? 1;
     this.implementation =
-      this.version === 2
-        ? new ContinentalGenerator(this.config)
-        : new LegacyTerrainGenerator(this.config);
+      config.seed === "blank"
+        ? new BlankTerrainGenerator(this.config)
+        : this.version === 2
+          ? new ContinentalGenerator(this.config)
+          : new LegacyTerrainGenerator(this.config);
   }
   get biomes(): WorldGenerator["biomes"] {
     return this.implementation.biomes;
@@ -69,7 +77,11 @@ export class TerrainGenerator implements WorldGenerator {
     if (segments !== this.config.resolution) {
       let lod = this.legacyLODs.get(segments);
       if (!lod) {
-        lod = new LegacyTerrainGenerator({
+        lod = new (
+          this.config.seed === "blank"
+            ? BlankTerrainGenerator
+            : LegacyTerrainGenerator
+        )({
           ...this.config,
           resolution: segments,
         });

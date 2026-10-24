@@ -185,4 +185,63 @@ describe("streamed vegetation preparation", () => {
     expect(f.meshes[0].geometry).toBe(geometry);
     q.dispose();
   });
+  it("prepares compatible objects together without skipping per-object compile/binding work", async () => {
+    const f = fixture();
+    for (const mesh of f.meshes.slice(1)) {
+      mesh.geometry = f.meshes[0].geometry;
+      mesh.material = f.meshes[0].material;
+    }
+    f.queue.isStartupRelevant = () => true;
+    f.queue.enqueue(f.root);
+    f.queue.update();
+    expect(f.calls()).toBe(1);
+    expect(f.queue.pending).toBe(3);
+    await settle();
+    await settle();
+    expect(f.queue.pending).toBe(1);
+    f.queue.update();
+    await settle();
+    await settle();
+    expect(f.queue.pending).toBe(0);
+    expect(f.queue.stats.compiled).toBe(3);
+    expect(f.queue.stats.largestBatch).toBe(2);
+    expect(f.meshes.every((m) => m.visible)).toBe(true);
+    f.queue.dispose();
+  });
+  it("does not mix first-view objects with background objects in one preparation batch", async () => {
+    const f = fixture();
+    for (const mesh of f.meshes.slice(1)) {
+      mesh.geometry = f.meshes[0].geometry;
+      mesh.material = f.meshes[0].material;
+    }
+    f.queue.isStartupRelevant = (m) => m === f.meshes[0];
+    f.queue.enqueue(f.root);
+    expect(f.queue.pendingFor(f.queue.isStartupRelevant)).toBe(1);
+    f.queue.update();
+    await settle();
+    await settle();
+    expect(f.meshes[0].visible).toBe(true);
+    expect(f.meshes[1].visible).toBe(false);
+    expect(f.queue.pendingFor(f.queue.isStartupRelevant)).toBe(0);
+    f.queue.update();
+    await settle();
+    await settle();
+    expect(f.queue.pending).toBe(0);
+    expect(f.calls()).toBe(2);
+    f.queue.dispose();
+  });
+  it("skips intermediate source compilation while its prepared regional replacement owns visibility", async () => {
+    const f = fixture();
+    f.queue.enqueue(f.root);
+    f.queue.supersede(f.meshes[0]);
+    expect(f.queue.stats.superseded).toBe(1);
+    expect(f.queue.pending).toBe(2);
+    expect(f.meshes[0].visible).toBe(false);
+    f.queue.update();
+    await settle();
+    await settle();
+    expect(f.calls()).toBe(1);
+    expect(f.meshes[0].visible).toBe(false);
+    f.queue.dispose();
+  });
 });

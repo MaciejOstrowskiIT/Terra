@@ -17,6 +17,7 @@ export class WeatherSimulation {
   revision = 0;
   time = 0;
   private calmStart = false;
+  private blank = false;
   readonly settings = { ...defaultWeatherSettings };
   regions = new WeatherRegions("", () => ({ temperature: 16, moisture: 0.5 }));
   key = "";
@@ -32,6 +33,7 @@ export class WeatherSimulation {
     this.revision++;
     const state = raw as Partial<WeatherSave> | null;
     this.key = `${seed}:g${generator}:weather1`;
+    this.blank = seed === "blank";
     this.calmStart =
       state?.version === 1
         ? state.calmStart === 1
@@ -106,6 +108,23 @@ export class WeatherSimulation {
     };
   }
   sample(x: number, z: number, time = this.time): WeatherSample {
+    if (this.blank)
+      return {
+        condition: "Clear",
+        precipitationType: "none",
+        cloud: 0.08,
+        precipitation: 0,
+        windX: 0,
+        windZ: 0,
+        windSpeed: 0,
+        temperatureOffset: 0,
+        temperature: 20,
+        humidity: 0.35,
+        fog: 0.02,
+        lightning: 0,
+        snow: 0,
+        region: "blank",
+      };
     const clock = Math.round(Math.max(0, time) * 10) / 10,
       period = 720,
       epoch = Math.floor(clock / period),

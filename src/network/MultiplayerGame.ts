@@ -182,6 +182,10 @@ export class MultiplayerGame {
       true,
       this.world.streaming,
     );
+    this.preparation.isStartupRelevant = (mesh) =>
+      !this.startup.ready && this.world.chunks.isStartupMesh(mesh);
+    this.world.chunks.supersedeDecoration = (mesh) =>
+      this.preparation.supersede(mesh);
     this.world.chunks.prepareDecorations = (root) =>
       this.preparation.enqueue(root);
     this.remotes = new RemotePlayers(
@@ -448,6 +452,7 @@ export class MultiplayerGame {
       "production-game",
     );
     this.startup.begin();
+    this.world.chunks.startupLoading = true;
     this.hud.className = "multiplayer-hud";
     const enter = document.createElement("button");
     enter.textContent = "Enter shared world";

@@ -1,3 +1,4 @@
+import { StartupView } from "./StartupView";
 import { terrainMaterial, inlandWaterMaterial } from "./SurfaceMaterials";
 import { profiler } from "../profiling/PerformanceProfiler";
 import { attribute } from "three/tsl";
@@ -30,6 +31,55 @@ interface Slot {
 const token = (key: string, level: DetailLevel) => `${level}:${key}`;
 export class ChunkManager {
   readonly regional: RegionalVegetationBatches;
+  startupLoading = false;
+  private startupView = new StartupView(128, 512);
+  private viewDirection = new THREE.Vector3();
+  private startupPosition = new THREE.Vector3();
+  setView(camera: THREE.Camera): void {
+    const view = this.startupView,
+      focus = this.pinnedPosition ?? camera.position;
+    view.x = focus.x;
+    view.z = focus.z;
+    view.size = this.config.chunkSize;
+    view.reach =
+      Math.min(6, Math.round(this.config.detailDistance ?? 3) + 1) * view.size;
+    view.collisionRadius =
+      (this.config.simulationDistance ?? 160) > 192 ? 2 : 1;
+    camera.getWorldDirection(this.viewDirection);
+    const length = Math.hypot(this.viewDirection.x, this.viewDirection.z);
+    if (length > 0.05) {
+      view.forwardX = this.viewDirection.x / length;
+      view.forwardZ = this.viewDirection.z / length;
+    }
+    const perspective = camera as THREE.PerspectiveCamera;
+    if (perspective.isPerspectiveCamera)
+      view.halfAngle = Math.min(
+        1.4,
+        Math.atan(
+          Math.tan((perspective.fov * Math.PI) / 360) * perspective.aspect,
+        ) + 0.2,
+      );
+  }
+  isStartupArea = (x: number, z: number, span = 1): boolean =>
+    this.startupView.contains(x, z, span);
+  isStartupMesh = (mesh: THREE.InstancedMesh): boolean => {
+    mesh.getWorldPosition(this.startupPosition);
+    return this.isStartupArea(
+      Math.floor(this.startupPosition.x / this.config.chunkSize),
+      Math.floor(this.startupPosition.z / this.config.chunkSize),
+      Number(mesh.userData.regionalSpan ?? 1),
+    );
+  };
+  get startupPending(): number {
+    let morphs = 0;
+    for (const [key, chunk] of [...this.chunks, ...this.distantChunks]) {
+      const [x, z] = key.split(",").map(Number);
+      if (chunk.morph.active && this.isStartupArea(x, z)) morphs++;
+    }
+    return (
+      morphs + this.regional.pendingFor((x, z) => this.isStartupArea(x, z, 2))
+    );
+  }
   /** Soft CPU budget; an indivisible terrain/collider call can exceed it. */
   workBudgetMs = 3;
   streamingBudget?: StreamingBudget;
@@ -47,6 +97,7 @@ export class ChunkManager {
   previousTerrain: (x: number, z: number) => ChunkData | undefined = () =>
     undefined;
   generationMs = 0;
+  readonly cacheStats = { hits: 0, misses: 0, readMs: 0 };
   revision = 0;
   filterDetail: (detail: Detail, x: number, z: number) => boolean = () => true;
   prepareDetails: (details: Detail[], x: number, z: number) => Detail[] = (
@@ -78,6 +129,7 @@ export class ChunkManager {
     () => {};
   onRemoved: (key: string) => void = () => {};
   prepareDecorations: (root: THREE.Object3D) => void = () => {};
+  supersedeDecoration: (mesh: THREE.InstancedMesh) => void = () => {};
   prepareGeometry: (
     geometry: THREE.BufferGeometry,
     data: ChunkData,
@@ -93,6 +145,7 @@ export class ChunkManager {
       scene,
       config.chunkSize,
       (root) => this.prepareDecorations(root),
+      (mesh) => this.supersedeDecoration(mesh),
     );
     this.biomeMaterial.colorNode = attribute("biomeColor", "vec3");
     this.resources.updateFade(
@@ -122,6 +175,13 @@ export class ChunkManager {
         return;
       }
       slot.job = null;
+      if (response.cacheHit !== undefined) {
+        this.cacheStats[response.cacheHit ? "hits" : "misses"]++;
+        this.cacheStats.readMs += response.cacheReadMs ?? 0;
+        profiler.setCounter("terrain.cache.hits", this.cacheStats.hits);
+        profiler.setCounter("terrain.cache.misses", this.cacheStats.misses);
+        profiler.setCounter("terrain.cache.readMs", response.cacheReadMs ?? 0);
+      }
       profiler.completeTask(
         "terrain",
         response.id,
@@ -207,7 +267,11 @@ export class ChunkManager {
   }
   get startupProgress(): { loaded: number; total: number } {
     let loaded = 0;
+    let total = 0;
     for (const [key, level] of this.wanted) {
+      const [x, z] = key.split(",").map(Number);
+      if (!this.isStartupArea(x, z)) continue;
+      total++;
       if (
         level === "far"
           ? this.distantChunks.has(key)
@@ -215,7 +279,7 @@ export class ChunkManager {
       )
         loaded++;
     }
-    return { loaded, total: this.wanted.size };
+    return { loaded, total };
   }
   get loadedCount(): number {
     return this.chunks.size + this.distantChunks.size;
@@ -269,6 +333,13 @@ export class ChunkManager {
     const collisionRadius =
       (this.config.simulationDistance ?? 160) > 192 ? 2 : 1;
     const focus = this.pinnedPosition ?? position;
+    this.startupView.x = focus.x;
+    this.startupView.z = focus.z;
+    this.startupView.size = this.config.chunkSize;
+    this.startupView.reach =
+      Math.min(6, Math.round(this.config.detailDistance ?? 3) + 1) *
+      this.config.chunkSize;
+    this.startupView.collisionRadius = collisionRadius;
     for (const chunk of this.chunks.values())
       if (chunk.morph.active) {
         const force =
@@ -309,7 +380,14 @@ export class ChunkManager {
       );
     const physicalRadius =
       (this.config.simulationDistance ?? 160) > 192 ? 2 : 1;
-    const center = `${cx},${cz}:${radius}:${detail}:${physicalRadius}:${this.pinnedPosition ? `${px},${pz}` : ""}`;
+    const heading = this.startupLoading
+      ? Math.round(
+          (Math.atan2(this.startupView.forwardX, this.startupView.forwardZ) *
+            8) /
+            Math.PI,
+        )
+      : "off";
+    const center = `${heading}:${cx},${cz}:${radius}:${detail}:${physicalRadius}:${this.pinnedPosition ? `${px},${pz}` : ""}`;
     if (center === this.center) {
       this.attachNext(position);
       return;
@@ -359,10 +437,11 @@ export class ChunkManager {
         z,
         key,
         level,
-        priority:
-          (pinned ? -100000 : level === "near" ? 0 : 100000) +
-          (x - cx) ** 2 +
-          (z - cz) ** 2,
+        priority: this.startupLoading
+          ? this.startupView.priority(x, z, level === "near")
+          : (pinned ? -100000 : level === "near" ? 0 : 100000) +
+            (x - cx) ** 2 +
+            (z - cz) ** 2,
       });
     }
     // Replace the queue on movement; old distant requests cannot delay newly required solid ground.
@@ -424,12 +503,13 @@ export class ChunkManager {
           this.config.chunkSize * 1.5 &&
         Math.abs(r.z * this.config.chunkSize - focus.z) <
           this.config.chunkSize * 1.5;
-      const score =
-        (r.detailLevel === "near" ? (pinned ? -100000 : 0) : 100000) +
-        Math.hypot(
-          r.x * this.config.chunkSize - position.x,
-          r.z * this.config.chunkSize - position.z,
-        );
+      const score = this.startupLoading
+        ? this.startupView.priority(r.x, r.z, r.detailLevel !== "far")
+        : (r.detailLevel === "near" ? (pinned ? -100000 : 0) : 100000) +
+          Math.hypot(
+            r.x * this.config.chunkSize - position.x,
+            r.z * this.config.chunkSize - position.z,
+          );
       if (score < priority) {
         priority = score;
         next = entry;
@@ -683,6 +763,9 @@ export class ChunkManager {
             ? Math.min(16, this.config.resolution)
             : this.config.resolution;
       slot.job = {
+        cache:
+          typeof location === "undefined" ||
+          new URLSearchParams(location.search).get("terrainCache") !== "off",
         id: ++this.nextId,
         epoch: this.epoch,
         x: next.x,
@@ -697,6 +780,7 @@ export class ChunkManager {
     }
   }
   reset(): void {
+    this.startupLoading = true;
     this.detailQueue.clear();
     this.refreshQueue.clear();
     this.revision++;
