@@ -1,4 +1,5 @@
 import { uiPerformance } from "../../../../profiling/UIPerformance";
+import "./settings-workspace.css";
 import {
   memo,
   useEffect,

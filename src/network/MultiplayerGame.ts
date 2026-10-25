@@ -1,4 +1,5 @@
 import * as THREE from "three/webgpu";
+import { FootstepAudio } from "../player/FootstepAudio";
 import { BuildingController } from "../building/BuildingController";
 import { buildingRegistry } from "../building/BuildingRegistry";
 import { BuildingWorld } from "../building/BuildingWorld";
@@ -63,6 +64,7 @@ export class MultiplayerGame {
   private animals!: RemoteWildlife;
   private weather!: WeatherRenderer;
   private audio!: AnimalAudio;
+  private footsteps!: FootstepAudio;
   private underwater!: WaterPresentation;
   private preparation!: RenderPreparation;
   private rendering = false;
@@ -277,6 +279,7 @@ export class MultiplayerGame {
       welcome.interpolationMs ?? 120,
     );
     this.audio = new AnimalAudio();
+    this.footsteps = new FootstepAudio(this.audio, () => this.world.generator);
     this.feedback = new MultiplayerFeedback({
       scene: this.scene,
       camera: this.camera,
@@ -489,6 +492,7 @@ export class MultiplayerGame {
     this.projectiles.update(dt);
     this.animals.update(dt, this.camera.position);
     const store = this.projection.store;
+    this.footsteps.update(dt, this.player, this.input.active && !store.survival.dead && this.session.state === "Connected");
     Object.assign(networkDiagnostics, {
       entities:
         (this.session.room?.state.players.size ?? 0) +
@@ -672,6 +676,7 @@ export class MultiplayerGame {
     this.projection?.dispose();
     this.animals?.dispose();
     this.weather?.dispose();
+    this.footsteps?.dispose();
     this.audio?.dispose();
     this.underwater?.dispose();
     this.fishingLine.geometry.dispose();

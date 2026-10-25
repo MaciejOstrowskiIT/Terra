@@ -217,6 +217,7 @@ export class WeatherManager {
       .listen();
     settings.add(s, "muted").name("Mute game audio").onChange(save).listen();
     settings.close();
+    this.renderer.ambient.controls(gui);
     if (!import.meta.env.DEV) return;
     const debug = gui.addFolder("Weather workshop");
     debug
