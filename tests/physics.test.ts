@@ -125,6 +125,44 @@ describe("fixed-step Rapier character and terrain lifecycle", () => {
     expect(player.grounded).toBe(true);
     expect(player.position.y).toBeCloseTo(start, 2);
   });
+  it("stops horizontal travel immediately when movement is released on the ground", () => {
+    run(90);
+    run(60, { ...idle, x: 1 });
+    const start = player.position.clone();
+    run(1);
+    expect(
+      Math.hypot(player.position.x - start.x, player.position.z - start.z),
+    ).toBeLessThan(0.001);
+    expect(player.horizontalSpeed).toBeLessThan(0.001);
+  });
+  it.each([15, 30, 40])(
+    "does not creep downhill while standing on a %s degree slope",
+    (degrees) => {
+      const angle = (degrees * Math.PI) / 180;
+      physics.world.createCollider(
+        RAPIER.ColliderDesc.cuboid(15, 0.2, 15)
+          .setTranslation(10, 3, 10)
+          .setRotation({
+            x: 0,
+            y: 0,
+            z: Math.sin(angle / 2),
+            w: Math.cos(angle / 2),
+          })
+          .setCollisionGroups(groups(Layers.terrain)),
+      );
+      physics.world.step();
+      player.teleport(10, 4, 10);
+      run(120);
+      expect(player.grounded).toBe(true);
+      const start = player.position.clone();
+      run(600);
+      expect(
+        Math.hypot(player.position.x - start.x, player.position.z - start.z),
+      ).toBeLessThan(0.005);
+      run(30, { ...idle, x: 1 });
+      expect(player.position.x).toBeGreaterThan(start.x + 0.5);
+    },
+  );
   it("blocks a solid wall instead of walking through it", () => {
     physics.world.createCollider(
       RAPIER.ColliderDesc.cuboid(4, 2, 0.3)

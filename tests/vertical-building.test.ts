@@ -379,7 +379,8 @@ describe("vertical access with real Rapier traversal", () => {
       stairs = f.attach("stairs", f.frame, "stair-run");
     f.attach("floor", f.frame, "edge-0-deck");
     expect(stairs.position).toEqual([0, 0.18, 0]);
-    f.player.teleport(0, 0.3, 1.15);
+    // Start above the ramp (about 0.60 m here), not embedded in its collider.
+    f.player.teleport(0, 1, 1.15);
     f.run(30);
     let max = 0;
     for (let i = 0; i < 180; i++) {
