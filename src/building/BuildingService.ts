@@ -94,6 +94,14 @@ export class BuildingService {
   validateSupport(p: BuildingPlacement): PlacementResult {
     const d = buildingRegistry.get(p.type);
     if (
+      p.foundationDepth !== undefined &&
+      (!d?.foundation ||
+        !Number.isFinite(p.foundationDepth) ||
+        p.foundationDepth < 0.9 ||
+        p.foundationDepth > 3.9)
+    )
+      return { ok: false, error: "Invalid foundation support depth." };
+    if (
       !d ||
       !p.position.every(Number.isFinite) ||
       p.position.some((v) => Math.abs(v) > 1e8) ||
@@ -530,6 +538,13 @@ export class BuildingService {
             Math.min(d.health, Number.isFinite(v.health) ? v.health : d.health),
           ),
           grounded: d.terrain && v.grounded === true,
+          ...(d.foundation &&
+          typeof v.foundationDepth === "number" &&
+          Number.isFinite(v.foundationDepth) &&
+          v.foundationDepth >= 0.9 &&
+          v.foundationDepth <= 3.9
+            ? { foundationDepth: Math.ceil(v.foundationDepth * 10) / 10 }
+            : {}),
           supportIds: Array.isArray(v.supportIds)
             ? [...new Set(v.supportIds.filter((id) => typeof id === "string"))]
             : [],

@@ -1,3 +1,5 @@
+import { isBlankSeed } from "../world/SandboxSeed";
+import { uiBindings } from "../ui/react/bridge/UIBindings";
 import { inlandWaterMaterial } from "../world/SurfaceMaterials";
 import { addToDraft } from "../inventory/InventoryService";
 import * as THREE from "three/webgpu";
@@ -38,7 +40,7 @@ export function applyUndergroundConfig(
   config: WorldConfig,
   store: WorldMutationStore,
 ): void {
-  config.caveVersion = config.seed === "blank" ? 0 : store.underground.version;
+  config.caveVersion = isBlankSeed(config.seed) ? 0 : store.underground.version;
   config.caveBlockedRegions = [...store.underground.blockedRegions];
   config.caveEntranceVersion = 2;
   config.caveLegacyEntranceRegions = [
@@ -72,7 +74,7 @@ export class UndergroundWorldManager {
   private revision = "";
   private stateReference: unknown;
   private hudElapsed = 0;
-  private hud = document.createElement("div");
+
   readonly diagnostics = {
     active: 0,
     queued: 0,
@@ -143,9 +145,6 @@ export class UndergroundWorldManager {
     terrainPhysics.removeExternalResource = (id) => {
       for (const r of this.regions.values()) r.hideResource(id);
     };
-    this.hud.id = "underground-status";
-    this.hud.hidden = true;
-    document.body.append(this.hud);
   }
   reset(): void {
     this.streaming.reset();
@@ -596,13 +595,16 @@ export class UndergroundWorldManager {
     this.world.underground = inside
       ? Math.min(1, Math.max(0, (exposure!.depth - 3) / 12))
       : 0;
-    this.hud.hidden = !exposure || !this.options.biomes;
+    uiBindings.hidden("underground-status", !exposure || !this.options.biomes);
     this.hudElapsed += dt;
     if (this.hudElapsed > 0.2) {
       this.hudElapsed = 0;
-      this.hud.textContent = exposure
-        ? `${exposure.biome} · ${exposure.depth.toFixed(0)} m below surface`
-        : "";
+      uiBindings.text(
+        "underground-status",
+        exposure
+          ? `${exposure.biome} · ${exposure.depth.toFixed(0)} m below surface`
+          : "",
+      );
     }
     Object.assign(this.diagnostics, {
       active: this.regions.size,
@@ -883,7 +885,7 @@ export class UndergroundWorldManager {
       this.assets.stone,
     ])
       g.dispose();
-    this.hud.remove();
+    uiBindings.hidden("underground-status", true);
     this.terrainPhysics.externalResource = () => undefined;
     this.terrainPhysics.removeExternalResource = () => {};
     this.world.chunks.prepareDetails = (details) => details;

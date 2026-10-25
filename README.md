@@ -1,6 +1,26 @@
 # Terra — procedural survival prototype
 
-TypeScript, Three.js WebGPU, Rapier and deterministic streamed terrain, without a UI framework. Stage 11 adds worker-generated 3D caves beneath the existing heightmap, real traversable surface openings, mine dungeons, minerals, torches and underground survival. Regional weather, wildlife, combat, crafting, modular buildings and IndexedDB saves remain integrated. Existing worlds retain their terrain generator; new seeds use version 2. Stage 13 adds placeable workshops, smelting, bronze/iron progression, equipment upgrades and repairs. Multiplayer, human NPCs and terraforming remain outside this stage.
+TypeScript, Three.js WebGPU, Rapier and deterministic streamed terrain, with React presentation. Stage 11 adds worker-generated 3D caves beneath the existing heightmap, real traversable surface openings, mine dungeons, minerals, torches and underground survival. Regional weather, wildlife, combat, crafting, modular buildings and IndexedDB saves remain integrated. Existing worlds retain their terrain generator; new seeds use version 2. Stage 13 adds placeable workshops, smelting, bronze/iron progression, equipment upgrades and repairs. Multiplayer, human NPCs and terraforming remain outside this stage.
+
+## React UI
+
+Visual grass prototype: open **`?seed=blankgrass`** for a 40 × 40 m meadow with green ground, instanced blades, flowers, GPU wind, density/distance controls and a fixed-camera A/B benchmark. Ordinary worlds are unchanged. See [grass study and recorded results](docs/grass-study.md).
+
+Tablet keyboard covers: choose **Controls → Keyboard + touch look** for WASD plus finger camera control. The mode selector remains available in-game. The radial building picker supports slide-to-preview/release-to-select gestures. See [tablet controls and UI](docs/tablet-controls.md).
+
+Building **B** now has a React radial picker (B / RMB, categories, central cost preview), triangle floors, **− / =** foundation elevation (10 cm steps, up to +3 m), downward stairs anchored to an upper floor edge, and build-order-independent roof seating joints. See [building controls and compatibility](docs/building-workshop.md).
+
+The game UI renders through React: main menu, HUD, loading/death overlays, inventory/equipment, crafting, stations, storage, campfires, building, skills/perks, settings, touch controls, multiplayer and profiler. Entry: `src/ui/react/shell/AppShell.tsx`; feature views: `src/ui/react/features/`. `main.ts` creates Engine and `src/ui/GameUICoordinator.ts` separately, connecting them through `src/core/GameClientAPI.ts`. Engine owns simulation/rendering and sends semantic UI notifications through an interface; the coordinator owns panels, HUD, loading presentation and lazy settings registration. `src/ui/WorkspaceCoordinator.ts` shares cursor-safe workspace transitions and cleanup between single-player and multiplayer. `src/ui/MultiplayerUICoordinator.ts` separately owns multiplayer HUD/settings/test-tool presentation through `src/network/MultiplayerClientAPI.ts`; transport, prediction and authority remain in the network/game services. Existing domain services and authoritative multiplayer commands remain unchanged.
+
+React subscribes to cached snapshots and bounded telemetry updates. It does not rerender the UI on every game frame. Canvas maps/charts, pointer compositor transforms and Three.js rendering retain their appropriate drawing paths. Settings retain a detached lil-gui compatibility model; all displayed controls render in React. See [UI architecture and validation](docs/react-ui-migration.md).
+
+Inventory and hand crafting refresh from committed service events while open; world/weather revisions do not rebuild their views. Queue timing and survival bars use a separate 10 Hz cadence. Unchanged multiplayer inventory/crafting/progression packets no longer restore these read models. Stations and storage retain their existing bounded updates for now.
+
+UI CPU measurements: **F10 → UI → Start / restart UI capture**, close F10 and use the panels, then return to **Stop UI capture** and export **JSON**. Capture is opt-in and continues while the profiler is closed. Multiplayer has equivalent start/stop/download controls under **UI performance**. React render timings are available in development React; production still measures adapter CPU work. Inventory, skills, storage/stations, campfires, settings, test tools and the single-player profiler share guarded panel transitions, Escape and movement suspension.
+
+Settings update individual controls through cached subscriptions. Collapsed folders do not mount their inputs; search still includes them and restores their original open/closed state when cleared. Live values are sampled at 5 Hz while the panel is open, without rerendering the whole settings tree.
+
+Development preview: open `/scripts/ui-preview.html` on Vite for disposable inventory, storage, production/repair station and campfire fixtures without Engine or world generation. **Advance 10s** moves fixture production. It never writes normal saves and is excluded from the production entry. Restart an existing Vite process after module renames from `.ts` to `.tsx` if it retains old import URLs.
 
 ## Rivers, swimming and fishing — Stage 13.7
 

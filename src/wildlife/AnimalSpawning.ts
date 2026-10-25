@@ -1,3 +1,4 @@
+import { isBlankSeed } from "../world/SandboxSeed";
 import { seededRandom } from "../utils/SeededRandom";
 import { animalRegistry, type Species } from "./AnimalRegistry";
 import type { TerrainGenerator } from "../world/TerrainGenerator";
@@ -14,7 +15,7 @@ export function animalSpawns(
   cz: number,
   density: number,
 ): AnimalSpawn[] {
-  if (terrain.config.seed === "blank") return [];
+  if (isBlankSeed(terrain.config.seed)) return [];
   const out: AnimalSpawn[] = [],
     c = terrain.config,
     size = c.chunkSize;

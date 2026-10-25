@@ -1,5 +1,14 @@
 export interface GameUISnapshot {
-  activePanel: "none" | "inventory" | "crafting" | "skills" | "settings";
+  activePanel:
+    | "none"
+    | "inventory"
+    | "crafting"
+    | "skills"
+    | "settings"
+    | "container"
+    | "campfire"
+    | "testing"
+    | "diagnostics";
 }
 
 type Listener = () => void;

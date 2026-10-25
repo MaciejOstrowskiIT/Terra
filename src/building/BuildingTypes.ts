@@ -12,6 +12,8 @@ export interface BuildingPlacement {
   grounded: boolean;
   supportIds: string[];
   snap?: SnapConnection;
+  /** Terrain-derived support depth; absent in legacy saves means 0.9 m. */
+  foundationDepth?: number;
 }
 export interface PlacedBuilding extends BuildingPlacement {
   id: string;

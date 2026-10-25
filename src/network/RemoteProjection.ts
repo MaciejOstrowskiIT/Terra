@@ -6,11 +6,19 @@ import type { WorldConfig } from "../world/types";
 import type { GameCommand } from "./Protocol";
 import type { PlayerGameplay, NearbyWorld } from "./GameplayState";
 import type { MultiplayerSession } from "./MultiplayerSession";
+import { samePayload } from "./SamePayload";
 /** Read model for existing UI/renderers. Every UI mutation dispatches an intent;
  * this repository never reads or writes IndexedDB, and grants stay server-side. */
 export class RemoteProjection {
   testAuthorized = false;
   readonly store: WorldMutationStore;
+  private previous:
+    | Pick<
+        PlayerGameplay,
+        "inventory" | "crafting" | "progression" | "progressionTelemetry"
+      >
+    | undefined;
+  private appliedRevisions = [-1, -1, -1];
   constructor(private session: MultiplayerSession) {
     const repository: MutationRepository = {
       load: async () => null,
@@ -22,6 +30,7 @@ export class RemoteProjection {
   }
   async start(config: WorldConfig): Promise<void> {
     const s = this.store;
+    this.previous = undefined;
     await s.loadSeed(config.seed, config);
     const request = (command: GameCommand) => {
       void this.session.command(command).then((r) => {
@@ -137,14 +146,46 @@ export class RemoteProjection {
   }
   player(p: PlayerGameplay): void {
     const s = this.store;
-    s.inventory.restore(p.inventory);
+    const previous = this.previous;
+    const inventoryChanged =
+      !previous ||
+      this.appliedRevisions[0] !== s.inventory.revision ||
+      !samePayload(previous.inventory, p.inventory);
+    const craftingChanged =
+      !previous ||
+      this.appliedRevisions[1] !== s.crafting.revision ||
+      !samePayload(previous.crafting, p.crafting);
+    const progressionChanged =
+      !previous ||
+      this.appliedRevisions[2] !== s.progression.revision ||
+      !samePayload(previous.progression, p.progression) ||
+      !samePayload(previous.progressionTelemetry, p.progressionTelemetry);
+    if (inventoryChanged) s.inventory.restore(p.inventory);
     s.selectedSlot = p.selectedSlot;
     this.testAuthorized = p.testTools?.authorized ?? false;
     s.buildings.freeBuild = p.testTools?.freeBuild ?? false;
-    s.progression.restore(p.progression, p.progressionTelemetry);
+    if (progressionChanged)
+      s.progression.restore(p.progression, p.progressionTelemetry);
     s.refreshAttributes();
     s.survival.restore(p.survival, s.seed);
-    s.crafting.restore(p.crafting);
+    if (craftingChanged) s.crafting.restore(p.crafting);
+    this.previous = {
+      inventory: inventoryChanged
+        ? structuredClone(p.inventory)
+        : previous!.inventory,
+      crafting: craftingChanged
+        ? structuredClone(p.crafting)
+        : previous!.crafting,
+      progression: progressionChanged
+        ? structuredClone(p.progression)
+        : previous!.progression,
+      progressionTelemetry: progressionChanged
+        ? structuredClone(p.progressionTelemetry)
+        : previous!.progressionTelemetry,
+    };
+    this.appliedRevisions[0] = s.inventory.revision;
+    this.appliedRevisions[1] = s.crafting.revision;
+    this.appliedRevisions[2] = s.progression.revision;
     s.selectedSlot = p.selectedSlot;
     s.water = p.water;
     s.revision++;
@@ -155,6 +196,7 @@ export class RemoteProjection {
         heat: p.environment.heat,
         useRemaining: p.environment.useRemaining,
       });
+    s.notifyInventory();
   }
   nearby(w: NearbyWorld): void {
     const s = this.store;

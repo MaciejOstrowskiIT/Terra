@@ -1,24 +1,24 @@
-import { useSyncExternalStore, useState } from "react";
+import { useSyncExternalStore, useState, type ReactNode } from "react";
 import type { SkillsStore } from "./SkillsStore";
 
 interface SkillsPanelProps {
   store: SkillsStore;
   onClose?: () => void;
+  extra?: ReactNode;
+  onGrantXP?: (skill: string) => void;
 }
 
-export function SkillsPanel({ store, onClose }: SkillsPanelProps) {
-  const snapshot = useSyncExternalStore(
-    store.subscribe,
-    store.getSnapshot,
-  );
+export function SkillsPanel({
+  store,
+  onClose,
+  extra,
+  onGrantXP,
+}: SkillsPanelProps) {
+  const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
 
-  const [selectedSkill, setSelectedSkill] = useState(
-    "terra:woodcutting",
-  );
+  const [selectedSkill, setSelectedSkill] = useState("terra:woodcutting");
 
-  const selected = snapshot.skills.find(
-    (skill) => skill.id === selectedSkill,
-  );
+  const selected = snapshot.skills.find((skill) => skill.id === selectedSkill);
 
   return (
     <section
@@ -42,13 +42,11 @@ export function SkillsPanel({ store, onClose }: SkillsPanelProps) {
           Terra / Your Journey
         </span>
 
-        <h1 className="mt-2 text-3xl font-bold">
-          Practice. Adapt. Survive.
-        </h1>
+        <h1 className="mt-2 text-3xl font-bold">Practice. Adapt. Survive.</h1>
 
         <p className="mt-2 text-sm text-slate-400">
-          Level {snapshot.characterLevel} / 50 ·
-          {" "}{snapshot.perkPoints} perk points
+          Level {snapshot.characterLevel} / 50 · {snapshot.perkPoints} perk
+          points
         </p>
       </header>
 
@@ -67,9 +65,7 @@ export function SkillsPanel({ store, onClose }: SkillsPanelProps) {
             >
               <div className="mb-3 flex justify-between">
                 <span className="font-medium">{skill.name}</span>
-                <span className="text-emerald-400">
-                  Lv {skill.level}
-                </span>
+                <span className="text-emerald-400">Lv {skill.level}</span>
               </div>
 
               <div className="h-2 overflow-hidden rounded-full bg-white/10">
@@ -95,9 +91,7 @@ export function SkillsPanel({ store, onClose }: SkillsPanelProps) {
             {selected?.name ?? "Select a skill"}
           </h2>
 
-          <p className="mt-3 text-sm text-slate-400">
-            {selected?.description}
-          </p>
+          <p className="mt-3 text-sm text-slate-400">{selected?.description}</p>
 
           <h3 className="mt-8 text-xs font-semibold uppercase tracking-widest text-emerald-400">
             Perk Tree
@@ -114,8 +108,8 @@ export function SkillsPanel({ store, onClose }: SkillsPanelProps) {
                   <div className="flex items-center justify-between gap-3">
                     <h4 className="font-semibold">{perk.name}</h4>
                     <span className="text-sm text-emerald-400">
-            {perk.rank} / {perk.maxRank}
-          </span>
+                      {perk.rank} / {perk.maxRank}
+                    </span>
                   </div>
 
                   <p className="mt-2 text-sm text-slate-400">
@@ -146,6 +140,12 @@ export function SkillsPanel({ store, onClose }: SkillsPanelProps) {
           </div>
         </div>
       </div>
+      {extra}
+      {import.meta.env.DEV && onGrantXP && (
+        <button type="button" onClick={() => onGrantXP(selectedSkill)}>
+          DEV: +100 XP to selected skill (saved)
+        </button>
+      )}
     </section>
   );
 }

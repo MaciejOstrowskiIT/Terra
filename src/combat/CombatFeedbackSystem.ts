@@ -1,3 +1,4 @@
+import { uiBindings } from "../ui/react/bridge/UIBindings";
 import * as THREE from "three/webgpu";
 import type { DamageResult } from "./CombatTypes";
 import type { WorldMutationStore } from "../persistence/WorldMutationStore";
@@ -32,7 +33,8 @@ export class CombatFeedbackSystem {
   private crosshair = document.querySelector<HTMLElement>(".crosshair")!;
   private hitTime = 0;
   private hurtTime = 0;
-  private root = document.createElement("div");
+  private root = document.getElementById("combat-feedback")!;
+  private uiProgressAt = 0;
   private status: HTMLElement;
   private direction: HTMLElement;
   private target = document.getElementById("animal-target")!;
@@ -42,7 +44,11 @@ export class CombatFeedbackSystem {
     const hud = document.getElementById("gathering-hud");
     if (!hud) return;
     const bounds = hud.getBoundingClientRect();
-    if (bounds.height > 0) this.root.style.setProperty("--shot-power-bottom", `${innerHeight - bounds.top + 8}px`);
+    if (bounds.height > 0)
+      this.root.style.setProperty(
+        "--shot-power-bottom",
+        `${innerHeight - bounds.top + 8}px`,
+      );
   };
   private debugGeometry = new THREE.BufferGeometry();
   private debugMaterial = new THREE.LineBasicNodeMaterial({
@@ -73,12 +79,8 @@ export class CombatFeedbackSystem {
     this.debugLines.visible = false;
     this.debugLines.renderOrder = 30;
     scene.add(this.mesh, this.debugLines);
-    this.root.id = "combat-feedback";
-    this.root.innerHTML =
-      '<div id="damage-direction" hidden>▲</div><div id="combat-action" hidden><span></span><progress max="1"></progress></div><div id="combat-notice" role="status"></div>';
     this.status = this.root.querySelector("#combat-action")!;
     this.direction = this.root.querySelector("#damage-direction")!;
-    document.body.append(this.root);
     const hud = document.getElementById("gathering-hud");
     if (hud && typeof ResizeObserver !== "undefined") {
       this.hudObserver = new ResizeObserver(this.positionShotPower);
@@ -87,10 +89,7 @@ export class CombatFeedbackSystem {
     window.addEventListener("resize", this.positionShotPower);
     this.positionShotPower();
     for (let i = 0; i < 12; i++) {
-      const node = document.createElement("span");
-      node.className = "combat-number";
-      node.hidden = true;
-      this.root.append(node);
+      const node = document.getElementById("combat-number-" + i)!;
       this.labels.push({ node, position: new THREE.Vector3(), remaining: 0 });
     }
   }
@@ -136,14 +135,17 @@ export class CombatFeedbackSystem {
     const e = result.event;
     if (e.attackerId === "player") {
       this.hitTime = 0.18;
-      this.crosshair.classList.add("combat-confirmed");
+      uiBindings.class("crosshair", "combat-confirmed", true);
       if (this.store.combatSettings.floatingNumbers && result.damage > 0) {
         const label =
           this.labels.find((n) => n.remaining <= 0) ?? this.labels[0];
         label.position.set(...e.position);
         label.remaining = 0.8;
-        label.node.textContent = `${Math.round(result.damage)}${e.location === "head" ? " HEAD" : ""}`;
-        label.node.classList.toggle("headshot", e.location === "head");
+        uiBindings.text(
+          label.node.id,
+          `${Math.round(result.damage)}${e.location === "head" ? " HEAD" : ""}`,
+        );
+        uiBindings.class(label.node.id, "headshot", e.location === "head");
       }
     }
     if (e.targetId === "player") {
@@ -152,7 +154,7 @@ export class CombatFeedbackSystem {
         dz = e.sourcePosition[2] - this.camera.position.z,
         angle = Math.atan2(dx, -dz) + this.look.yaw;
       this.direction.style.setProperty("--damage-angle", `${angle}rad`);
-      this.direction.hidden = false;
+      uiBindings.hidden("damage-direction", false);
       this.notice(
         result.dodged
           ? "DODGED"
@@ -168,16 +170,17 @@ export class CombatFeedbackSystem {
     if (result.damage > 0) this.impact(e.position);
   }
   notice(text: string): void {
-    this.root.querySelector("#combat-notice")!.textContent = text;
+    uiBindings.text("combat-notice", text);
     this.hurtTime = Math.max(this.hurtTime, 0.65);
   }
   step(dt: number): void {
     this.hitTime -= dt;
-    if (this.hitTime <= 0) this.crosshair.classList.remove("combat-confirmed");
+    if (this.hitTime <= 0)
+      uiBindings.class("crosshair", "combat-confirmed", false);
     this.hurtTime -= dt;
     if (this.hurtTime <= 0) {
-      this.direction.hidden = true;
-      this.root.querySelector("#combat-notice")!.textContent = "";
+      uiBindings.hidden("damage-direction", true);
+      uiBindings.text("combat-notice", "");
     }
     for (const p of this.particles)
       if (p.remaining > 0) {
@@ -192,11 +195,14 @@ export class CombatFeedbackSystem {
       }
   }
   action(text: string, progress: number, shotPower = false): void {
-    this.status.hidden = !text;
-    this.status.classList.toggle("shot-power", shotPower);
-    this.status.querySelector("span")!.textContent = text;
-    (this.status.querySelector("progress") as HTMLProgressElement).value =
-      progress;
+    uiBindings.hidden("combat-action", !text);
+    uiBindings.class("combat-action", "shot-power", shotPower);
+    uiBindings.text("combat-action-text", text);
+    const now = performance.now();
+    if (now - this.uiProgressAt >= 33 || progress === 0 || progress === 1) {
+      this.uiProgressAt = now;
+      uiBindings.attribute("combat-progress", "value", String(progress));
+    }
   }
   render(
     dt: number,
@@ -204,7 +210,7 @@ export class CombatFeedbackSystem {
     hit: CombatHit | null,
     hitboxes: HitboxSystem,
   ): void {
-    this.root.classList.toggle("combat-disabled", !enabled);
+    uiBindings.class("combat-feedback", "combat-disabled", !enabled);
     let i = 0;
     for (const p of this.particles)
       if (p.remaining > 0) {
@@ -216,23 +222,26 @@ export class CombatFeedbackSystem {
     this.mesh.count = i;
     if (i) this.mesh.instanceMatrix.needsUpdate = true;
     for (const n of this.labels) {
-      n.node.hidden =
+      const hidden =
         n.remaining <= 0 ||
         !enabled ||
         !this.store.combatSettings.floatingNumbers;
-      if (n.node.hidden) continue;
+      uiBindings.hidden(n.node.id, hidden);
+      if (hidden) continue;
       this.projected.copy(n.position).project(this.camera);
-      n.node.hidden = this.projected.z > 1 || this.projected.z < -1;
-      if (!n.node.hidden) {
+      const offscreen = this.projected.z > 1 || this.projected.z < -1;
+      uiBindings.hidden(n.node.id, offscreen);
+      if (!offscreen) {
         n.node.style.transform = `translate(${(this.projected.x * 0.5 + 0.5) * innerWidth}px,${(-this.projected.y * 0.5 + 0.5) * innerHeight}px)`;
         n.node.style.opacity = String(Math.min(1, n.remaining * 3));
       }
     }
-    this.target.hidden =
+    const targetHidden =
       !enabled ||
       !hit ||
       !["animal", "carcass", "structure"].includes(hit.kind);
-    if (!this.target.hidden && hit) {
+    uiBindings.hidden("animal-target", targetHidden);
+    if (!targetHidden && hit) {
       const animal = this.store.wildlife.records.get(hit.id),
         piece = this.store.buildings.get(hit.id);
       const max = animal
@@ -241,19 +250,29 @@ export class CombatFeedbackSystem {
             ? buildingRegistry.get(piece.type)!.health
             : 1,
         health = animal?.health ?? piece?.health ?? 0;
-      this.target.querySelector("strong")!.textContent = animal
-        ? (this.animals.active.get(hit.id)?.ai.definition.name ?? "Animal")
-        : piece
-          ? buildingRegistry.get(piece.type)!.name
-          : "Target";
-      this.target.querySelector("span")!.textContent = animal?.dead
-        ? "CARCASS"
-        : `${Math.ceil(health)} / ${max}`;
-      (this.target.querySelector("i") as HTMLElement).style.transform =
-        `scaleX(${health / max})`;
-      this.target.querySelector("small")!.textContent = animal?.dead
-        ? "E / LMB · harvest carcass"
-        : `${hit.location.toUpperCase()} · ${hit.distance.toFixed(1)} m`;
+      uiBindings.text(
+        "animal-name",
+        animal
+          ? (this.animals.active.get(hit.id)?.ai.definition.name ?? "Animal")
+          : piece
+            ? buildingRegistry.get(piece.type)!.name
+            : "Target",
+      );
+      uiBindings.text(
+        "animal-health-text",
+        animal?.dead ? "CARCASS" : `${Math.ceil(health)} / ${max}`,
+      );
+      uiBindings.style(
+        "animal-health-fill",
+        "transform",
+        `scaleX(${health / max})`,
+      );
+      uiBindings.text(
+        "animal-action",
+        animal?.dead
+          ? "E / LMB · harvest carcass"
+          : `${hit.location.toUpperCase()} · ${hit.distance.toFixed(1)} m`,
+      );
     }
     this.debugLines.visible = hitboxes.debug;
     this.elapsed += dt;
@@ -272,20 +291,21 @@ export class CombatFeedbackSystem {
     for (const p of this.particles) p.remaining = 0;
     for (const n of this.labels) {
       n.remaining = 0;
-      n.node.hidden = true;
+      uiBindings.hidden(n.node.id, true);
     }
     this.hitTime = 0;
     this.hurtTime = 0;
-    this.direction.hidden = true;
-    this.root.querySelector("#combat-notice")!.textContent = "";
-    this.crosshair.classList.remove("combat-confirmed");
-    this.target.hidden = true;
+    uiBindings.hidden("damage-direction", true);
+    uiBindings.text("combat-notice", "");
+    uiBindings.class("crosshair", "combat-confirmed", false);
+    uiBindings.hidden("animal-target", true);
     this.action("", 0);
   }
   dispose(): void {
+    this.clear();
     this.hudObserver?.disconnect();
     window.removeEventListener("resize", this.positionShotPower);
-    this.root.remove();
+    uiBindings.hidden("combat-action", true);
     this.mesh.removeFromParent();
     this.mesh.dispose();
     this.geometry.dispose();

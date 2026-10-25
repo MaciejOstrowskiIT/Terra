@@ -1,3 +1,5 @@
+import { uiBindings } from "../ui/react/bridge/UIBindings";
+import { mountBuildingWorkspace } from "../ui/react/features/building/BuildingWorkspace";
 import { buildingRegistry, type BuildingDefinition } from "./BuildingRegistry";
 import type { BuildingService } from "./BuildingService";
 import { ITEMS } from "../items/ItemRegistry";
@@ -20,7 +22,7 @@ const symbol = (id: string) => {
           ? "M7 31V4h22v27M12 30V9h12v21m-2-13h-1"
           : id === "pillar"
             ? "M13 4h10v28H13ZM10 8h16M10 28h16"
-            : id === "triangle-foundation"
+            : id === "triangle-foundation" || id === "triangle-floor"
               ? "m4 25 14-19 14 19-14 7Zm0 0h28M18 32v-7"
               : id === "wall"
                 ? "M4 7h28v24H4ZM10 7v24m8-24v24m8-24v24M4 14h28M4 25h28"
@@ -38,8 +40,10 @@ const shortName = (id: string) =>
       ? "Stair opening"
       : id.includes(":")
         ? (buildingRegistry.get(id)?.name ?? id)
-        : id === "triangle-foundation"
-          ? "Triangle"
+        : id === "triangle-foundation" || id === "triangle-floor"
+          ? id === "triangle-floor"
+            ? "Triangle floor"
+            : "Triangle base"
           : id === "storage-box"
             ? "Storage"
             : id === "foundation"
@@ -47,7 +51,7 @@ const shortName = (id: string) =>
               : id.charAt(0).toUpperCase() + id.slice(1);
 const category = (d: BuildingDefinition) =>
   d.category ??
-  (d.foundation || d.id === "floor"
+  (d.foundation || d.id === "floor" || d.id === "triangle-floor"
     ? "Floors"
     : d.id === "stairs"
       ? "Vertical Access"
@@ -56,8 +60,11 @@ const category = (d: BuildingDefinition) =>
         : "Structures");
 export class BuildingHUD {
   readonly root = document.createElement("section");
-  readonly debug = document.createElement("pre");
+
+  private wheel = document.createElement("section");
+  menuOpen = false;
   private confirm = document.createElement("section");
+  private presentation: ReturnType<typeof mountBuildingWorkspace>;
   private selected = -1;
   private abort = new AbortController();
   private category = "All";
@@ -69,101 +76,73 @@ export class BuildingHUD {
     onExit: () => void,
     onConfirm: () => void,
     onCancel: () => void,
-    controls: { rotate: () => void; height: (direction: number) => void },
+    controls: {
+      rotate: () => void;
+      height: (direction: number) => void;
+      menu: (open: boolean, escape?: boolean) => void;
+    },
   ) {
     this.root.id = "building-hud";
     this.root.hidden = true;
     this.root.setAttribute("aria-label", "Base building");
-    this.root.innerHTML = `<div class="build-heading"><span class="build-eyebrow">TERRA / HOMESTEAD</span><button id="build-rotate" aria-label="Rotate structure (R)">Rotate <kbd>R</kbd> · <span id="build-rotation">0°</span></button><button id="build-demolition">Demolish <kbd>V</kbd></button><button id="build-exit" aria-label="Exit building mode">×</button></div><div class="build-piece-title"><h2 id="build-piece-name"></h2><span id="build-piece-detail"></span><div id="build-height"><button id="build-lower" aria-label="Lower foundation 10 cm" title="PageDown / Shift + wheel down">−</button><span id="build-height-value"></span><button id="build-raise" aria-label="Raise foundation 10 cm" title="PageUp / Shift + wheel up">+</button></div></div><div id="build-palette" aria-label="Building pieces"></div><div class="build-placement"><strong id="build-status"></strong><span id="build-cost"></span></div><div class="build-hint"><span><b>LMB</b> place · <b>R</b> rotate · <b>Wheel</b> select</span><span id="build-height-hint"></span><span><b>RMB / ESC / B</b> cancel</span></div>`;
     this.confirm.id = "building-confirmation";
     this.confirm.hidden = true;
     this.confirm.setAttribute("role", "alertdialog");
     this.confirm.setAttribute("aria-label", "Confirm demolition");
-    this.confirm.innerHTML = `<div><span class="build-eyebrow">DELIBERATE DEMOLITION</span><h2>Take this structure down?</h2><p id="build-confirm-description"></p><p id="build-confirm-refund"></p><p id="build-confirm-error"></p><div><button id="build-confirm-cancel">Keep structure</button><button id="build-confirm-remove">Demolish & refund</button></div></div>`;
-    this.debug.id = "building-debug";
-    this.debug.setAttribute("aria-label", "Building diagnostics");
-    document.getElementById("developer-panel")!.append(this.debug);
-    document.body.append(this.root, this.confirm);
-    const opts = { signal: this.abort.signal };
-    const tabs = document.createElement("nav");
-    tabs.className = "build-categories";
-    tabs.setAttribute("aria-label", "Building categories");
-    for (const name of [
-      "All",
-      "Floors",
-      "Vertical Access",
-      "Doors & Hatches",
-      "Structures",
-    ]) {
-      const b = document.createElement("button");
-      b.textContent = name;
-      b.dataset.buildCategory = name;
-      b.setAttribute("aria-pressed", String(name === this.category));
-      b.addEventListener(
-        "click",
-        () => {
+
+    this.wheel.id = "building-wheel";
+    this.wheel.hidden = true;
+    document.body.append(this.root, this.confirm, this.wheel);
+    this.presentation = mountBuildingWorkspace(
+      this.root,
+      this.confirm,
+      this.wheel,
+      buildingRegistry.buildable().map((d) => ({
+        id: d.id,
+        name: d.name,
+        description: d.description,
+        label: shortName(d.id),
+        category: category(d),
+        art: symbol(d.model ?? d.id),
+        cost: d.costs
+          .map((c) => `${c.quantity} ${ITEMS[c.itemId]?.name ?? c.itemId}`)
+          .join(" · "),
+      })),
+      {
+        select: onSelect,
+        menu: controls.menu,
+        demo: onDemo,
+        exit: onExit,
+        confirm: onConfirm,
+        cancel: onCancel,
+        rotate: controls.rotate,
+        height: controls.height,
+        category: (name) => {
           this.category = name;
           this.filterPalette();
-          const index = buildingRegistry
-            .buildable()
-            .findIndex((d) => name === "All" || category(d) === name);
-          if (index >= 0) onSelect(index);
         },
-        opts,
-      );
-      tabs.append(b);
-    }
-    this.root.querySelector("#build-palette")!.before(tabs);
-    buildingRegistry.buildable().forEach((d, i) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.setAttribute("aria-label", `Build ${d.name}`);
-      b.title = d.name;
-      b.dataset.piece = d.id;
-      b.dataset.category = category(d);
-      b.innerHTML = symbol(d.model ?? d.id) + `<span>${shortName(d.id)}</span>`;
-      b.addEventListener("click", () => onSelect(i), opts);
-      this.root.querySelector("#build-palette")!.append(b);
-    });
-    this.root
-      .querySelector("#build-demolition")!
-      .addEventListener("click", onDemo, opts);
-    this.root
-      .querySelector("#build-exit")!
-      .addEventListener("click", onExit, opts);
-    this.root
-      .querySelector("#build-rotate")!
-      .addEventListener("click", controls.rotate, opts);
-    this.root
-      .querySelector("#build-lower")!
-      .addEventListener("click", () => controls.height(-1), opts);
-    this.root
-      .querySelector("#build-raise")!
-      .addEventListener("click", () => controls.height(1), opts);
-    this.confirm
-      .querySelector("#build-confirm-cancel")!
-      .addEventListener("click", onCancel, opts);
-    this.confirm
-      .querySelector("#build-confirm-remove")!
-      .addEventListener("click", onConfirm, opts);
+      },
+    );
+  }
+  setDebugData(key: "world" | "state", value: string): void {
+    uiBindings.attribute("building-debug", "data-" + key, value);
+  }
+  setDebug(text: string): void {
+    uiBindings.text("building-debug", text);
   }
   show(active: boolean): void {
     this.root.hidden = !active;
     document.body.classList.toggle("building-mode", active);
   }
+  setMenu(open: boolean): void {
+    this.menuOpen = open;
+    document.body.classList.toggle("building-wheel-open", open);
+    this.wheel.hidden = !open;
+    this.root.classList.toggle("wheel-open", open);
+    this.presentation.menu(open);
+  }
   private filterPalette(): void {
-    for (const b of this.root.querySelectorAll<HTMLButtonElement>(
-      "[data-piece]",
-    ))
-      b.hidden =
-        this.category !== "All" && b.dataset.category !== this.category;
-    for (const b of this.root.querySelectorAll<HTMLButtonElement>(
-      "[data-build-category]",
-    ))
-      b.setAttribute(
-        "aria-pressed",
-        String(b.dataset.buildCategory === this.category),
-      );
+    this.presentation.select(this.selected, this.category);
   }
   update(
     index: number,
@@ -175,6 +154,7 @@ export class BuildingHUD {
     snapped = "",
     yaw = 0,
     lift = 0,
+    descending = false,
   ): void {
     if (index !== this.selected) {
       if (this.category !== "All" && this.category !== category(definition)) {
@@ -182,12 +162,7 @@ export class BuildingHUD {
         this.filterPalette();
       }
       this.selected = index;
-      const buttons = this.root.querySelectorAll("button[data-piece]");
-      buttons.forEach((b, i) => b.classList.toggle("selected", i === index));
-      (buttons[index] as HTMLElement)?.scrollIntoView({
-        block: "nearest",
-        inline: "nearest",
-      });
+      this.presentation.select(index, this.category);
     }
     this.text(
       "build-piece-name",
@@ -198,20 +173,29 @@ export class BuildingHUD {
       demolishing ? targetHealth : definition.description,
     );
     const height = definition.foundation && !demolishing;
-    (this.root.querySelector("#build-height") as HTMLElement).hidden = !height;
-    (this.root.querySelector("#build-piece-detail") as HTMLElement).hidden =
-      height;
+    uiBindings.hidden("build-height", !height);
+    uiBindings.hidden("build-piece-detail", false);
+    uiBindings.hidden(
+      "build-stair-direction",
+      definition.id !== "stairs" || demolishing,
+    );
+    this.text(
+      "build-stair-direction",
+      descending
+        ? "Descending from upper landing · R switches anchor"
+        : "Ascending from lower landing · R switches anchor",
+    );
     this.text(
       "build-height-value",
       snapped ? "Height matched" : `Lift +${lift.toFixed(1)} m`,
     );
-    this.text("build-height-hint", height ? "PgUp / PgDn · height" : "");
-    (this.root.querySelector("#build-lower") as HTMLButtonElement).disabled =
-      Boolean(snapped) || lift <= 0;
-    (this.root.querySelector("#build-raise") as HTMLButtonElement).disabled =
-      Boolean(snapped) || lift >= 0.6;
-    (this.root.querySelector("#build-rotate") as HTMLButtonElement).disabled =
-      demolishing;
+    this.text(
+      "build-height-hint",
+      height ? "− / = · height 0–3 m · snapped bases match neighbours" : "",
+    );
+    uiBindings.disabled("build-lower", Boolean(snapped) || lift <= 0);
+    uiBindings.disabled("build-raise", Boolean(snapped) || lift >= 3);
+    uiBindings.disabled("build-rotate", demolishing);
     this.text(
       "build-rotation",
       `${((Math.round((yaw * 180) / Math.PI) % 360) + 360) % 360}°`,
@@ -251,19 +235,24 @@ export class BuildingHUD {
     this.confirm.hidden = false;
     this.confirmationOpen = true;
     document.body.classList.add("build-confirm-open");
-    this.confirm.querySelector("#build-confirm-description")!.textContent = p
-      ? `${buildingRegistry.get(p.type)!.name} · ${p.health} / ${buildingRegistry.get(p.type)!.health} durability. ${Math.max(0, plan.affected.length - 1)} dependent piece(s) will collapse without refunds.`
-      : "Structure unavailable.";
-    this.confirm.querySelector("#build-confirm-refund")!.textContent =
+    uiBindings.text(
+      "build-confirm-description",
+      p
+        ? `${buildingRegistry.get(p.type)!.name} · ${p.health} / ${buildingRegistry.get(p.type)!.health} durability. ${Math.max(0, plan.affected.length - 1)} dependent piece(s) will collapse without refunds.`
+        : "Structure unavailable.",
+    );
+    uiBindings.text(
+      "build-confirm-refund",
       "Refund: " +
-      (plan.refund
-        .map((c) => `${c.quantity} ${ITEMS[c.itemId]?.name ?? c.itemId}`)
-        .join(", ") || "none");
-    this.confirm.querySelector("#build-confirm-error")!.textContent =
-      plan.error ?? "This removes the saved structure permanently.";
-    (
-      this.confirm.querySelector("#build-confirm-remove") as HTMLButtonElement
-    ).disabled = !plan.ok;
+        (plan.refund
+          .map((c) => `${c.quantity} ${ITEMS[c.itemId]?.name ?? c.itemId}`)
+          .join(", ") || "none"),
+    );
+    uiBindings.text(
+      "build-confirm-error",
+      plan.error ?? "This removes the saved structure permanently.",
+    );
+    uiBindings.disabled("build-confirm-remove", !plan.ok);
     (
       this.confirm.querySelector("#build-confirm-cancel") as HTMLButtonElement
     ).focus({ preventScroll: true });
@@ -274,15 +263,17 @@ export class BuildingHUD {
     document.body.classList.remove("build-confirm-open");
   }
   error(message: string): void {
-    this.confirm.querySelector("#build-confirm-error")!.textContent = message;
+    uiBindings.text("build-confirm-error", message);
   }
   private text(id: string, text: string): void {
-    this.root.querySelector(`#${id}`)!.textContent = text;
+    uiBindings.text(id, text);
   }
   dispose(): void {
+    document.body.classList.remove("building-wheel-open");
     this.abort.abort();
+    this.presentation.dispose();
     this.root.remove();
     this.confirm.remove();
-    this.debug.remove();
+    this.wheel.remove();
   }
 }

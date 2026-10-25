@@ -1,3 +1,4 @@
+import { uiBindings } from "../ui/react/bridge/UIBindings";
 import { previewWeather } from "./WeatherPreview";
 import type * as THREE from "three/webgpu";
 import type GUI from "lil-gui";
@@ -21,7 +22,6 @@ export class WeatherManager {
   private key = "";
   private boundRevision = -1;
   private previewOffset = 0;
-  private hud = document.createElement("div");
   private elapsed = 1;
   cells = false;
   private baseExposure: number;
@@ -43,9 +43,7 @@ export class WeatherManager {
       animals.audio,
     );
     this.baseExposure = webgpu.toneMappingExposure;
-    this.hud.id = "weather-status";
-    this.hud.setAttribute("aria-label", "Weather");
-    document.querySelector(".needs-clock")!.after(this.hud);
+    uiBindings.hidden("weather-status", false);
     this.reset();
     animals.weatherAt = (x, z) => this.sample(x, z);
   }
@@ -135,31 +133,30 @@ export class WeatherManager {
     if (this.elapsed > 0.5) {
       this.elapsed = 0;
       const s = this.current;
-      this.hud.textContent =
+      uiBindings.text(
+        "weather-status",
         this.world.underground > 0
           ? `◈ Cave shelter · ${this.world.caveTemperature.toFixed(0)} °C · still air`
-          : `${s.snow > 0.5 ? "❄" : s.precipitation > 0.1 ? "☂" : s.cloud > 0.5 ? "☁" : "☀"} ${s.condition} · ${s.temperature.toFixed(0)} °C · ${s.windSpeed.toFixed(0)} m/s`;
+          : `${s.snow > 0.5 ? "❄" : s.precipitation > 0.1 ? "☂" : s.cloud > 0.5 ? "☁" : "☀"} ${s.condition} · ${s.temperature.toFixed(0)} °C · ${s.windSpeed.toFixed(0)} m/s`,
+      );
       this.region = s.region;
       if (this.cells) this.drawCells();
-      else document.getElementById("weather-cell-debug")?.remove();
+      else uiBindings.hidden("weather-cell-debug", true);
     }
   }
   private drawCells(): void {
-    let node = document.getElementById("weather-cell-debug");
-    if (!node) {
-      node = document.createElement("div");
-      node.id = "weather-cell-debug";
-      node.innerHTML =
-        '<span></span><canvas width="180" height="180" aria-label="Nearby weather cells"></canvas>';
-      document.body.append(node);
-    }
+    const node = document.getElementById("weather-cell-debug");
+    if (!node) return;
+    uiBindings.hidden("weather-cell-debug", false);
     const size = this.store.weather.regions.size,
       p = this.camera.position,
       cx = Math.floor(p.x / size),
       cz = Math.floor(p.z / size),
       ctx = node.querySelector("canvas")!.getContext("2d")!;
-    node.querySelector("span")!.textContent =
-      `Cell ${this.region} · 1,536 m grid · ${this.store.weather.regions.count}/64 cached`;
+    uiBindings.text(
+      "weather-cell-label",
+      `Cell ${this.region} · 1,536 m grid · ${this.store.weather.regions.count}/64 cached`,
+    );
     for (let z = -1; z <= 1; z++)
       for (let x = -1; x <= 1; x++) {
         const s = this.sample((cx + x + 0.5) * size, (cz + z + 0.5) * size);
@@ -284,7 +281,7 @@ export class WeatherManager {
     this.renderer.dispose();
     this.webgpu.toneMappingExposure = this.baseExposure;
     this.animals.weatherAt = undefined;
-    this.hud.remove();
-    document.getElementById("weather-cell-debug")?.remove();
+    uiBindings.hidden("weather-status", true);
+    uiBindings.hidden("weather-cell-debug", true);
   }
 }

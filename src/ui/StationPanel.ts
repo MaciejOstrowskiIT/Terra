@@ -2,10 +2,12 @@ import type { WorldMutationStore } from "../persistence/WorldMutationStore";
 import { recipeRegistry } from "../crafting/RecipeRegistry";
 import { stationSlots } from "../crafting/StationService";
 import { fuelRegistry } from "../crafting/StationRegistry";
-import { stationWorkspace } from "./StationWorkspaceView";
+import { createStationView } from "./react/features/stations/StationView";
+import { mountStationWorkspace } from "./react/features/stations/StationWorkspace";
 /** An extension of ContainerUI, sharing all of its slot interactions and cursor. */
 export class StationPanel {
   readonly root = document.createElement("section");
+  private presentation: ReturnType<typeof mountStationWorkspace>;
   private id = "";
   private tab = "craft";
   private recipe = "";
@@ -26,8 +28,10 @@ export class StationPanel {
       "input",
       (e) => {
         const t = e.target as HTMLInputElement;
-        if (t.name !== "station-search") return;
-        this.search = t.value.toLowerCase();
+        if (t.name === "station-search") this.search = t.value.toLowerCase();
+        else if (t.name === "station-quantity")
+          this.quantity = Math.max(1, Math.min(10, Number(t.value) || 1));
+        else return;
         this.key = "";
         this.render(this.id);
       },
@@ -127,6 +131,7 @@ export class StationPanel {
       },
       { signal: this.abort.signal },
     );
+    this.presentation = mountStationWorkspace(this.root);
   }
   render(id: string): void {
     const view = this.store.stations.view(id);
@@ -176,17 +181,7 @@ export class StationPanel {
     ]);
     if (this.key !== key) {
       this.key = key;
-      const active = document.activeElement as HTMLInputElement | null;
-      const focusName = active && this.root.contains(active) ? active.name : "";
-      const focusAction =
-        active && this.root.contains(active)
-          ? active.dataset.stationAction
-          : undefined;
-      const focusRecipe = active?.dataset.recipe;
-      const selection =
-        focusName === "station-search" ? active?.selectionStart : null;
-      const open = this.root.querySelector("details")?.open ?? false;
-      this.root.innerHTML = stationWorkspace(
+      const snapshot = createStationView(
         this.store,
         id,
         this.tab,
@@ -195,44 +190,23 @@ export class StationPanel {
         this.quantity,
         this.search,
       );
-      this.root.querySelector("details")!.open = open;
-      if (focusName) {
-        const replacement = this.root.querySelector<HTMLInputElement>(
-          `[name="${focusName}"]`,
-        );
-        replacement?.focus({ preventScroll: true });
-        if (selection != null && replacement?.type === "search")
-          replacement.setSelectionRange(selection, selection);
-      } else if (focusAction) {
-        const replacement = [
-          ...this.root.querySelectorAll<HTMLButtonElement>(
-            "[data-station-action]",
-          ),
-        ].find(
-          (b) =>
-            b.dataset.stationAction === focusAction &&
-            b.dataset.recipe === focusRecipe &&
-            !b.disabled,
-        );
-        (
-          replacement ??
-          this.root.querySelector<HTMLButtonElement>(
-            '[data-station-action="' + this.tab + '"]',
-          )
-        )?.focus({ preventScroll: true });
-      }
+      if (snapshot) this.presentation.render(snapshot);
     }
-    this.root.querySelector(".station-status")!.textContent =
-      `${view.status} · ${Math.round(view.progress * 100)}%`;
-    this.root.querySelector(".station-fuel")!.textContent = d.fuels.length
-      ? `${Math.round(s.temperature)} °C · ${(s.burnLeft / (s.burnRate ?? 1)).toFixed(1)} s of fuel · fuel goes in slot ${stationSlots(d).fuel + 1}`
-      : "No fuel required";
-    (
-      this.root.querySelector(".station-progress") as HTMLProgressElement
-    ).value = view.progress;
+    this.presentation.updateLive({
+      status: view.status + " · " + Math.round(view.progress * 100) + "%",
+      fuel: d.fuels.length
+        ? Math.round(s.temperature) +
+          " °C · " +
+          (s.burnLeft / (s.burnRate ?? 1)).toFixed(1) +
+          " s of fuel · fuel goes in slot " +
+          (stationSlots(d).fuel + 1)
+        : "No fuel required",
+      progress: view.progress,
+    });
   }
   dispose(): void {
     this.abort.abort();
+    this.presentation.dispose();
     this.root.remove();
   }
 }

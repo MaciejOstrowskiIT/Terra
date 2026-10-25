@@ -5053,3 +5053,16 @@ body.campfire-open #ladder-status {
   padding: 0 2px;
   font-weight: 600;
 }
+
+
+/* React overlays must never reveal the start menu */
+body:has(#react-ui) .world-card {
+  /* Existing menu visibility is managed separately */
+}
+
+body:has(#react-ui .react-game-panel) .world-card,
+body:has(#react-ui .react-game-panel) .controls-strip,
+body:has(#react-ui .react-game-panel) .world-location {
+  opacity: 0;
+  pointer-events: none;
+}

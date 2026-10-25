@@ -1,3 +1,4 @@
+import { uiBindings } from "../ui/react/bridge/UIBindings";
 import type { PlayerController } from "../player/PlayerController";
 import type { PhysicsWorld } from "../physics/PhysicsWorld";
 import type { InteractionSystem } from "../interaction/InteractionSystem";
@@ -9,8 +10,7 @@ export class SurvivalHUD {
   private set(id: string, value: string): void {
     if (this.values.get(id) === value) return;
     this.values.set(id, value);
-    const node = document.getElementById(id);
-    if (node) node.textContent = value;
+    uiBindings.text(id, value);
   }
   message(text: string): void {
     this.set("survival-message", text);
@@ -35,12 +35,15 @@ export class SurvivalHUD {
       ["health-bar", health, player.stats.config.maxHealth],
       ["stamina-bar", stamina, player.stats.config.maxStamina],
     ] as const) {
-      const bar = document.getElementById(id)!;
       const key = `${id}:value`,
         str = String(value);
       if (this.values.get(key) !== str) {
-        bar.style.transform = `scaleX(${value / max})`;
-        bar.parentElement!.setAttribute("aria-valuenow", str);
+        uiBindings.style(id, "transform", `scaleX(${value / max})`);
+        uiBindings.attribute(
+          id.replace("-bar", "-track"),
+          "aria-valuenow",
+          str,
+        );
         this.values.set(key, str);
       }
     }
@@ -52,30 +55,32 @@ export class SurvivalHUD {
       "ladder-status",
       player.ladder.active ? `CLIMBING · ${player.ladder.hint}` : "",
     );
-    document.getElementById("ladder-status")!.hidden = !player.ladder.active;
+    uiBindings.hidden("ladder-status", !player.ladder.active);
     this.set(
       "interaction-label",
       !flying && interaction.current ? interaction.current.prompt : "",
     );
-    document.getElementById("interaction-prompt")!.hidden =
-      flying || !interaction.current;
+    uiBindings.hidden("interaction-prompt", flying || !interaction.current);
     this.set(
       "player-debug",
       `${flying ? "Debug flight" : player.state} · grounded ${player.grounded ? "yes" : "no"}\nVertical ${player.verticalVelocity.toFixed(2)} m/s · horizontal ${player.horizontalSpeed.toFixed(2)} m/s\nPlayer ${player.position.x.toFixed(2)}, ${player.position.y.toFixed(2)}, ${player.position.z.toFixed(2)}\nChunk ${Math.floor(player.position.x / chunkSize)}, ${Math.floor(player.position.z / chunkSize)} · colliders ${physics.colliderCount}\nStamina ${stamina} / ${player.stats.config.maxStamina}`,
     );
     // Expose observable diagnostics for browser QA without coupling physics to UI.
-    const debug = document.getElementById("player-debug")!;
-    debug.dataset.state = JSON.stringify({
-      state: player.state,
-      grounded: player.grounded,
-      crouching: player.crouching,
-      x: player.position.x,
-      y: player.position.y,
-      z: player.position.z,
-      stamina: player.stats.stamina,
-      colliders: physics.colliderCount,
-      flying,
-    });
+    uiBindings.attribute(
+      "player-debug",
+      "data-state",
+      JSON.stringify({
+        state: player.state,
+        grounded: player.grounded,
+        crouching: player.crouching,
+        x: player.position.x,
+        y: player.position.y,
+        z: player.position.z,
+        stamina: player.stats.stamina,
+        colliders: physics.colliderCount,
+        flying,
+      }),
+    );
     if (performance.now() > this.messageUntil) this.set("survival-message", "");
   }
 }

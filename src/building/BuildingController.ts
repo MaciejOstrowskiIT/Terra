@@ -70,6 +70,7 @@ export class BuildingController {
         this.rotation = 0;
         this.demolishing = false;
         this.nextQuery = 0;
+        this.setMenu(false);
         this.input.focusGame();
       },
       () => {
@@ -77,10 +78,17 @@ export class BuildingController {
         this.nextQuery = 0;
         this.input.focusGame();
       },
-      () => this.exit(),
+      () => {
+        this.exit();
+        this.input.resumeAfterOverlay();
+      },
       () => this.confirmDemolition(),
       () => this.cancelConfirmation(),
       {
+        menu: (open, escape) => {
+          if (escape) this.input.externalEscapeHeld();
+          this.setMenu(open);
+        },
         rotate: () => {
           this.rotate();
           this.input.focusGame();
@@ -109,7 +117,7 @@ export class BuildingController {
         THREE.MathUtils.clamp(
           this.foundationLift + Math.sign(direction) * 0.1,
           0,
-          0.6,
+          3,
         ) * 10,
       ) / 10;
     this.nextQuery = 0;
@@ -130,8 +138,39 @@ export class BuildingController {
     this.nextQuery = 0;
     this.hud.show(true);
     this.input.clear();
+    this.setMenu(true);
+  }
+  toggleMenu(): void {
+    this.setMenu(!this.hud.menuOpen);
+  }
+  setMenu(open: boolean, resume = true): void {
+    if (!this.active || this.hud.confirmationOpen || this.hud.menuOpen === open)
+      return;
+    if (open) {
+      this.input.release();
+      this.input.suspended = true;
+      this.input.externalOverlay = true;
+      this.player.stopMovement();
+      this.world.renderer.hideGhost();
+      this.snapMarkers.visible = false;
+      this.hud.update(
+        this.index,
+        this.definition,
+        this.status,
+        this.demolishing,
+      );
+    }
+    this.hud.setMenu(open);
+    if (!open) {
+      this.input.externalOverlay = false;
+      this.input.suspended = false;
+      this.input.clear();
+      this.nextQuery = 0;
+      if (resume) this.input.resumeAfterOverlay();
+    }
   }
   exit(): void {
+    this.setMenu(false, false);
     this.active = false;
     this.snapMarkers.visible = false;
     this.candidate = null;
@@ -147,7 +186,8 @@ export class BuildingController {
   }
   escape(): boolean {
     if (!this.active) return false;
-    if (this.hud.confirmationOpen) this.cancelConfirmation();
+    if (this.hud.menuOpen) this.setMenu(false);
+    else if (this.hud.confirmationOpen) this.cancelConfirmation();
     else this.exit();
     return true;
   }
@@ -366,7 +406,9 @@ export class BuildingController {
     if (
       parent &&
       definition.itemId &&
-      ["foundation", "triangle-foundation", "floor"].includes(parent.type)
+      ["foundation", "triangle-foundation", "floor", "triangle-floor"].includes(
+        parent.type,
+      )
     ) {
       p.supportIds = [parent.id];
       p.position[1] = parent.position[1];
@@ -394,10 +436,17 @@ export class BuildingController {
       this.active && this.showSnapPoints && import.meta.env.DEV;
     if (this.debugRevision !== this.service.revision) {
       this.debugRevision = this.service.revision;
-      this.hud.debug.dataset.world = JSON.stringify(this.service.snapshot());
-      this.hud.debug.textContent = `${this.service.pieces.size} saved structures · ${this.world.physics.active.size} physical`;
+      this.hud.setDebugData("world", JSON.stringify(this.service.snapshot()));
+      this.hud.setDebug(
+        `${this.service.pieces.size} saved structures · ${this.world.physics.active.size} physical`,
+      );
     }
     if (!this.active) {
+      this.world.renderer.hideGhost();
+      return;
+    }
+    if (this.hud.menuOpen) {
+      this.snapMarkers.visible = false;
       this.world.renderer.hideGhost();
       return;
     }
@@ -405,8 +454,18 @@ export class BuildingController {
     if (this.input.consume("KeyR")) {
       this.rotate();
     }
-    if (this.input.consume("PageUp")) this.adjustHeight(1);
-    if (this.input.consume("PageDown")) this.adjustHeight(-1);
+    if (
+      this.input.consume("PageUp") ||
+      this.input.consume("Equal") ||
+      this.input.consume("NumpadAdd")
+    )
+      this.adjustHeight(1);
+    if (
+      this.input.consume("PageDown") ||
+      this.input.consume("Minus") ||
+      this.input.consume("NumpadSubtract")
+    )
+      this.adjustHeight(-1);
     if (this.input.consume("KeyV")) {
       this.demolishing = !this.demolishing;
       this.nextQuery = 0;
@@ -459,21 +518,27 @@ export class BuildingController {
         this.candidate?.snap?.parentId ?? "",
         this.candidate?.yaw ?? (this.rotation * Math.PI) / 2,
         this.foundationLift,
+        this.candidate?.snap?.childSocket === "top-landing",
       );
-      this.hud.debug.textContent = `${this.service.pieces.size} saved structures · ${this.world.physics.active.size} physical\n${this.status.error ?? "Ready"}`;
-      this.hud.debug.dataset.state = JSON.stringify({
-        active: this.active,
-        demolishing: this.demolishing,
-        selected: this.definition.id,
-        rotation: this.rotation,
-        foundationLift: this.foundationLift,
-        valid: this.status.ok,
-        reason: this.status.error ?? null,
-        candidate: this.candidate,
-        target: this.targetId,
-        count: this.service.pieces.size,
-        physical: this.world.physics.active.size,
-      });
+      this.hud.setDebug(
+        `${this.service.pieces.size} saved structures · ${this.world.physics.active.size} physical\n${this.status.error ?? "Ready"}`,
+      );
+      this.hud.setDebugData(
+        "state",
+        JSON.stringify({
+          active: this.active,
+          demolishing: this.demolishing,
+          selected: this.definition.id,
+          rotation: this.rotation,
+          foundationLift: this.foundationLift,
+          valid: this.status.ok,
+          reason: this.status.error ?? null,
+          candidate: this.candidate,
+          target: this.targetId,
+          count: this.service.pieces.size,
+          physical: this.world.physics.active.size,
+        }),
+      );
     }
     if (this.demolishing) {
       const target = this.targetId

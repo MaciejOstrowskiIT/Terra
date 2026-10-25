@@ -1,3 +1,4 @@
+import { uiBindings } from "../ui/react/bridge/UIBindings";
 import * as THREE from "three/webgpu";
 import RAPIER from "@dimforge/rapier3d-compat";
 import type { WorldMutationStore } from "../persistence/WorldMutationStore";
@@ -18,7 +19,9 @@ export { castFishing } from "./FishingTrajectory";
 export class FishingWorld {
   rodTip?: THREE.Vector3;
   readonly service: FishingService;
-  readonly hud = document.createElement("div");
+  get hud(): HTMLElement | null {
+    return document.getElementById("fishing-status");
+  }
   private held = false;
   private rodUid = "";
   private point = new THREE.Vector3();
@@ -73,9 +76,7 @@ export class FishingWorld {
         `cast:${sequence}`,
         store.survival.state.realElapsed,
       );
-    this.hud.id = "fishing-status";
-    this.hud.setAttribute("role", "status");
-    document.body.append(this.hud);
+
     this.lineGeometry.setAttribute(
       "position",
       new THREE.BufferAttribute(this.positions, 3).setUsage(
@@ -209,10 +210,10 @@ export class FishingWorld {
     const s = this.service,
       active = !["idle", "charging", "reward"].includes(s.phase) && visible;
     this.line.visible = this.bobber.visible = this.ripple.visible = active;
-    this.hud.hidden = !this.selected || !visible;
+    uiBindings.hidden("fishing-status", !this.selected || !visible);
     const label = `FISHING · ${s.message || "Hold LMB to charge; release to cast"}${s.phase === "charging" ? ` · Cast ${Math.round(s.charge * 100)}%` : s.phase === "reeling" ? ` · Catch ${Math.round(s.progress * 100)}% · Tension ${Math.round(s.tension * 100)}%` : ""}`;
-    if (this.hud.textContent !== label) this.hud.textContent = label;
-    this.hud.classList.toggle("high-tension", s.tension > 0.75);
+    uiBindings.text("fishing-status", label);
+    uiBindings.class("fishing-status", "high-tension", s.tension > 0.75);
     if (!active) return;
     const end = this.point,
       bobY =
@@ -250,7 +251,7 @@ export class FishingWorld {
   }
   dispose(): void {
     this.service.cancel();
-    this.hud.remove();
+    uiBindings.hidden("fishing-status", true);
     for (const mesh of [this.line, this.bobber, this.ripple])
       mesh.removeFromParent();
     this.lineGeometry.dispose();

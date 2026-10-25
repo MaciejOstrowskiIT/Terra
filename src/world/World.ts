@@ -1,3 +1,4 @@
+import { GrassStudyRenderer } from "./GrassStudyRenderer";
 import * as THREE from "three/webgpu";
 import { ChunkManager } from "./ChunkManager";
 import { DistantTerrain } from "./DistantTerrain";
@@ -11,6 +12,7 @@ import { profiler } from "../profiling/PerformanceProfiler";
 import type { WorldConfig } from "./types";
 
 export class World {
+  grassStudy?: GrassStudyRenderer;
   private waterMetricsAt = 0;
   caveTemperature = 10;
   underground = 0;
@@ -51,12 +53,25 @@ export class World {
     this.water = new Water(scene);
     this.sky = new Sky(scene);
     this.applyAppearance();
+    this.resetGrassStudy();
+  }
+  private resetGrassStudy(): void {
+    this.grassStudy?.dispose();
+    this.grassStudy =
+      this.config.seed === "blankgrass"
+        ? new GrassStudyRenderer(
+            this.scene,
+            this.config.seaLevel + 8,
+            this.chunks.detailResources.vegetation.decorations.grass,
+          )
+        : undefined;
   }
   regenerate(): void {
     this.generator = new TerrainGenerator(this.config);
     this.chunks.reset();
     this.distant.reset();
     this.applyAppearance();
+    this.resetGrassStudy();
   }
   applyAppearance(): void {
     this.chunks.applyAppearance();
@@ -171,6 +186,7 @@ export class World {
     }
   }
   dispose(): void {
+    this.grassStudy?.dispose();
     this.seams.dispose();
     this.chunks.dispose();
     this.distant.dispose();

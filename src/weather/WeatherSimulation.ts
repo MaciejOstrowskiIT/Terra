@@ -1,3 +1,4 @@
+import { isBlankSeed } from "../world/SandboxSeed";
 import { WeatherRegions, type WeatherClimate } from "./WeatherRegion";
 import {
   defaultWeatherSettings,
@@ -33,7 +34,7 @@ export class WeatherSimulation {
     this.revision++;
     const state = raw as Partial<WeatherSave> | null;
     this.key = `${seed}:g${generator}:weather1`;
-    this.blank = seed === "blank";
+    this.blank = isBlankSeed(seed);
     this.calmStart =
       state?.version === 1
         ? state.calmStart === 1

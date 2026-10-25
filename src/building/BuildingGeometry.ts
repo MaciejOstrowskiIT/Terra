@@ -162,7 +162,7 @@ export class BuildingGeometry {
     }
     if (!definition.opening && (type === "foundation" || type === "floor"))
       deck(type === "foundation");
-    if (type === "triangle-foundation") {
+    if (type === "triangle-foundation" || type === "triangle-floor") {
       const h = Math.sqrt(3) * 1.5;
       for (let i = 0; i < 12; i++) {
         const z0 = -h / 3 + (i * h) / 12 + 0.006,
@@ -187,8 +187,8 @@ export class BuildingGeometry {
           b = triangleFootprint[(i + 1) % 3];
         beam([a[0], -0.18, a[1]], [b[0], -0.18, b[1]], 0.19);
         box(
-          [0.22, 0.78, 0.22],
-          [a[0] * 0.91, -0.49, a[1] * 0.91],
+          [0.22, type === "triangle-floor" ? 0.12 : 0.78, 0.22],
+          [a[0] * 0.91, type === "triangle-floor" ? -0.16 : -0.49, a[1] * 0.91],
           [0, 0, 0],
           "#634c35",
         );

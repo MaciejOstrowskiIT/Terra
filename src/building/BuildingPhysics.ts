@@ -76,11 +76,16 @@ export function terrainPlacementCheck(
         ok: false,
         error: "Foundation deck would be buried in terrain.",
       };
-    if (p.position[1] - 0.9 > low + 0.04)
+    if (p.position[1] - 3.9 > low + 0.04)
       return {
         ok: false,
-        error: "Foundation corners need solid terrain beneath them.",
+        error: "Foundation supports reach at most 3.9 m down to solid terrain.",
       };
+    // Derived on both client and server, never accepted as a client-supplied size.
+    p.foundationDepth = Math.max(
+      0.9,
+      Math.min(3.9, Math.ceil((p.position[1] - low + 0.02) * 10) / 10),
+    );
   } else if (
     high - low > 0.18 ||
     p.position[1] < high - 0.02 ||
@@ -95,7 +100,9 @@ export function terrainPlacementCheck(
 export function pointInsideDeck(point: Vec3, parent: PlacedBuilding): boolean {
   const d = buildingRegistry.get(parent.type)!;
   if (
-    !["foundation", "triangle-foundation", "floor"].includes(parent.type) &&
+    !["foundation", "triangle-foundation", "floor", "triangle-floor"].includes(
+      parent.type,
+    ) &&
     !d.opening
   )
     return false;
@@ -127,6 +134,7 @@ export class BuildingPhysics {
   readonly active = new Map<string, RAPIER.Collider[]>();
   readonly colliderOwners = new Map<number, string>();
   private shapes = new Map<BuildingType, CachedShape[]>();
+  private foundationShapes = new Map<string, CachedShape[]>();
   private doorProgress = new Map<string, number>();
   onInteract: (id: string) => void = () => {};
   constructor(
@@ -142,7 +150,7 @@ export class BuildingPhysics {
             const points = new Float32Array(
               triangleFootprint.flatMap((p) => [
                 p[0],
-                -0.9,
+                -part.half[1] * 2,
                 p[1],
                 p[0],
                 0,
@@ -152,7 +160,7 @@ export class BuildingPhysics {
             const inset = new Float32Array(
               triangleFootprint.flatMap((p) => [
                 p[0] * 0.99,
-                -0.89,
+                -part.half[1] * 2 + 0.01,
                 p[1] * 0.99,
                 p[0] * 0.99,
                 -0.01,
@@ -237,7 +245,34 @@ export class BuildingPhysics {
   }
   poses(p: BuildingPlacement, progress?: number): ShapePose[] {
     if ("arrowPickup" in p && p.arrowPickup) return [];
-    return this.shapes.get(p.type)!.map((c) => {
+    let shapes = this.shapes.get(p.type)!;
+    const definition = buildingRegistry.get(p.type)!;
+    if (
+      definition.foundation &&
+      definition.collisions.length === 1 &&
+      p.foundationDepth &&
+      p.foundationDepth > 0.9
+    ) {
+      const depth = Math.min(3.9, Math.ceil(p.foundationDepth * 10) / 10),
+        key = `${p.type}:${depth}`;
+      let cached = this.foundationShapes.get(key);
+      if (!cached) {
+        const extra = depth - 0.9;
+        cached = [
+          ...shapes,
+          ...definition.footprint.map(([x, z]): CachedShape => ({
+            solid: new RAPIER.Cuboid(0.11, (extra + 0.04) / 2, 0.11),
+            probe: new RAPIER.Cuboid(0.1, (extra + 0.02) / 2, 0.1),
+            center: [x * 0.91, -0.88 - extra / 2, z * 0.91],
+            pitch: 0,
+            door: false,
+          })),
+        ];
+        this.foundationShapes.set(key, cached);
+      }
+      shapes = cached;
+    }
+    return shapes.map((c) => {
       let center = c.center,
         yaw = p.yaw,
         pitch = c.pitch;
@@ -368,6 +403,16 @@ export class BuildingPhysics {
     });
   }
   validate(p: BuildingPlacement, player: RAPIER.Collider): PlacementResult {
+    if (p.type === "stairs" && p.snap?.childSocket === "top-landing") {
+      const foot = worldPoint([0, 0, 1.35], p.position, p.yaw),
+        from = foot[1] + 3.25;
+      const ground = this.physics.ground(foot[0], foot[2], from);
+      if (ground && from - ground.timeOfImpact > foot[1] + 0.15)
+        return {
+          ok: false,
+          error: "The lower stair landing would be buried in terrain.",
+        };
+    }
     const parent = p.snap ? this.service.get(p.snap.parentId) : undefined;
     const socket = parent
       ? buildingRegistry
@@ -487,6 +532,24 @@ export class BuildingPhysics {
     return { ok: true };
   }
   private authoredJoint(a: BuildingPlacement, b: PlacedBuilding): boolean {
+    // Identical tolerance whichever piece was built first. Solid intersections
+    // above the seating plane still go through the normal shape checks.
+    const isDeck = (p: BuildingPlacement) =>
+      p.type === "floor" ||
+      p.type === "triangle-floor" ||
+      p.type === "roof" ||
+      Boolean(buildingRegistry.get(p.type)?.opening);
+    const cap = (p: BuildingPlacement) =>
+      ["wall", "doorway", "pillar", "stairs"].includes(p.type);
+    if (
+      (isDeck(a) &&
+        cap(b) &&
+        Math.abs(a.position[1] - b.position[1] - 3) < 0.025) ||
+      (isDeck(b) &&
+        cap(a) &&
+        Math.abs(b.position[1] - a.position[1] - 3) < 0.025)
+    )
+      return true;
     if (Math.abs(a.position[1] - b.position[1]) > 0.025) return false;
     const isStair = (p: BuildingPlacement) =>
       p.type === "stairs" || buildingRegistry.get(p.type)?.model === "stairs";

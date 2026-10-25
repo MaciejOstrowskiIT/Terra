@@ -1,3 +1,4 @@
+import { uiBindings } from "../ui/react/bridge/UIBindings";
 import * as THREE from "three/webgpu";
 import type { WaterVolumeSystem } from "./WaterVolumeSystem";
 import type { PlayerController } from "../player/PlayerController";
@@ -6,20 +7,12 @@ import type { SceneFog } from "../world/SceneFog";
 
 /** Reuses scene fog; underwater treatment adds no reflection or postprocessing pass. */
 export class WaterPresentation {
-  readonly overlay = document.createElement("div");
-  private submerged = false;
-  private veil = document.createElement("div");
-  private crossing = document.createElement("div");
-
-  constructor(private fog: SceneFog) {
-    this.overlay.id = "water-status";
-    this.overlay.setAttribute("role", "status");
-    this.veil.id = "water-veil";
-    this.crossing.id = "water-crossing";
-    this.veil.setAttribute("aria-hidden", "true");
-    this.crossing.setAttribute("aria-hidden", "true");
-    document.body.append(this.veil, this.crossing, this.overlay);
+  get overlay(): HTMLElement | null {
+    return document.getElementById("water-status");
   }
+  private submerged = false;
+
+  constructor(private fog: SceneFog) {}
 
   update(
     camera: THREE.Camera,
@@ -40,21 +33,24 @@ export class WaterPresentation {
     if (inside !== this.submerged) {
       this.submerged = inside;
       document.body.classList.toggle("underwater", inside);
-      this.crossing.className = inside ? "entering" : "leaving";
+      uiBindings.class("water-crossing", "entering", inside);
+      uiBindings.class("water-crossing", "leaving", !inside);
     }
     const oxygen = Math.ceil(p.stats.oxygen);
-    this.overlay.hidden =
-      !inside && !p.swimming.active && oxygen >= p.stats.maxOxygen;
+    uiBindings.hidden(
+      "water-status",
+      !inside && !p.swimming.active && oxygen >= p.stats.maxOxygen,
+    );
     const label = `${inside ? "DIVING" : p.swimming.active ? "SWIMMING" : "BREATHING"} · Oxygen ${oxygen} / ${Math.round(p.stats.maxOxygen)}${oxygen < 25 ? " · Surface now!" : ""} · Space ↑ · C / Ctrl ↓ · Shift swim faster`;
-    if (this.overlay.textContent !== label) this.overlay.textContent = label;
-    this.overlay.classList.toggle("low-oxygen", oxygen < 25);
+    uiBindings.text("water-status", label);
+    uiBindings.class("water-status", "low-oxygen", oxygen < 25);
     return inside;
   }
 
   dispose(): void {
-    this.overlay.remove();
-    this.veil.remove();
-    this.crossing.remove();
+    uiBindings.hidden("water-status", true);
+    uiBindings.class("water-crossing", "entering", false);
+    uiBindings.class("water-crossing", "leaving", false);
     document.body.classList.remove("underwater");
   }
 }

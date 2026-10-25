@@ -1,3 +1,4 @@
+import { mountTestToolsWorkspace } from "../ui/react/features/settings/TestToolsWorkspace";
 import "./test-tools.css";
 import { itemRegistry } from "../items/ItemRegistry";
 import type { OperationResult } from "../inventory/InventoryService";
@@ -18,6 +19,7 @@ export class TestToolsSettings {
   isOpen = false;
   private abort = new AbortController();
   private busy = false;
+  private presentation: ReturnType<typeof mountTestToolsWorkspace>;
   constructor(
     private store: WorldMutationStore,
     private actions: TestToolsActions,
@@ -29,7 +31,7 @@ export class TestToolsSettings {
     this.root.setAttribute("role", "dialog");
     this.root.setAttribute("aria-modal", "true");
     this.root.setAttribute("aria-label", "Settings and test tools");
-    this.root.innerHTML = `<div class="test-tools-card"><header><div><small>TERRA / SETTINGS</small><h2>Testing & sandbox</h2></div><button data-close>Close · Esc</button></header><p data-access></p><form data-auth hidden><label>Administrator key<input type="password" name="admin-key" autocomplete="off" maxlength="128" spellcheck="false"></label><button type="submit">Unlock for this session</button><p>The key stays out of saves and browser storage. Access expires on disconnect.</p></form><fieldset data-controls><legend>Items</legend><label>Find an item<input type="search" data-search placeholder="wood, stone, tool…"></label><label>Item<select data-item aria-label="Item"></select></label><label>Quantity<input data-quantity aria-label="Quantity" type="number" min="1" max="10000" value="100"></label><button data-give>Give items</button><button data-wood>+100 Wood</button><hr><label class="free-building"><input type="checkbox" data-free> Build without material costs</label><p>Placement, collisions and support rules still apply. Free structures give no building XP or demolition refunds. This switch resets on world load / reconnect.</p></fieldset><p data-status role="status" aria-live="polite"></p></div>`;
+    this.presentation = mountTestToolsWorkspace(this.root);
     document.body.append(this.root);
     const signal = this.abort.signal;
     this.root
@@ -127,30 +129,24 @@ export class TestToolsSettings {
     this.items();
   }
   private items(): void {
-    const select = this.root.querySelector<HTMLSelectElement>("[data-item]")!,
-      previous = select.value || "wood",
-      query = this.root
-        .querySelector<HTMLInputElement>("[data-search]")!
-        .value.toLowerCase()
-        .trim();
-    select.replaceChildren();
-    for (const d of itemRegistry
-      .all()
-      .filter(
-        (d) =>
-          d.id !== "hands" && `${d.name} ${d.id}`.toLowerCase().includes(query),
-      )
-      .sort((a, b) => a.name.localeCompare(b.name))) {
-      const option = document.createElement("option");
-      option.value = d.id;
-      option.textContent = `${d.name} (${d.id})`;
-      select.append(option);
-    }
-    if ([...select.options].some((o) => o.value === previous))
-      select.value = previous;
+    const query = this.root
+      .querySelector<HTMLInputElement>("[data-search]")!
+      .value.toLowerCase()
+      .trim();
+    this.presentation.patch({
+      options: itemRegistry
+        .all()
+        .filter(
+          (d) =>
+            d.id !== "hands" &&
+            (d.name + " " + d.id).toLowerCase().includes(query),
+        )
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((d) => ({ id: d.id, name: d.name })),
+    });
   }
   private status(text: string): void {
-    this.root.querySelector("[data-status]")!.textContent = text;
+    this.presentation.patch({ status: text });
   }
   private async run(
     operation: () => OperationResult | Promise<OperationResult>,
@@ -175,19 +171,17 @@ export class TestToolsSettings {
   private sync(): void {
     const available = this.actions.available(),
       authorized = available && this.actions.authorized();
-    this.root.querySelector("[data-access]")!.textContent = !available
-      ? "Server test tools are disabled. The operator must set TEST_TOOLS_ENABLED=true."
-      : authorized
-        ? "Test tools active for your character."
-        : "Multiplayer: administrator access is required.";
-    this.root.querySelector<HTMLElement>("[data-auth]")!.hidden =
-      !available || authorized || !this.actions.authenticate;
-    this.root.querySelector<HTMLFieldSetElement>("[data-controls]")!.disabled =
-      this.busy || !authorized;
-    this.root.querySelector<HTMLButtonElement>("[data-auth] button")!.disabled =
-      this.busy;
-    this.root.querySelector<HTMLInputElement>("[data-free]")!.checked =
-      this.store.buildings.freeBuild;
+    this.presentation.patch({
+      access: !available
+        ? "Server test tools are disabled. The operator must set TEST_TOOLS_ENABLED=true."
+        : authorized
+          ? "Test tools active for your character."
+          : "Multiplayer: administrator access is required.",
+      authHidden: !available || authorized || !this.actions.authenticate,
+      disabled: this.busy || !authorized,
+      busy: this.busy,
+      free: this.store.buildings.freeBuild,
+    });
   }
   show(): void {
     if (this.isOpen || !this.open()) return;
@@ -206,6 +200,7 @@ export class TestToolsSettings {
   }
   dispose(): void {
     this.abort.abort();
+    this.presentation.dispose();
     this.root.remove();
   }
 }

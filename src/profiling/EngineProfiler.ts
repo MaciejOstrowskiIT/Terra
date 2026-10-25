@@ -47,6 +47,7 @@ export interface ProfilerBindings {
   buildings: BuildingWorld;
   store: WorldMutationStore;
   physicsDebug: { enabled: boolean };
+  overlay?: { open(): boolean; close(): void };
   zones: { target: object; method: string; name: string }[];
   preparation?: {
     pending: number;
@@ -258,15 +259,19 @@ export class EngineProfiler {
       this.bindings.physicsDebug.enabled = this.previousPhysicsDebug;
       this.panel = false;
       this.bindings.input.externalOverlay = false;
-      this.bindings.input.suspended =
-        this.previousSuspended || this.bindings.store.survival.dead;
-      if (
-        this.previousActive &&
-        !this.previousSuspended &&
-        !this.bindings.store.survival.dead
-      )
-        this.bindings.input.resumeAfterOverlay();
+      if (this.bindings.overlay) this.bindings.overlay.close();
+      else {
+        this.bindings.input.suspended =
+          this.previousSuspended || this.bindings.store.survival.dead;
+        if (
+          this.previousActive &&
+          !this.previousSuspended &&
+          !this.bindings.store.survival.dead
+        )
+          this.bindings.input.resumeAfterOverlay();
+      }
     } else {
+      if (this.bindings.overlay && !this.bindings.overlay.open()) return;
       this.panel = true;
       this.previousPhysicsDebug = this.bindings.physicsDebug.enabled;
       this.previousActive = this.bindings.input.active;

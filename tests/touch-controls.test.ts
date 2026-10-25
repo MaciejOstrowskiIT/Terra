@@ -2,6 +2,31 @@ import { afterEach, expect, it, vi } from "vitest";
 import { TouchControls } from "../src/ui/TouchControls";
 import { TouchState } from "../src/core/TouchState";
 import type { InputManager } from "../src/core/InputManager";
+const layout = vi.hoisted(() => ({
+  actions: null as
+    import("../src/ui/react/features/touch/TouchLayout").TouchActions | null,
+  update: vi.fn(),
+}));
+// This suite exercises pointer ownership; React rendering is covered by browser checks.
+vi.mock("../src/ui/react/features/touch/TouchLayout", () => ({
+  mountTouchLayout: (
+    _root: unknown,
+    _initial: unknown,
+    actions: import("../src/ui/react/features/touch/TouchLayout").TouchActions,
+  ) => {
+    layout.actions = actions;
+    const preference = document.createElement("label");
+    const mode = document.createElement("select");
+    return {
+      preference,
+      mode,
+      update: layout.update,
+      dispose() {
+        preference.remove();
+      },
+    };
+  },
+}));
 class ElementStub extends EventTarget {
   id = "";
   innerHTML = "";
@@ -127,4 +152,45 @@ it("owns joystick, camera and attack pointers independently and releases capture
   controls.dispose();
   root.dispatchEvent(event("pointerdown", 5));
   expect(touch.held.size).toBe(0);
+});
+
+it("keeps hybrid input available and restores canvas focus when preferences change", () => {
+  const doc = new EventTarget();
+  const body = new ElementStub();
+  vi.stubGlobal(
+    "document",
+    Object.assign(doc, { body, createElement: () => new ElementStub() }),
+  );
+  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("matchMedia", () =>
+    Object.assign(new EventTarget(), { matches: true }),
+  );
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn() });
+  const input = {
+    active: true,
+    touch: new TouchState(),
+    release: vi.fn(),
+    focusGame: vi.fn(),
+    resumeAfterOverlay: vi.fn(),
+  } as unknown as InputManager;
+  const controls = new TouchControls(
+    input,
+    new ElementStub() as unknown as HTMLCanvasElement,
+  );
+  controls.keyboard();
+  expect(body.classList.toggle).toHaveBeenCalledWith("keyboard-touch", true);
+  layout.actions!.mode("hybrid");
+  expect(controls.enabled).toBe(true);
+  expect(controls.mode).toBe("hybrid");
+  expect(input.focusGame).toHaveBeenCalledOnce();
+  expect(input.resumeAfterOverlay).toHaveBeenCalledOnce();
+  expect(layout.update).toHaveBeenLastCalledWith({
+    mode: "hybrid",
+    sensitivity: 1,
+    deadZone: 0.14,
+  });
+  layout.actions!.mode("mouse");
+  expect(controls.enabled).toBe(false);
+  expect(body.classList.toggle).toHaveBeenCalledWith("keyboard-touch", false);
+  controls.dispose();
 });

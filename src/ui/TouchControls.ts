@@ -1,3 +1,5 @@
+import { isInputMode, touchEnabled, type InputMode } from "../core/InputMode";
+import { mountTouchLayout } from "./react/features/touch/TouchLayout";
 import type { InputManager } from "../core/InputManager";
 
 /** Owns each pointer independently; captures never migrate between controls. */
@@ -9,28 +11,18 @@ export class TouchControls {
     { element: HTMLElement; kind: string; x: number; y: number }
   >();
   private readonly media = matchMedia("(any-pointer: coarse)");
+  private presentation: ReturnType<typeof mountTouchLayout>;
   private sensitivity = 1;
   private deadZone = 0.14;
   enabled = false;
-  mode: "auto" | "touch" | "mouse" = "auto";
+  mode: InputMode = "auto";
+  private keyboardInUse = false;
   constructor(
     private input: InputManager,
     canvas: HTMLCanvasElement,
   ) {
     this.root.id = "touch-controls";
-    this.root.innerHTML = `<div class="touch-tools"><button data-action="inventory" aria-label="Open inventory">▣<small>Pack</small></button><button data-action="building">⌂<small>Build</small></button><button data-action="skills">☆<small>Skills</small></button><button data-action="pause">Ⅱ<small>Menu</small></button><details class="touch-preferences"><summary aria-label="Touch settings">⚙</summary><label>Look sensitivity<input type="range" min="0.3" max="3" step="0.1" value="1" data-pref="sensitivity"></label><label>Joystick dead zone<input type="range" min="0.05" max="0.4" step="0.01" value="0.14" data-pref="deadZone"></label></details></div><div class="touch-stick" role="group" aria-label="Movement joystick; push fully to sprint" data-control="move"><span></span></div><div class="touch-actions">${[
-      ["Mouse0", "Attack"],
-      ["KeyE", "Interact"],
-      ["Space", "Jump"],
-      ["AltLeft", "Dodge"],
-      ["KeyC", "Crouch / Dive"],
-      ["Mouse2", "Block"],
-    ]
-      .map(
-        ([code, label]) =>
-          `<button data-control="${code}" aria-label="${label}">${label}</button>`,
-      )
-      .join("")}</div>`;
+
     document.body.append(this.root);
     try {
       const saved = JSON.parse(
@@ -43,84 +35,50 @@ export class TouchControls {
     } catch {
       /* Defaults also work in private browsing. */
     }
-    this.root
-      .querySelector('[data-control="KeyE"]')!
-      .setAttribute("data-control", "interact");
-    const opts = { signal: this.abort.signal };
-    const update = () => {
-      this.enabled =
-        this.mode === "touch" || (this.mode === "auto" && this.media.matches);
-      document.body.classList.toggle("touch-input", this.enabled);
-      if (!this.enabled) this.reset();
-    };
-    this.media.addEventListener("change", update, opts);
-    const mode = document.createElement("select");
-    mode.setAttribute("aria-label", "Input mode");
-    mode.innerHTML =
-      '<option value="auto">Automatic input</option><option value="touch">Touch controls</option><option value="mouse">Mouse / keyboard</option>';
-    const preference = document.createElement("label");
-    preference.className = "input-mode-choice";
-    preference.append(mode);
-    document.body.append(preference);
     try {
       const saved = localStorage.getItem("terra-input-mode");
-      if (saved === "touch" || saved === "mouse") this.mode = saved;
+      if (isInputMode(saved)) this.mode = saved;
     } catch {}
-    mode.value = this.mode;
-    mode.addEventListener(
-      "change",
-      () => {
-        this.input.release();
-        this.mode = mode.value as typeof this.mode;
+    this.presentation = mountTouchLayout(this.root, this.preferences(), {
+      mode: (mode) => {
+        const resume = input.active;
+        input.release();
+        this.mode = mode;
+        this.keyboardInUse = false;
         try {
-          localStorage.setItem("terra-input-mode", this.mode);
+          localStorage.setItem("terra-input-mode", mode);
         } catch {}
-        update();
+        this.updateMode();
+        this.presentation.update(this.preferences());
+        input.focusGame();
+        if (resume) input.resumeAfterOverlay();
       },
-      opts,
-    );
-    this.abort.signal.addEventListener("abort", () => preference.remove(), {
-      once: true,
-    });
-    update();
-    for (const field of this.root.querySelectorAll<HTMLInputElement>(
-      "[data-pref]",
-    )) {
-      field.value = String(
-        field.dataset.pref === "sensitivity" ? this.sensitivity : this.deadZone,
-      );
-      field.addEventListener(
-        "input",
-        () => {
-          if (field.dataset.pref === "sensitivity")
-            this.sensitivity = Number(field.value);
-          else this.deadZone = Number(field.value);
-          try {
-            localStorage.setItem(
-              "terra-touch",
-              JSON.stringify({
-                sensitivity: this.sensitivity,
-                deadZone: this.deadZone,
-              }),
-            );
-          } catch {}
-        },
-        opts,
-      );
-    }
-    this.root.addEventListener(
-      "click",
-      (e) => {
-        const action = (e.target as HTMLElement).closest<HTMLElement>(
-          "[data-action]",
-        )?.dataset.action;
+      preference: (name, value) => {
+        this[name] =
+          name === "sensitivity"
+            ? Math.max(0.3, Math.min(3, value))
+            : Math.max(0.05, Math.min(0.4, value));
+        try {
+          localStorage.setItem(
+            "terra-touch",
+            JSON.stringify({
+              sensitivity: this.sensitivity,
+              deadZone: this.deadZone,
+            }),
+          );
+        } catch {}
+        this.presentation.update(this.preferences());
+      },
+      action: (action) => {
         if (action === "inventory") input.onToggleInventory();
         if (action === "building") input.onToggleBuilding();
         if (action === "skills") input.onToggleSkills();
         if (action === "pause") input.release();
       },
-      opts,
-    );
+    });
+    const opts = { signal: this.abort.signal };
+    this.media.addEventListener("change", () => this.updateMode(), opts);
+    this.updateMode();
     const start = (e: PointerEvent) => {
       if (
         e.pointerType !== "touch" ||
@@ -136,6 +94,10 @@ export class TouchControls {
       if (!element) return;
       const control = element === canvas ? "look" : element.dataset.control!;
       const kind = control === "interact" ? "Interact" : control;
+      if (kind === "move" && this.mode === "auto" && this.keyboardInUse) {
+        this.keyboardInUse = false;
+        this.updateMode();
+      }
       if ([...this.pointers.values()].some((p) => p.kind === kind)) return;
       e.preventDefault();
       input.lock();
@@ -169,6 +131,28 @@ export class TouchControls {
     );
     window.addEventListener("resize", () => this.reset(), opts);
     window.addEventListener("blur", () => this.reset(), opts);
+  }
+  private preferences() {
+    return {
+      mode: this.mode,
+      sensitivity: this.sensitivity,
+      deadZone: this.deadZone,
+    };
+  }
+  private updateMode(): void {
+    this.enabled = touchEnabled(this.mode, this.media.matches);
+    document.body.classList.toggle("touch-input", this.enabled);
+    document.body.classList.toggle(
+      "keyboard-touch",
+      this.enabled && (this.mode === "hybrid" || this.keyboardInUse),
+    );
+    if (!this.enabled) this.reset();
+  }
+  keyboard(): void {
+    if (this.mode !== "auto" || !this.media.matches || this.keyboardInUse)
+      return;
+    this.keyboardInUse = true;
+    this.updateMode();
   }
   private move(e: PointerEvent): void {
     const p = this.pointers.get(e.pointerId);
@@ -219,7 +203,8 @@ export class TouchControls {
   dispose(): void {
     this.reset();
     this.abort.abort();
+    this.presentation.dispose();
     this.root.remove();
-    document.body.classList.remove("touch-input");
+    document.body.classList.remove("touch-input", "keyboard-touch");
   }
 }
