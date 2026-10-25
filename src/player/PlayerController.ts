@@ -257,8 +257,18 @@ export class PlayerController {
           ? this.config.acceleration
           : this.config.airAcceleration) * dt,
       );
-    this.vx += (targetX - this.vx) * blend;
-    this.vz += (targetZ - this.vz) * blend;
+    const planted =
+      this.grounded &&
+      !moving &&
+      this.dodgeRemaining <= 0 &&
+      !this.swimming.wading;
+    if (planted) {
+      this.vx = 0;
+      this.vz = 0;
+    } else {
+      this.vx += (targetX - this.vx) * blend;
+      this.vz += (targetZ - this.vz) * blend;
+    }
     if (this.dodgeRemaining > 0) {
       this.vx = this.dodgeX;
       this.vz = this.dodgeZ;
@@ -314,6 +324,12 @@ export class PlayerController {
     );
     const corrected = this.controller.computedMovement(this.movement);
     this.grounded = this.controller.computedGrounded();
+    // Keep Rapier's vertical contact/step solving, but discard gravity's lateral
+    // projection on a slope when the grounded player has no movement intent.
+    if (planted && this.grounded && this.verticalVelocity <= 0) {
+      corrected.x = 0;
+      corrected.z = 0;
+    }
     if (this.grounded && this.verticalVelocity < 0) this.verticalVelocity = -1;
     if (
       corrected.y < this.verticalVelocity * dt - 0.001 &&

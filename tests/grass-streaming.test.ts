@@ -84,6 +84,106 @@ it("streams bounded visual grass, applies density locally, and releases render o
   f.grass.dispose();
   expect(f.scene.children).toHaveLength(0);
 });
+function grassMesh(scene: THREE.Scene): THREE.InstancedMesh {
+  return scene.getObjectByName("ground-grass") as THREE.InstancedMesh;
+}
+it("anchors every clump to its terrain translation and reveals without changing instance counts or transforms", () => {
+  const f = fixture();
+  f.update();
+  WorkerStub.all[0].complete();
+  f.update(30);
+  const mesh = grassMesh(f.scene),
+    roots = mesh.geometry.getAttribute("grassRoot");
+  const basis = mesh.geometry.getAttribute("grassBasis");
+  expect(mesh.userData.grassReveal).toBe(0);
+  expect(mesh.count).toBe(2048);
+  const matrices = mesh.instanceMatrix.array.slice();
+  for (let i = 0; i < mesh.count; i++) {
+    expect(roots.getX(i)).toBe(matrices[i * 16 + 12]);
+    expect(roots.getY(i)).toBe(matrices[i * 16 + 13]);
+    expect(roots.getZ(i)).toBe(matrices[i * 16 + 14]);
+    expect(basis.getX(i)).toBe(matrices[i * 16]);
+    expect(basis.getY(i)).toBe(matrices[i * 16 + 8]);
+  }
+  f.update(450);
+  expect(mesh.userData.grassReveal).toBeCloseTo(0.5);
+  expect(mesh.count).toBe(2048);
+  expect(mesh.instanceMatrix.array).toEqual(matrices);
+  f.update(450);
+  expect(mesh.userData.grassReveal).toBe(1);
+  f.grass.dispose();
+});
+it("waits for shader preparation before starting the reveal", () => {
+  const f = fixture();
+  vi.mocked(f.chunks.prepareDecorations).mockImplementation((root) => {
+    root.visible = false;
+  });
+  f.update();
+  WorkerStub.all[0].complete();
+  f.update(30);
+  const mesh = grassMesh(f.scene);
+  f.update(2000);
+  expect(mesh.userData.grassReveal).toBe(0);
+  mesh.visible = true;
+  f.update();
+  expect(mesh.userData.grassReveal).toBe(0);
+  f.update(450);
+  expect(mesh.userData.grassReveal).toBeCloseTo(0.5);
+  f.grass.dispose();
+});
+it("keeps the outer tile ring until all its roots have passed the distance fade", () => {
+  const f = fixture();
+  f.update();
+  WorkerStub.all[0].complete();
+  f.update(30);
+  f.update(1000);
+  const mesh = grassMesh(f.scene);
+  // Center is outside the request radius, but the tile's nearest roots are
+  // still within the 16 m draw distance. Do not remove the whole patch early.
+  f.camera.position.x = 38;
+  f.update(300);
+  expect(grassMesh(f.scene)).toBe(mesh);
+  expect(f.chunks.supersedeDecoration).not.toHaveBeenCalled();
+  f.camera.position.x = 60;
+  f.update(300);
+  expect(f.scene.getObjectByName("ground-grass")).toBeUndefined();
+  f.grass.dispose();
+});
+it("switches LOD in place without hiding tiles, re-uploading attributes or scheduling preparation", () => {
+  const f = fixture();
+  f.config.grassDistance = 56;
+  f.update();
+  WorkerStub.all[0].complete();
+  f.update(30);
+  f.update(1000);
+  const near = grassMesh(f.scene);
+  const geometry = near.geometry;
+  const matrixVersion = near.instanceMatrix.version;
+  const roots = geometry.getAttribute(
+    "grassRoot",
+  ) as THREE.InstancedBufferAttribute;
+  const rootVersion = roots.version;
+  expect(geometry.drawRange.count).toBe(105);
+  f.camera.position.x = 50;
+  f.update(300);
+  const far = grassMesh(f.scene);
+  expect(far).toBe(near);
+  expect(far.geometry).toBe(geometry);
+  expect(geometry.drawRange.count).toBe(45);
+  expect(far.visible).toBe(true);
+  expect(far.userData.grassReveal).toBe(1);
+  f.camera.position.x = 43;
+  f.update(300);
+  expect(grassMesh(f.scene)).toBe(near);
+  expect(geometry.drawRange.count).toBe(105);
+  expect(near.instanceMatrix.version).toBe(matrixVersion);
+  expect(roots.version).toBe(rootVersion);
+  expect(f.chunks.prepareDecorations).toHaveBeenCalledOnce();
+  expect(f.chunks.supersedeDecoration).not.toHaveBeenCalled();
+  expect(near.userData.grassReveal).toBe(1);
+  expect(near.geometry.getAttribute("grassRoot").getY(0)).toBeCloseTo(9.965);
+  f.grass.dispose();
+});
 it("rejects an async result after leaving its tile and after world reset", () => {
   const f = fixture();
   f.update();
