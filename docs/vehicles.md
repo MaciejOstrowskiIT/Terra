@@ -12,6 +12,7 @@ Craft **Wooden Boat** (60 Wood + 8 Fiber Rope, 15 s) or **Bicycle** (12 Iron Ing
 - **W/S** propel forward/backward; **A/D** steer. Boats retain inertia and follow river currents.
 - Bicycle: **Shift** pedals faster; **Space** brakes. Deep water suppresses propulsion.
 - **E**, the HUD Exit button or the touch interaction control dismounts. Exit probes four positions beside the hull; when all are blocked the player remains mounted and receives an explanation.
+- **Shift+E** while looking at a vehicle packs it into the owner's inventory. It must be empty, almost stationary (below 0.75 m/s) and within reach, with no obstruction. A full backpack leaves the vehicle intact. Damage is retained in item metadata and restored when placed again. The multiplayer server performs all checks; repeated commands cannot grant extra items. This shortcut currently requires a keyboard.
 - A passenger cannot steer. After the driver leaves, the passenger can exit/re-enter to take the driver's seat.
 
 Walking, swimming and ladders resume through the existing player controller after exiting. Harvesting, combat, fishing and building input are disabled while riding. Normal survival needs continue.

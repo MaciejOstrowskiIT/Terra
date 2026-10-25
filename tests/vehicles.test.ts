@@ -215,6 +215,77 @@ describe("vehicle physics and seat authority", () => {
     expect(p.enabled).toBe(false);
     expect(p.grounded).toBe(false);
   });
+  it("packs a vehicle atomically, rejects duplicates and preserves damage on replacement", () => {
+    const inventory = new InventoryService();
+    const owner = player("one");
+    const vehicle = store.records.get(record().id)!;
+    vehicle.health = 123;
+    run(1 / 60);
+    store.onChange = () => {
+      expect(inventory.count("wooden-boat")).toBe(1);
+      expect(store.records.size).toBe(0);
+    };
+    expect(vehicles.pickup("one", vehicle.id, owner, inventory).ok).toBe(true);
+    expect(vehicles.bodies.has(vehicle.id)).toBe(false);
+    expect(vehicles.pickup("one", vehicle.id, owner, inventory).ok).toBe(false);
+    expect(inventory.count("wooden-boat")).toBe(1);
+    expect(inventory.get(0)?.metadata?.vehicleHealth).toBe(123);
+    store.onChange = () => {};
+    const restored = new InventoryService();
+    restored.restore(inventory.snapshot());
+    const buildings = new BuildingService(restored);
+    buildings.restore(null, "vehicles");
+    buildings.reserveIdentifiers([vehicle.id]);
+    buildings.vehiclePlacement = {
+      validate: () => ({ ok: true }),
+      commit: (p) => store.create(p),
+    };
+    expect(
+      buildings.place(
+        {
+          type: "wooden-boat",
+          position: [10, 2, 10],
+          yaw: 0,
+          grounded: true,
+          supportIds: [],
+        },
+        () => ({ ok: true }),
+      ).ok,
+    ).toBe(true);
+    expect([...store.records.values()][0].health).toBe(123);
+    expect(restored.count("wooden-boat")).toBe(0);
+  });
+  it("rejects packing occupied, moving, foreign, hidden, distant vehicles or a full backpack", () => {
+    const inventory = new InventoryService();
+    const owner = player("one");
+    const vehicle = store.records.get(record().id)!;
+    const pack = () => vehicles.pickup("one", vehicle.id, owner, inventory);
+    vehicle.owner = "two";
+    expect(pack().ok).toBe(false);
+    vehicle.owner = "one";
+    vehicle.velocity[0] = 2;
+    expect(pack().ok).toBe(false);
+    vehicle.velocity[0] = 0;
+    owner.teleport(50, 2, 10);
+    expect(pack().ok).toBe(false);
+    owner.teleport(12, 2, 10);
+    const obstacle = physics.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(0.2, 2, 2)
+        .setTranslation(11, 2, 10)
+        .setCollisionGroups(groups(Layers.building)),
+    );
+    physics.world.step();
+    expect(pack().ok).toBe(false);
+    physics.world.removeCollider(obstacle, false);
+    const passenger = player("two", 8);
+    expect(vehicles.enter("two", vehicle.id, passenger).ok).toBe(true);
+    expect(pack().ok).toBe(false);
+    expect(vehicles.exit("two").ok).toBe(true);
+    expect(inventory.add("wooden-boat", 36).ok).toBe(true);
+    expect(pack().ok).toBe(false);
+    expect(inventory.count("wooden-boat")).toBe(36);
+    expect(store.records.has(vehicle.id)).toBe(true);
+  });
   it("reserves two seats atomically, rejects a third rider and safely restores walking", () => {
     const a = player("one"),
       b = player("two", 8),

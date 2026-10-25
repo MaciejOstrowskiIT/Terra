@@ -546,6 +546,7 @@ export class AuthorityDomain {
       switch (command.type) {
         case "vehicleEnter": return this.sim.vehicles.enter(actor.id, command.vehicle, actor.controller);
         case "vehicleExit": return this.sim.vehicles.exit(actor.id);
+        case "vehiclePickup": return this.sim.vehicles.pickup(actor.id, command.vehicle, actor.controller, p.inventory);
         case "testGrant":
           if (!this.sim.config.TEST_TOOLS_ENABLED || !testAuthorized)
             return fail(

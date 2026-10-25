@@ -12,6 +12,7 @@ export interface Interactable {
   range?: number;
   prompt: string;
   interact: () => void;
+  secondary?: () => void;
 }
 /** The nearest physics hit wins, so terrain and solid obstacles occlude targets. */
 export class InteractionSystem {
@@ -42,8 +43,9 @@ export class InteractionSystem {
         ? target
         : null;
   }
-  interact(): void {
-    this.current?.interact();
+  interact(secondary = false): void {
+    if (secondary && this.current?.secondary) this.current.secondary();
+    else this.current?.interact();
   }
 }
 

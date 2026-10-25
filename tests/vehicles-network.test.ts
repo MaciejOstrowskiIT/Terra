@@ -60,8 +60,10 @@ async function command(
   client: Room<unknown, NetworkWorld>,
   id: string,
   value: GameCommand,
+  sequence?: number,
 ): Promise<ActionResult> {
-  const seq = authority().simulation.domain.players.get(id)!.actionSeq + 1;
+  const seq =
+    sequence ?? authority().simulation.domain.players.get(id)!.actionSeq + 1;
   return new Promise((resolve) => {
     const off = client.onMessage<ActionResult>("actionResult", (result) => {
       if (result.seq === seq) {
@@ -240,3 +242,41 @@ it("recovers the same vehicle and ownership after a full server/database reconne
   ]);
   expect(authority().simulation.domain.vehicles.records.size).toBe(1);
 }, 20000);
+
+it("packs only the owner's empty vehicle and makes retries inventory-safe", async () => {
+  a.onMessage<VehicleSnapshot>("vehicles", (snapshot) => {
+    seenA = snapshot;
+  });
+  b.onMessage<VehicleSnapshot>("vehicles", (snapshot) => {
+    seenB = snapshot;
+  });
+  const sim = authority().simulation;
+  const vehicle = sim.domain.vehicles.records.get(vehicleId)!;
+  vehicle.velocity = [0, 0, 0];
+  vehicle.health = 123;
+  for (const id of [aId, bId])
+    sim.players
+      .get(id)!
+      .controller.teleport(
+        vehicle.position[0] + 2,
+        vehicle.position[1],
+        vehicle.position[2],
+      );
+  sim.physics.world.step();
+  expect(
+    (await command(b, bId, { type: "vehiclePickup", vehicle: vehicleId })).ok,
+  ).toBe(false);
+  const request = { type: "vehiclePickup", vehicle: vehicleId } as const;
+  const result = await command(a, aId, request);
+  expect(result.ok, result.error).toBe(true);
+  expect((await command(a, aId, request, result.seq)).ok).toBe(true);
+  expect((await command(a, aId, request)).ok).toBe(false);
+  const inventory = sim.domain.players.get(aId)!.inventory;
+  expect(inventory.count("wooden-boat")).toBe(1);
+  expect(
+    inventory.slots.find((item) => item?.itemId === "wooden-boat")?.metadata
+      ?.vehicleHealth,
+  ).toBe(123);
+  expect(sim.domain.vehicles.records.size).toBe(0);
+  await until(() => seenA.records.length === 0 && seenB.records.length === 0);
+});

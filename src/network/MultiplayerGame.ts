@@ -204,7 +204,7 @@ export class MultiplayerGame {
     );
     const vehicleValidation = new VehicleController(store.vehicles, this.physics, this.player.swimming.water!, () => this.world.generator, (x,z) => this.terrain.hasSupport(x,z));
     store.buildings.vehiclePlacement!.validate = p => vehicleValidation.validatePlacement(p);
-    this.vehicleWorld = new VehicleWorld(this.scene, store.vehicles, this.physics, this.interaction, id => { void this.session.command({ type: "vehicleEnter", vehicle: id }); }, false);
+    this.vehicleWorld = new VehicleWorld(this.scene, store.vehicles, this.physics, this.interaction, id => { void this.session.command({ type: "vehicleEnter", vehicle: id }); }, false, id => { void this.session.command({ type: "vehiclePickup", vehicle: id }).then(result => { store.notice = result.ok ? "Vehicle packed into your backpack." : result.error ?? "Cannot pack vehicle"; }); });
     this.session.onVehicles = s => { store.vehicles.restore(s, store.seed); };
     if (this.session.vehicles) this.session.onVehicles(this.session.vehicles);
     const client = this;
@@ -326,7 +326,7 @@ export class MultiplayerGame {
       store.notice = text;
     };
     this.input.onSecondary = () => {
-      if (this.builder.active) this.builder.toggleMenu();
+      if (this.builder.active) this.builder.close();
     };
     this.input.onToggleBuilding = () => {
       if (!store.survival.dead) {
@@ -552,7 +552,7 @@ export class MultiplayerGame {
         this.input.consume("Interact")
       ) {
         if (this.player.mounted) void this.session.command({ type: "vehicleExit" });
-        else if (this.interaction.current) this.interaction.interact();
+        else if (this.interaction.current) this.interaction.interact(this.input.down("ShiftLeft") || this.input.down("ShiftRight"));
         else {
           const direction = new THREE.Vector3();
           this.camera.getWorldDirection(direction);

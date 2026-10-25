@@ -14,6 +14,8 @@ import { profiler } from "../profiling/PerformanceProfiler";
 import { vehicleRegistry, type VehicleDefinition } from "./VehicleRegistry";
 import { VehicleStore, type VehicleRecord } from "./VehicleStore";
 import { VehiclePhysics } from "./VehiclePhysics";
+import { InventoryService, makeItem } from "../inventory/InventoryService";
+import { itemRegistry } from "../items/ItemRegistry";
 
 import {
   getVehicleStrategy,
@@ -170,6 +172,78 @@ export class VehicleController {
     player.mounted = { id: vehicle, seat };
     this.ensure(p);
     this.follow(this.riders.get(id)!);
+    return { ok: true };
+  }
+  pickup(
+    id: string,
+    vehicle: string,
+    player: PlayerController,
+    inventory: InventoryService,
+    owner = id,
+  ): PlacementResult {
+    const record = this.store.records.get(vehicle);
+    if (
+      !record ||
+      record.health <= 0 ||
+      !player.enabled ||
+      player.stats.health <= 0 ||
+      player.mounted ||
+      this.riders.has(id) ||
+      Math.hypot(
+        player.position.x - record.position[0],
+        player.position.y - record.position[1],
+        player.position.z - record.position[2],
+      ) > 4
+    )
+      return { ok: false, error: "Vehicle is out of reach." };
+    if (record.owner && record.owner !== owner)
+      return { ok: false, error: "Only the owner can pack this vehicle." };
+    for (const rider of this.riders.values())
+      if (rider.vehicle === vehicle)
+        return { ok: false, error: "Everyone must exit the vehicle first." };
+    if (Math.hypot(...record.velocity) > 0.75)
+      return { ok: false, error: "Stop the vehicle before packing it." };
+    if (itemRegistry.get(record.definition)?.placeable?.kind !== "vehicle")
+      return { ok: false, error: "This vehicle cannot be packed." };
+    const delta = {
+      x: record.position[0] - player.position.x,
+      y: record.position[1] - player.position.y,
+      z: record.position[2] - player.position.z,
+    };
+    if (
+      this.physics.world.castRay(
+        new RAPIER.Ray(player.position, delta),
+        0.95,
+        true,
+        RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+        groups(
+          Layers.player,
+          Layers.terrain | Layers.obstacle | Layers.building,
+        ),
+        player.collider,
+      )
+    )
+      return { ok: false, error: "Vehicle is behind an obstacle." };
+    const result = inventory.atomic((draft) => {
+      const slot = draft.slots.findIndex(
+        (item, index) => index < 36 && !item && !inventory.isLocked(index),
+      );
+      if (slot < 0) return false;
+      const item = makeItem(draft, record.definition, 1);
+      item.metadata = { vehicleHealth: record.health };
+      draft.slots[slot] = item;
+      return true;
+    }, false);
+    if (!result.ok)
+      return { ok: false, error: "Make room in your backpack first." };
+    // Both authoritative mutations complete before save/change observers run.
+    this.store.records.delete(vehicle);
+    this.store.previousPoses.delete(vehicle);
+    this.bodies.get(vehicle)?.dispose();
+    this.bodies.delete(vehicle);
+    this.store.revision++;
+    this.store.onChange();
+    inventory.onChange();
     return { ok: true };
   }
   exit(id: string, force = false): PlacementResult {

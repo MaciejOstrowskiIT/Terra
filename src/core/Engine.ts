@@ -534,7 +534,7 @@ export class Engine {
     this.water = new WaterVolumeSystem(() => this.world.generator);
     this.vehicles = new VehicleController(this.mutations.vehicles, this.physics, this.water, () => this.world.generator, (x,z) => this.terrainPhysics.hasSupport(x,z));
     this.mutations.buildings.vehiclePlacement!.validate = p => this.vehicles.validatePlacement(p);
-    this.vehicleWorld = new VehicleWorld(this.scene, this.mutations.vehicles, this.physics, this.interaction, id => { const result = this.vehicles.enter("local", id, this.player); this.ui.message(result.ok ? "WASD · E exit · Shift pedal faster · Space brake" : result.error ?? "Cannot board"); }, true);
+    this.vehicleWorld = new VehicleWorld(this.scene, this.mutations.vehicles, this.physics, this.interaction, id => { const result = this.vehicles.enter("local", id, this.player); this.ui.message(result.ok ? "WASD · E exit · Shift pedal faster · Space brake" : result.error ?? "Cannot board"); }, true, id => { const result = this.vehicles.pickup("local", id, this.player, this.mutations.inventory, this.mutations.vehicles.placementOwner); this.ui.message(result.ok ? "Vehicle packed into your backpack." : result.error ?? "Cannot pack vehicle"); });
     this.player.swimming.water = this.water;
     this.environment.water = this.water;
     this.spawn.water = (x, y, z) => this.water.query(x, y, z);
@@ -580,7 +580,7 @@ export class Engine {
     };
     this.input.onToggleBuilding = () => this.toggleBuilding();
     this.input.onSecondary = () => {
-      if (this.builder.active) this.builder.toggleMenu();
+      if (this.builder.active) this.builder.close();
       else if (this.input.active && !this.combat.usesSecondary) this.useItem();
     };
     this.mutations.crafting.onComplete = (name, quantity) => {
@@ -1684,7 +1684,7 @@ export class Engine {
         !this.mutations.survival.dead
       ) {
         if (this.player.mounted) { const result = this.vehicles.exit("local"); if (!result.ok) this.ui.message(result.error ?? "Cannot exit"); }
-        else { this.interaction.update(this.player.collider); this.interaction.interact(); }
+        else { this.interaction.update(this.player.collider); this.interaction.interact(this.input.down("ShiftLeft") || this.input.down("ShiftRight")); }
       }
       if (
         this.input.consume(this.input.useKey) &&

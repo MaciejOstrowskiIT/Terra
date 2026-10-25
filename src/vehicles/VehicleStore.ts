@@ -66,7 +66,7 @@ export class VehicleStore {
       ],
       yaw: p.yaw,
       velocity: [0, 0, 0],
-      health: d.durability,
+      health: Math.min(d.durability, p.health),
       owner: this.placementOwner,
     });
     this.revision++;

@@ -85,6 +85,8 @@ export function BuildingWheel({
       onClick={() => onClose()}
       onContextMenu={(e) => {
         e.preventDefault();
+        e.stopPropagation();
+        onExit();
       }}
     >
       <div

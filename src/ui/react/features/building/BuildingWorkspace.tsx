@@ -41,7 +41,13 @@ function BuildingWorkspace({
   const view = useSyncExternalStore(store.subscribe, store.getSnapshot);
   return (
     <>
-      <div className="build-heading">
+      <div
+        className="build-heading"
+        onContextMenu={(event) => {
+          event.preventDefault();
+          actions.exit();
+        }}
+      >
         <div className="build-brand">
           <span className="build-eyebrow">TERRA / HOMESTEAD</span>
           <strong>Build</strong>
@@ -121,7 +127,7 @@ function BuildingWorkspace({
         </span>
         <BoundElement as="span" id="build-height-hint" />
         <span>
-          <b>B / RMB</b> choose · <b>ESC</b> exit
+          <b>B</b> choose · <b>RMB / ESC</b> exit
         </span>
       </div>
       {view.menu &&

@@ -125,6 +125,24 @@ function fixture() {
   };
 }
 describe("building wheel input ownership", () => {
+  it.each([false, true])(
+    "right-click exit ends placement and restores input (wheel %s)",
+    (open) => {
+      const { controller, input, hud } = fixture();
+      if (open) controller.setMenu(true);
+      controller.close();
+      expect(
+        controller.active ||
+          hud.menuOpen ||
+          input.suspended ||
+          input.externalOverlay,
+      ).toBe(false);
+      expect(input.resumeAfterOverlay).toHaveBeenCalledOnce();
+      expect(hud.show).toHaveBeenCalledWith(false);
+      controller.close();
+      expect(input.resumeAfterOverlay).toHaveBeenCalledOnce();
+    },
+  );
   it("suspends movement and hides placement while selecting", () => {
     const { controller, input, hud } = fixture();
     controller.setMenu(true);

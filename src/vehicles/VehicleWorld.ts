@@ -39,6 +39,7 @@ export class VehicleWorld {
     private interaction: InteractionSystem,
     private enter: (id: string) => void,
     private authoritative: boolean,
+    private pickup?: (id: string) => void,
   ) {}
   update(dt: number, camera: THREE.Camera, physicsAlpha = 1): void {
     const desired = new Set<string>();
@@ -88,8 +89,9 @@ export class VehicleWorld {
         );
         this.interaction.targets.set(collider.handle, {
           kind: "vehicle",
-          prompt: `Board ${d.name}`,
+          prompt: `Board ${d.name}${this.pickup ? " · Shift+E pack" : ""}`,
           interact: () => this.enter(p.id),
+          ...(this.pickup ? { secondary: () => this.pickup!(p.id) } : {}),
         });
         const hull = this.authoritative
           ? undefined

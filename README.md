@@ -8,6 +8,8 @@ Craft and place a **two-seat Wooden Boat** or **Bicycle** through **B → Struct
 
 Vehicle-specific `Definition.ts`, `Model.ts` and `Strategy.ts` live under `src/vehicles/vehicle/<name>/`. The shared controller dispatches registered strategies and optional preparation hooks; adding another vehicle does not require changing that controller. Existing IDs, saves and registration APIs are preserved.
 
+**Shift+E** while looking at your empty, stopped vehicle packs it into your inventory, retaining its damage. **RMB** exits building mode directly, including the open radial picker; **B** opens the picker.
+
 ## React UI
 
 Normal worlds now use **streamed instanced grass** with continuous sand/snow/grass biome transitions. Mountains, deserts and beaches exclude grass. Configure **Settings → Rendering → Grass** (density, distance, wind); controls are local and independent of landscape render distance. See [grass rendering and settings](docs/grass-world.md).
@@ -16,7 +18,7 @@ Visual grass prototype: open **`?seed=blankgrass`** for a 40 × 40 m meadow with
 
 Tablet keyboard covers: choose **Controls → Keyboard + touch look** for WASD plus finger camera control. The mode selector remains available in-game. The radial building picker supports slide-to-preview/release-to-select gestures. See [tablet controls and UI](docs/tablet-controls.md).
 
-Building **B** now has a React radial picker (B / RMB, categories, central cost preview), triangle floors, **− / =** foundation elevation (10 cm steps, up to +3 m), downward stairs anchored to an upper floor edge, and build-order-independent roof seating joints. See [building controls and compatibility](docs/building-workshop.md).
+Building **B** now has a React radial picker (B to choose, RMB to exit, categories, central cost preview), triangle floors, **− / =** foundation elevation (10 cm steps, up to +3 m), downward stairs anchored to an upper floor edge, and build-order-independent roof seating joints. See [building controls and compatibility](docs/building-workshop.md).
 
 The game UI renders through React: main menu, HUD, loading/death overlays, inventory/equipment, crafting, stations, storage, campfires, building, skills/perks, settings, touch controls, multiplayer and profiler. Entry: `src/ui/react/shell/AppShell.tsx`; feature views: `src/ui/react/features/`. `main.ts` creates Engine and `src/ui/GameUICoordinator.ts` separately, connecting them through `src/core/GameClientAPI.ts`. Engine owns simulation/rendering and sends semantic UI notifications through an interface; the coordinator owns panels, HUD, loading presentation and lazy settings registration. `src/ui/WorkspaceCoordinator.ts` shares cursor-safe workspace transitions and cleanup between single-player and multiplayer. `src/ui/MultiplayerUICoordinator.ts` separately owns multiplayer HUD/settings/test-tool presentation through `src/network/MultiplayerClientAPI.ts`; transport, prediction and authority remain in the network/game services. Existing domain services and authoritative multiplayer commands remain unchanged.
 

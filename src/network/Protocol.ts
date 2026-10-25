@@ -90,6 +90,7 @@ export const actionSchema = z
     command: z.discriminatedUnion("type", [
       z.object({ type: z.literal("vehicleEnter"), vehicle: id }).strict(),
       z.object({ type: z.literal("vehicleExit") }).strict(),
+      z.object({ type: z.literal("vehiclePickup"), vehicle: id }).strict(),
       z
         .object({
           type: z.literal("testGrant"),

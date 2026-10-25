@@ -178,11 +178,14 @@ export class BuildingService {
     const cost = this.checkCost(candidate.type);
     if (!cost.ok) return cost;
     const draft = this.inventory.snapshot();
+    let vehicleHealth: number | undefined;
     for (const c of this.costs(candidate.type)) {
       let need = c.quantity;
       for (let i = 0; i < 36 && need; i++) {
         const a = draft.slots[i];
         if (this.inventory.isLocked(i) || a?.itemId !== c.itemId) continue;
+        if (buildingRegistry.get(candidate.type)?.vehicle === a.itemId && typeof a.metadata?.vehicleHealth === "number")
+          vehicleHealth = a.metadata.vehicleHealth;
         const n = Math.min(need, a.quantity);
         a.quantity -= n;
         need -= n;
@@ -203,6 +206,8 @@ export class BuildingService {
       ...(this.freeBuild ? { testBuilt: true } : {}),
       ...(definition.containerSlots ? { container: emptyInventory() } : {}),
     };
+    if (definition.vehicle && vehicleHealth !== undefined && Number.isFinite(vehicleHealth))
+      record.health = Math.max(0.01, Math.min(definition.health, vehicleHealth));
     this.inventory.restore(draft);
     if (definition.vehicle) {
       this.vehiclePlacement!.commit(record);

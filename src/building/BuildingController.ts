@@ -80,8 +80,7 @@ export class BuildingController {
         this.input.focusGame();
       },
       () => {
-        this.exit();
-        this.input.resumeAfterOverlay();
+        this.close();
       },
       () => this.confirmDemolition(),
       () => this.cancelConfirmation(),
@@ -171,6 +170,11 @@ export class BuildingController {
       if (resume) this.input.resumeAfterOverlay();
     }
   }
+  close(): void {
+    if (!this.active) return;
+    this.exit();
+    this.input.resumeAfterOverlay();
+  }
   exit(): void {
     this.setMenu(false, false);
     this.active = false;
@@ -235,7 +239,10 @@ export class BuildingController {
     const d = buildingRegistry.get(p.type)!;
     if (d.vehicle) {
       const vehicle = this.service.vehiclePlacement?.validate(p);
-      if (!vehicle?.ok) return vehicle ?? { ok: false, error: "Vehicle placement unavailable." };
+      if (!vehicle?.ok)
+        return (
+          vehicle ?? { ok: false, error: "Vehicle placement unavailable." }
+        );
       const collision = this.world.physics.validate(p, this.player.collider);
       return collision.ok ? this.service.checkCost(p.type) : collision;
     }
@@ -312,13 +319,27 @@ export class BuildingController {
     }
     this.targetId = null;
     const definition = this.definition;
-    if (definition.vehicle && vehicleRegistry.get(definition.vehicle)?.type === "WATER") {
-      const sample = this.camera.position.clone().addScaledVector(this.direction, 4);
+    if (
+      definition.vehicle &&
+      vehicleRegistry.get(definition.vehicle)?.type === "WATER"
+    ) {
+      const sample = this.camera.position
+        .clone()
+        .addScaledVector(this.direction, 4);
       const level = this.seaLevel(sample.x, sample.z);
       const along = (level - this.camera.position.y) / this.direction.y;
-      if (Number.isFinite(along) && along > 0.2 && along <= 6) sample.copy(this.camera.position).addScaledVector(this.direction, along);
+      if (Number.isFinite(along) && along > 0.2 && along <= 6)
+        sample
+          .copy(this.camera.position)
+          .addScaledVector(this.direction, along);
       sample.y = this.seaLevel(sample.x, sample.z);
-      this.candidate = { type: definition.id, position: sample.toArray() as Vec3, yaw: this.rotation * Math.PI / 2, grounded: true, supportIds: [] };
+      this.candidate = {
+        type: definition.id,
+        position: sample.toArray() as Vec3,
+        yaw: (this.rotation * Math.PI) / 2,
+        grounded: true,
+        supportIds: [],
+      };
       this.status = this.validate(this.candidate);
       return;
     }
