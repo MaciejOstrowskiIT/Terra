@@ -6,7 +6,7 @@ import type { BiomeSample } from "./WorldGenerator";
 import type { BiomeName } from "./types";
 type RGB = [number, number, number];
 export const biomeColors: Record<BiomeName, RGB> = {
-  Grasslands: [0.19, 0.3, 0.095],
+  Grasslands: [0.115, 0.255, 0.035],
   Forest: [0.08, 0.2, 0.09],
   "Pine Forest": [0.055, 0.135, 0.105],
   "Autumn Forest": [0.32, 0.25, 0.085],
@@ -74,17 +74,22 @@ export class ContinentalBiomes {
     let color = blend(biomeColors.Grasslands, biomeColors.Forest, forest);
     color = blend(color, biomeColors["Pine Forest"], pine * forest);
     color = blend(color, biomeColors["Autumn Forest"], autumn * forest);
-    color = blend(color, biomeColors.Desert, desert);
+    color = blend(color, biomeColors.Desert, smoothstep(0.05, 0.42, desert));
     color = blend(color, biomeColors.Tundra, tundra);
     color = blend(color, biomeColors.Swamp, swamp);
-    color = blend(color, biomeColors.Mountains, mountain);
-    color = blend(color, biomeColors["Snowy mountains"], snow);
-    color = blend(color, biomeColors.Beaches, beach);
-    const riverBank = 1 - smoothstep(2, 14, Math.abs(context.shore));
     color = blend(
       color,
-      moisture > 0.6 ? [0.18, 0.16, 0.1] : [0.35, 0.34, 0.28],
-      riverBank * (1 - snow) * 0.65,
+      biomeColors["Snowy mountains"],
+      smoothstep(0.3, 0.6, mountain),
+    );
+    color = blend(color, biomeColors.Mountains, smoothstep(1.0, 1.7, slope));
+    color = blend(color, biomeColors["Snowy mountains"], snow);
+    color = blend(color, biomeColors.Beaches, smoothstep(0.08, 0.55, beach));
+    const riverBank = 1 - smoothstep(3, 14, Math.abs(context.shore));
+    color = blend(
+      color,
+      biomeColors.Beaches,
+      riverBank * (1 - Math.max(snow, smoothstep(0.3, 0.6, mountain))),
     );
     const dirt = smoothstep(0.28, 0.65, slope) * (1 - mountain) * 0.25;
     color = blend(color, [0.28, 0.22, 0.14], dirt);
@@ -105,6 +110,25 @@ export class ContinentalBiomes {
     if (snow > 0.4) name = "Snowy mountains";
     if (beach > 0.55) name = "Beaches";
     if (height < c.seaLevel) name = "Ocean";
-    return { name, color, forest, snow, temperature, moisture, wetland: swamp };
+    const grass =
+      (1 - smoothstep(0, 0.42, desert)) *
+      (1 - smoothstep(0.2, 0.6, mountain)) *
+      (1 - smoothstep(0.05, 0.35, snow)) *
+      (1 - smoothstep(0.1, 0.5, beach)) *
+      smoothstep(4, 14, context.shore) *
+      smoothstep(0.15, 1.5, height - Math.max(c.seaLevel, context.level)) *
+      (1 - smoothstep(0.4, 0.85, slope)) *
+      (1 - tundra * 0.8) *
+      (1 - swamp * 0.5);
+    return {
+      name,
+      color,
+      forest,
+      snow,
+      temperature,
+      moisture,
+      wetland: swamp,
+      grass,
+    };
   }
 }

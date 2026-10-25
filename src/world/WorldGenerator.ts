@@ -4,6 +4,8 @@ export interface BiomeSample {
   color: [number, number, number];
   forest: number;
   snow: number;
+  /** Continuous visual ground cover, separate from categorical biome names. */
+  grass?: number;
   temperature?: number;
   moisture?: number;
   wetland?: number;

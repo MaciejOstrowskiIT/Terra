@@ -70,6 +70,10 @@ export class MultiplayerUICoordinator extends WorkspaceCoordinator {
       drop: () => this.api.dropConnection(),
       resync: () => this.api.resync(),
       graphics: this.api.world.config,
+      changeGrass: (key, value) => {
+        this.api.world.config[key] = value;
+        saveGraphicsPreferences(this.api.world.config);
+      },
       changeGraphics: (key, value) => {
         this.api.world.config[key] = value;
         this.api.world.applyAppearance();

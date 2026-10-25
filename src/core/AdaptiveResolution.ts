@@ -2,6 +2,13 @@ import type { WebGPURenderer } from "three/webgpu";
 import type { WorldConfig } from "../world/types";
 const preferenceKey = "terra-graphics-v1";
 export function restoreGraphicsPreferences(config: WorldConfig): void {
+  if (
+    typeof matchMedia === "function" &&
+    matchMedia("(any-pointer: coarse)").matches
+  ) {
+    config.grassDensity = 0.6;
+    config.grassDistance = 40;
+  }
   try {
     const value = JSON.parse(localStorage.getItem(preferenceKey) ?? "null");
     if (!value || typeof value !== "object") return;
@@ -11,14 +18,20 @@ export function restoreGraphicsPreferences(config: WorldConfig): void {
       ["simulationDistance", 96, 256],
       ["objectDetail", 0.5, 1.5],
       ["renderScale", 0.5, 1],
+      ["grassDensity", 0, 2],
+      ["grassDistance", 16, 96],
     ] as const) {
       const n = value[key];
       if (typeof n === "number" && Number.isFinite(n))
         config[key] =
-          key === "renderScale" || key === "objectDetail"
+          key === "renderScale" ||
+          key === "objectDetail" ||
+          key === "grassDensity"
             ? Math.max(min, Math.min(max, n))
             : Math.round(Math.max(min, Math.min(max, n)));
     }
+    for (const key of ["grassEnabled", "grassWind"] as const)
+      if (typeof value[key] === "boolean") config[key] = value[key];
     if (typeof value.adaptiveQuality === "boolean")
       config.adaptiveQuality = value.adaptiveQuality;
     if ([30, 45, 60].includes(value.targetFPS))
@@ -37,6 +50,10 @@ export function saveGraphicsPreferences(config: WorldConfig): void {
         simulationDistance: config.simulationDistance,
         objectDetail: config.objectDetail,
         renderScale: config.renderScale,
+        grassEnabled: config.grassEnabled,
+        grassDensity: config.grassDensity,
+        grassDistance: config.grassDistance,
+        grassWind: config.grassWind,
         adaptiveQuality: config.adaptiveQuality,
         targetFPS: config.targetFPS,
       }),

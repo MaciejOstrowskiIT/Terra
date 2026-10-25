@@ -1,0 +1,341 @@
+import { freezeWorldTransforms } from "./StaticWorldTransforms";
+import type { BuildingService } from "../building/BuildingService";
+import { GrassExclusion } from "./GrassExclusion";
+import * as THREE from "three/webgpu";
+import { grassBladeGeometry } from "./GrassGeometry";
+import { grassMaterial } from "./GrassMaterial";
+import { VegetationBatchPool } from "./VegetationBatchPool";
+import {
+  GRASS_TILE_SIZE as SIZE,
+  extractGrassTile,
+  terrainGrassMask,
+  type GrassTileInput,
+  type GrassTileOutput,
+} from "./GrassTileData";
+import { isBlankSeed } from "./SandboxSeed";
+import { profiler } from "../profiling/PerformanceProfiler";
+import type { ChunkManager } from "./ChunkManager";
+import type { ChunkData, WorldConfig } from "./types";
+import type { StreamingBudget } from "../core/StreamingBudget";
+interface Tile {
+  x: number;
+  z: number;
+  data: ChunkData;
+  output?: GrassTileOutput;
+  mesh?: THREE.InstancedMesh;
+  far: boolean;
+  born: number;
+  requestId?: number;
+  revealed?: boolean;
+  entranceRevision?: string;
+}
+/** Visual tiles only. The server never uses camera-dependent foliage for simulation. */
+export class GrassWorld {
+  buildings?: BuildingService;
+  private exclusion = new GrassExclusion();
+  readonly stats = {
+    tiles: 0,
+    clumps: 0,
+    queued: 0,
+    generationMs: 0,
+    uploadMs: 0,
+    stale: 0,
+  };
+  private group = new THREE.Group();
+  private tiles = new Map<string, Tile>();
+  private masks = new WeakMap<
+    ChunkData,
+    { revision?: string; mask: Uint8Array }
+  >();
+  private worker?: Worker;
+  private pending?: GrassTileInput;
+  private ready?: GrassTileOutput;
+  private epoch = 0;
+  private id = 0;
+  private nextScan = 0;
+  private density = -1;
+  private readonly pool = new VegetationBatchPool(32, 24, 16 * 1024 * 1024);
+  private readonly near = grassBladeGeometry();
+  private readonly far = grassBladeGeometry();
+  private readonly shader = grassMaterial(this.exclusion);
+  private disposed = false;
+  private failures = 0;
+  constructor(
+    private scene: THREE.Scene,
+    private config: WorldConfig,
+    private chunks: ChunkManager,
+    private budget: StreamingBudget,
+  ) {
+    scene.add(this.group);
+    // Keep identical attribute layouts; cheap far silhouette uses three blades, one segment.
+    const index = this.far.getIndex()!;
+    this.far.setIndex(Array.from(index.array).slice(0, 15 * 3));
+  }
+  private ensureWorker(): void {
+    if (this.worker || this.disposed) return;
+    this.worker = new Worker(
+      new URL("../workers/grass.worker.ts", import.meta.url),
+      { type: "module" },
+    );
+    this.worker.onmessage = (event: MessageEvent<GrassTileOutput>) => {
+      const result = event.data;
+      if (this.pending?.id !== result.id || result.epoch !== this.epoch) {
+        this.stats.stale++;
+        return;
+      }
+      this.pending = undefined;
+      this.ready = result;
+    };
+    this.worker.onerror = () => {
+      this.failures++;
+      this.worker?.terminate();
+      this.worker = undefined;
+      this.pending = undefined;
+      this.nextScan = 0;
+    };
+  }
+  update(camera: THREE.Camera, surface = true): void {
+    this.group.visible = surface;
+    if (!surface) return;
+    const enabled =
+      this.config.grassEnabled !== false && !isBlankSeed(this.config.seed);
+    const density = Math.max(0, Math.min(2, this.config.grassDensity ?? 1));
+    const distance = Math.max(
+      16,
+      Math.min(96, this.config.grassDistance ?? 56),
+    );
+    this.shader.distance.value = distance;
+    this.shader.wind.value = this.config.grassWind === false ? 0 : 1;
+    if (!enabled || density === 0) {
+      if (this.tiles.size || this.worker) this.reset();
+      return;
+    }
+    const now = performance.now();
+    if (now >= this.nextScan) {
+      this.nextScan = now + 250;
+      this.exclusion.update(camera.position, this.buildings);
+      this.scan(camera.position, distance);
+    }
+    if (density !== this.density) {
+      this.density = density;
+      for (const tile of this.tiles.values()) this.setCount(tile, now);
+    }
+    if (this.ready && this.budget.permit("grass.upload")) {
+      const started = performance.now(),
+        result = this.ready;
+      this.ready = undefined;
+      const tile = this.tiles.get(result.key);
+      if (tile && tile.requestId === result.id) {
+        tile.output = result;
+        tile.born = now;
+        tile.revealed = false;
+        this.install(tile);
+        this.stats.generationMs = result.ms;
+      } else this.stats.stale++;
+      this.stats.uploadMs = performance.now() - started;
+      this.budget.charge(started);
+    }
+    // Bounded tile list, no per-blade transforms. Reveal only changes draw counts.
+    for (const tile of this.tiles.values())
+      if (tile.mesh && !tile.revealed) {
+        this.setCount(tile, now);
+        if (now - tile.born >= 500) tile.revealed = true;
+      }
+    if (!this.pending && !this.ready && this.budget.permit("grass.dispatch"))
+      this.dispatch(camera.position);
+    this.stats.tiles = this.tiles.size;
+    this.stats.clumps = 0;
+    this.stats.queued = this.pending ? 1 : 0;
+    for (const tile of this.tiles.values()) {
+      this.stats.clumps += tile.mesh?.count ?? 0;
+      if (!tile.output) this.stats.queued++;
+    }
+    for (const [key, value] of Object.entries(this.stats))
+      profiler.setCounter(`grass.${key}`, value);
+  }
+  private scan(position: THREE.Vector3, distance: number): void {
+    for (const [key, tile] of this.tiles) {
+      const chunk = this.chunks.chunks.get(
+        `${Math.floor((tile.x * SIZE) / this.config.chunkSize)},${Math.floor((tile.z * SIZE) / this.config.chunkSize)}`,
+      );
+      const d = Math.hypot(
+        (tile.x + 0.5) * SIZE - position.x,
+        (tile.z + 0.5) * SIZE - position.z,
+      );
+      if (
+        d > distance + SIZE * 1.5 ||
+        chunk?.data !== tile.data ||
+        tile.entranceRevision !== tile.data.entranceRevision
+      ) {
+        this.release(tile);
+        this.tiles.delete(key);
+        continue;
+      }
+      const far = tile.far ? d > 24 : d > 32;
+      if (far !== tile.far && tile.mesh) {
+        // Geometry changes only on hysteretic tile crossings; material stays shared.
+        tile.far = far;
+        this.release(tile);
+        this.install(tile);
+      }
+    }
+    const r = Math.ceil(distance / SIZE),
+      cx = Math.floor(position.x / SIZE),
+      cz = Math.floor(position.z / SIZE);
+    const wanted: { x: number; z: number; d: number }[] = [];
+    for (let z = cz - r; z <= cz + r; z++)
+      for (let x = cx - r; x <= cx + r; x++) {
+        const d = Math.hypot(
+          (x + 0.5) * SIZE - position.x,
+          (z + 0.5) * SIZE - position.z,
+        );
+        if (d <= distance + SIZE * 0.5) wanted.push({ x, z, d });
+      }
+    wanted.sort((a, b) => a.d - b.d);
+    const priority = new Set(wanted.slice(0, 128).map((p) => `${p.x},${p.z}`));
+    for (const [key, tile] of this.tiles)
+      if (!priority.has(key)) {
+        this.release(tile);
+        this.tiles.delete(key);
+      }
+    for (const p of wanted) {
+      if (this.tiles.size >= 128) break;
+      const key = `${p.x},${p.z}`;
+      if (this.tiles.has(key)) continue;
+      const chunk = this.chunks.chunks.get(
+        `${Math.floor((p.x * SIZE) / this.config.chunkSize)},${Math.floor((p.z * SIZE) / this.config.chunkSize)}`,
+      );
+      if (!chunk?.data.grassCoverage || chunk.morph.active) continue;
+      this.tiles.set(key, {
+        x: p.x,
+        z: p.z,
+        data: chunk.data,
+        entranceRevision: chunk.data.entranceRevision,
+        far: p.d > 32,
+        born: 0,
+      });
+    }
+  }
+  private dispatch(position: THREE.Vector3): void {
+    if (this.failures >= 2) return;
+    let selected: Tile | undefined,
+      best = Infinity;
+    for (const tile of this.tiles.values())
+      if (!tile.output) {
+        const d = Math.hypot(
+          (tile.x + 0.5) * SIZE - position.x,
+          (tile.z + 0.5) * SIZE - position.z,
+        );
+        if (d < best) {
+          best = d;
+          selected = tile;
+        }
+      }
+    if (!selected) return;
+    const started = performance.now(),
+      n =
+        selected.data.gridResolution ??
+        Math.round(Math.sqrt(selected.data.grassCoverage!.length)) - 1;
+    let cached = this.masks.get(selected.data);
+    if (!cached || cached.revision !== selected.data.entranceRevision) {
+      cached = {
+        revision: selected.data.entranceRevision,
+        mask: terrainGrassMask(selected.data, n),
+      };
+      this.masks.set(selected.data, cached);
+    }
+    const patch = extractGrassTile(
+      selected.data,
+      this.config.chunkSize,
+      Math.floor((selected.x * SIZE) / this.config.chunkSize),
+      Math.floor((selected.z * SIZE) / this.config.chunkSize),
+      selected.x,
+      selected.z,
+      cached.mask,
+    );
+    if (!patch) {
+      this.tiles.delete(`${selected.x},${selected.z}`);
+      this.nextScan = performance.now() + 1000;
+      return;
+    }
+    this.ensureWorker();
+    const job: GrassTileInput = {
+      ...patch,
+      id: ++this.id,
+      epoch: this.epoch,
+      key: `${selected.x},${selected.z}`,
+      seed: this.config.seed,
+      version: this.config.generatorVersion ?? 1,
+      x: selected.x,
+      z: selected.z,
+    };
+    selected.requestId = job.id;
+    this.pending = job;
+    this.worker!.postMessage(job, [job.grid.buffer, job.valid.buffer]);
+    this.budget.charge(started);
+  }
+  private install(tile: Tile): void {
+    const output = tile.output;
+    if (!output?.matrices.length) return;
+    const mesh = this.pool.acquire(
+      tile.far ? this.far : this.near,
+      this.shader.material,
+      output.matrices.length / 16,
+    );
+    mesh.position.set(tile.x * SIZE, 0, tile.z * SIZE);
+    mesh.updateMatrix();
+    mesh.instanceMatrix.array.set(output.matrices);
+    mesh.instanceColor!.array.set(output.colors);
+    mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    if (mesh.boundingSphere) mesh.boundingSphere.radius += 0.4;
+    mesh.name = "ground-grass";
+    mesh.userData.grass = true;
+    tile.mesh = mesh;
+    this.setCount(tile, performance.now());
+    this.group.add(mesh);
+    freezeWorldTransforms(mesh);
+    this.chunks.prepareDecorations(mesh);
+  }
+  private setCount(tile: Tile, now: number): void {
+    if (tile.mesh && tile.output) {
+      const reveal = Math.min(1, Math.max(0.02, (now - tile.born) / 500));
+      tile.mesh.count = Math.floor(
+        (((tile.output.matrices.length / 16) * this.density) / 2) * reveal,
+      );
+    }
+  }
+  private release(tile: Tile): void {
+    if (!tile.mesh) return;
+    this.chunks.supersedeDecoration(tile.mesh);
+    this.pool.release(tile.mesh);
+    tile.mesh = undefined;
+  }
+  reset(): void {
+    this.exclusion.invalidate();
+    this.epoch++;
+    this.failures = 0;
+    this.worker?.terminate();
+    this.worker = undefined;
+    this.pending = undefined;
+    this.ready = undefined;
+    for (const tile of this.tiles.values()) this.release(tile);
+    this.tiles.clear();
+    this.masks = new WeakMap();
+    this.nextScan = 0;
+    this.stats.tiles = this.stats.clumps = this.stats.queued = 0;
+    profiler.setCounter("grass.tiles", 0);
+    profiler.setCounter("grass.clumps", 0);
+    profiler.setCounter("grass.queued", 0);
+  }
+  dispose(): void {
+    this.disposed = true;
+    this.reset();
+    this.pool.dispose();
+    this.near.dispose();
+    this.far.dispose();
+    this.shader.material.dispose();
+    this.exclusion.dispose();
+    this.group.removeFromParent();
+  }
+}

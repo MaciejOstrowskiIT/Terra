@@ -68,6 +68,7 @@ export class LegacyTerrainGenerator {
     const count = (n + 1) ** 2;
     const positions = new Float32Array(count * 3),
       normals = new Float32Array(count * 3),
+      grassCoverage = new Float32Array(count),
       colors = new Float32Array(count * 3);
     const indices = new Uint32Array(n * n * 6);
     for (let iz = 0; iz <= n; iz++)
@@ -78,7 +79,9 @@ export class LegacyTerrainGenerator {
           i = (iz * (n + 1) + ix) * 3;
         positions.set([(ix * size) / n, s.height, (iz * size) / n], i);
         normals.set(s.normal, i);
-        colors.set(this.biomes.sample(x, z, s.height, s.slope).color, i);
+        const b = this.biomes.sample(x, z, s.height, s.slope);
+        colors.set(b.color, i);
+        grassCoverage[i / 3] = b.grass ?? 0;
       }
     for (let z = 0; z < n; z++)
       for (let x = 0; x < n; x++) {
@@ -88,6 +91,8 @@ export class LegacyTerrainGenerator {
         indices.set([a, d, b, b, d, d + 1], (z * n + x) * 6);
       }
     return {
+      gridResolution: n,
+      grassCoverage: includeDetails ? grassCoverage : undefined,
       positions,
       normals,
       colors,

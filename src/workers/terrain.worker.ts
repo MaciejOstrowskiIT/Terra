@@ -62,6 +62,7 @@ self.onmessage = async (event: MessageEvent<ChunkRequest>) => {
         ...(data.waterPositions ? [data.waterPositions.buffer] : []),
         ...(data.waterAttributes ? [data.waterAttributes.buffer] : []),
         ...(data.biomeColors ? [data.biomeColors.buffer] : []),
+        ...(data.grassCoverage ? [data.grassCoverage.buffer] : []),
         ...(data.riverSprings ?? []).flatMap((s) => [
           s.rocks.positions.buffer,
           s.rocks.normals.buffer,

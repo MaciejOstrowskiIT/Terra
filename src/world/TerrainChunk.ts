@@ -295,6 +295,18 @@ export class TerrainChunk {
     const indexed: { detail: Detail; id: string }[] = [];
     for (let index = 0; index < data.details.length; index++) {
       const d = data.details[index];
+      if (d.kind === "grass") {
+        // The streamed grass layer replaces old decorative cones, without altering generation IDs.
+        if (!d.decoration) continue;
+        if (data.grassCoverage) {
+          const n =
+            data.gridResolution ??
+            Math.round(Math.sqrt(data.grassCoverage.length)) - 1;
+          const ix = Math.max(0, Math.min(n, Math.round((d.x / size) * n)));
+          const iz = Math.max(0, Math.min(n, Math.round((d.z / size) * n)));
+          if (data.grassCoverage[iz * (n + 1) + ix] < 0.05) continue;
+        }
+      }
       const food = ["berries", "mushrooms", "edible-plant"].includes(d.kind);
       if (food) {
         const id = `f${version}:${encodeURIComponent(seed)}:${size}:${x},${z}:${d.kind}:${d.spawnIndex ?? index}`;

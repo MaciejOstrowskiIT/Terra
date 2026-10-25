@@ -15,6 +15,27 @@ export function createRenderingSection(
   forest?: DistantVegetation,
 ): void {
   const rendering = gui.addFolder("Rendering");
+  config.grassEnabled ??= true;
+  config.grassDensity ??= 1;
+  config.grassDistance ??= 56;
+  config.grassWind ??= true;
+  const grass = rendering.addFolder("Grass");
+  grass
+    .add(config, "grassEnabled")
+    .name("Enable grass")
+    .onChange(() => saveGraphicsPreferences(config));
+  grass
+    .add(config, "grassDensity", 0, 2, 0.1)
+    .name("Grass density")
+    .onFinishChange(() => saveGraphicsPreferences(config));
+  grass
+    .add(config, "grassDistance", 16, 96, 8)
+    .name("Grass distance (m)")
+    .onFinishChange(() => saveGraphicsPreferences(config));
+  grass
+    .add(config, "grassWind")
+    .name("Grass wind")
+    .onChange(() => saveGraphicsPreferences(config));
   if (forest) {
     rendering.add(forest, "enabled").name("Distant forests");
     rendering.add(forest, "adaptive").name("Adaptive forest quality");
