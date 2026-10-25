@@ -27,6 +27,8 @@ export class FirstPersonCameraController {
   private eyeHeight = 1.62;
   private euler = new Euler(0, 0, 0, "YXZ");
   private interpolated = new Vector3();
+  private mountedId: string | null = null;
+  private boarding = 0;
   constructor(
     private camera: PerspectiveCamera,
     private input: InputManager,
@@ -67,6 +69,9 @@ export class FirstPersonCameraController {
     dt: number,
     immediate = false,
   ): void {
+    const mountedId = player.mounted?.id ?? null;
+    if (mountedId !== this.mountedId) { this.mountedId = mountedId; this.boarding = 0.3; }
+    this.boarding = immediate ? 0 : Math.max(0, this.boarding - dt);
     const desiredEye = player.crouching ? 0.94 : 1.62;
     this.eyeHeight = immediate
       ? desiredEye
@@ -77,7 +82,8 @@ export class FirstPersonCameraController {
       player.position,
       alpha,
     );
-    this.camera.position.copy(this.interpolated);
-    this.camera.position.y += this.eyeHeight - player.height / 2;
+    this.interpolated.y += this.eyeHeight - player.height / 2;
+    if (this.boarding > 0) this.camera.position.lerp(this.interpolated, 1 - Math.exp(-16 * dt));
+    else this.camera.position.copy(this.interpolated);
   }
 }

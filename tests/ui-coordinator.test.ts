@@ -30,6 +30,7 @@ const { Panel } = vi.hoisted(() => ({
     }
   },
 }));
+vi.mock("../src/ui/react/features/vehicles/VehicleHUD", () => ({ VehicleHUD: Panel }));
 vi.mock("../src/ui/InventoryUI", () => ({ InventoryUI: Panel }));
 vi.mock("../src/ui/ContainerUI", () => ({ ContainerUI: Panel }));
 vi.mock("../src/survival/CampfireUI", () => ({ CampfireUI: Panel }));

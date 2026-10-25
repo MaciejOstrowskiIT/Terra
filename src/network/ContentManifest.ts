@@ -23,8 +23,17 @@ export async function contentManifest(legacyWorld = false): Promise<string> {
     skills: _s,
     perks: _p,
     progressionModifiers: _m,
+    vehicles: _v,
     ...worldDefinitions
   } = definitions;
+  // Additive vanilla vehicles must not change the existing PostgreSQL world identity.
+  // The full client/server handshake still includes vehicles and every new item/recipe.
+  if (legacyWorld)
+    for (const id of ["wooden-boat", "bicycle"]) {
+      delete worldDefinitions.items[id];
+      delete worldDefinitions.recipes[id];
+      delete worldDefinitions.buildings[id];
+    }
   const bytes = new TextEncoder().encode(
     JSON.stringify(
       canonical({

@@ -35,6 +35,7 @@ export interface WorkspaceClientAPI {
   readonly flying: boolean;
   readonly multiplayer: boolean;
   exitFlight(): void;
+  exitVehicle(): void;
   stopCamera(): void;
   clearTarget(): void;
   respawn(): void;

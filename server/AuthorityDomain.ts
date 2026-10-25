@@ -1,3 +1,4 @@
+import { VehicleStore } from "../src/vehicles/VehicleStore";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { ProgressionService } from "../src/progression/ProgressionService";
 import {
@@ -70,6 +71,7 @@ export class AuthorityDomain {
   }
   readonly players = new Map<string, DomainPlayer>();
   readonly mutations = new Map<string, ResourceMutation>();
+  readonly vehicles = new VehicleStore();
   readonly worldInventory = new InventoryService();
   readonly buildings = new BuildingService(this.worldInventory);
   readonly worldCrafting = new CraftingService(
@@ -107,6 +109,8 @@ export class AuthorityDomain {
     this.wildlife = new WildlifeService(this.context);
     this.buildingPhysics = new BuildingPhysics(sim.physics, this.buildings);
     this.buildings.restore(null, sim.config.WORLD_SEED);
+    this.vehicles.restore(undefined, sim.config.WORLD_SEED);
+    this.buildings.vehiclePlacement = { validate: p => sim.vehicles.validatePlacement(p), commit: p => this.vehicles.create(p) };
     this.clock.restore(null, sim.config.WORLD_SEED);
     this.clock.needsEnabled = false;
     this.weather.restore(null, sim.config.WORLD_SEED, sim.generator.version);
@@ -244,6 +248,7 @@ export class AuthorityDomain {
       elapsed: this.sim.elapsed,
       nextItemId: this.nextItemId,
       buildings: this.buildings.snapshot(),
+      vehicles: this.vehicles.snapshot(),
       survival: this.clock.snapshot(),
       weather: this.weather.snapshot(),
       technology: this.stations.snapshot(),
@@ -256,6 +261,8 @@ export class AuthorityDomain {
       Partial<ReturnType<AuthorityDomain["snapshotWorld"]>> | undefined;
     this.nextItemId = s?.nextItemId ?? 1;
     this.buildings.restore(s?.buildings, this.sim.config.WORLD_SEED);
+    this.vehicles.restore(s?.vehicles, this.sim.config.WORLD_SEED);
+    this.buildings.reserveIdentifiers(this.vehicles.records.keys());
     this.clock.restore(s?.survival, this.sim.config.WORLD_SEED);
     // World time/fires have no survival character; restore() enables needs.
     // Repair older server saves whose dummy clock died while nobody was online.
@@ -535,7 +542,10 @@ export class AuthorityDomain {
         if (!b || !this.near(actor, b.position))
           return fail("Structure is out of reach");
       }
+      if (actor.controller.mounted && ["attack", "harvest", "build", "toggle", "fish", "carcass"].includes(command.type)) return fail("Exit the vehicle first");
       switch (command.type) {
+        case "vehicleEnter": return this.sim.vehicles.enter(actor.id, command.vehicle, actor.controller);
+        case "vehicleExit": return this.sim.vehicles.exit(actor.id);
         case "testGrant":
           if (!this.sim.config.TEST_TOOLS_ENABLED || !testAuthorized)
             return fail(
@@ -624,7 +634,13 @@ export class AuthorityDomain {
             supportIds: command.snap ? [command.snap.parentId] : [],
             snap: command.snap,
           };
+          this.vehicles.placementOwner = actor.id;
           return this.buildings.place(candidate, () => {
+            if (def.vehicle) {
+              const valid = this.sim.vehicles.validatePlacement(candidate);
+              if (!valid.ok) return valid;
+              return this.buildingPhysics.validate(candidate, actor.controller.collider);
+            }
             if (
               this.sim.water.query(
                 candidate.position[0],

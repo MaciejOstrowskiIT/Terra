@@ -49,6 +49,7 @@ const definitions: ItemDefinition[] = [
 ];
 
 export function registerPlaceables(registry: ItemRegistry): void {
+  for (const [id, name] of [["wooden-boat", "Wooden Boat"], ["bicycle", "Bicycle"]]) registry.register({ id, name, description: "Place with B, then approach and press E to ride.", icon: "box", category: "placeable", maxStack: 1, weight: id === "bicycle" ? 18 : 30, placeable: { kind: "vehicle", stage: 19 } });
   for (const definition of definitions) registry.register(definition);
 
   for (const [id, name] of Object.entries({

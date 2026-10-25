@@ -1,3 +1,4 @@
+import { vehicleRegistry, validVehicle } from "../vehicles/VehicleRegistry";
 import {
   stationRegistry,
   fuelRegistry,
@@ -19,6 +20,7 @@ import {
 import {
   buildingRegistry,
   syncStationBuildings,
+  syncVehicleBuildings,
 } from "../building/BuildingRegistry";
 import { itemRegistry } from "../items/ItemRegistry";
 import { recipeRegistry } from "../crafting/RecipeRegistry";
@@ -43,6 +45,7 @@ export const definitionKinds: DefinitionKind[] = [
   "skills",
   "perks",
   "progressionModifiers",
+  "vehicles",
   "items",
   "recipes",
   "weapons",
@@ -68,6 +71,7 @@ const toRecord = <T extends { id: string }>(all: T[]): Record<string, T> =>
 const builtinCooking = structuredClone(COOKING_RECIPES);
 export function captureCatalog(): ModCatalog {
   return {
+    vehicles: toRecord(vehicleRegistry.all()),
     skills: toRecord(skillRegistry.all()),
     perks: toRecord(perkRegistry.all()),
     progressionModifiers: toRecord(progressionModifiers.all()),
@@ -108,6 +112,7 @@ export function captureCatalog(): ModCatalog {
   };
 }
 export function commitCatalog(catalog: ModCatalog): void {
+  vehicleRegistry.replaceAll(Object.values(catalog.vehicles));
   skillRegistry.replaceAll(Object.values(catalog.skills));
   perkRegistry.replaceAll(Object.values(catalog.perks));
   progressionModifiers.replaceAll(Object.values(catalog.progressionModifiers));
@@ -135,6 +140,7 @@ export function commitCatalog(catalog: ModCatalog): void {
   repairRegistry.replaceAll(Object.values(catalog.repairs));
   syncStationBuildings();
   itemRegistry.replaceAll(Object.values(catalog.items));
+  syncVehicleBuildings();
   recipeRegistry.replaceAll(Object.values(catalog.recipes));
   weaponRegistry.replaceAll(Object.values(catalog.weapons));
   animalRegistry.replaceAll(Object.values(catalog.animals));
@@ -165,6 +171,7 @@ const damageKeys = ["blunt", "slashing", "piercing"];
 
 /** Validate the final graph of references before any live definition is changed. */
 export function validateCatalog(c: ModCatalog): void {
+  for (const d of Object.values(c.vehicles)) assert(validVehicle(d), "Invalid vehicle " + d.id);
   validateProgressionDefinitions(
     Object.values(c.skills),
     Object.values(c.perks),
@@ -420,10 +427,11 @@ export function validateCatalog(c: ModCatalog): void {
             "campfire",
             "storage",
             "sleeping-bag",
+            "vehicle",
             "torch",
             "station",
           ]) &&
-          enumValue(d.placeable.stage, [5, 6, 11, 13]),
+          enumValue(d.placeable.stage, [5, 6, 11, 13, 19]),
         error,
       );
   }
@@ -495,6 +503,7 @@ export function validateCatalog(c: ModCatalog): void {
   ];
   for (const d of Object.values(c.buildings)) {
     const error = "Invalid building " + d.id;
+    assert(!d.vehicle || !!c.vehicles[d.vehicle], error + ": unknown vehicle");
     assert(
       keys(d, [
         "id",
@@ -506,6 +515,7 @@ export function validateCatalog(c: ModCatalog): void {
         "refund",
         "itemId",
         "containerSlots",
+        "vehicle",
         "hidden",
         "terrain",
         "foundation",

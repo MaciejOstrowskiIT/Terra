@@ -174,7 +174,7 @@ export function prepareMods(
         if (
           kind === "items" &&
           (definition as ModDefinitions["items"]).placeable &&
-          (definition as ModDefinitions["items"]).placeable?.kind !== "station"
+          !["station", "vehicle"].includes((definition as ModDefinitions["items"]).placeable?.kind ?? "")
         )
           fail(
             "New building types need a geometry/interaction adapter; API 1 only patches existing placeables.",
@@ -215,6 +215,7 @@ export function prepareMods(
       skills: registry("skills"),
       perks: registry("perks"),
       progressionModifiers: registry("progressionModifiers"),
+      vehicles: registry("vehicles"),
       version: 1,
       id: owner,
       performance: createModPerformanceAPI(owner, ensureOpen),

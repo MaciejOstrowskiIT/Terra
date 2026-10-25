@@ -44,6 +44,7 @@ const mocks = vi.hoisted(() => {
     loaderDispose: vi.fn(),
   };
 });
+vi.mock("../src/ui/react/features/vehicles/VehicleHUD", () => ({ VehicleHUD: mocks.Panel }));
 vi.mock("../src/ui/InventoryUI", () => ({ InventoryUI: mocks.Panel }));
 vi.mock("../src/ui/ContainerUI", () => ({ ContainerUI: mocks.Panel }));
 vi.mock("../src/survival/CampfireUI", () => ({ CampfireUI: mocks.Panel }));

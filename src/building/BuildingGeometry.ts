@@ -1,3 +1,5 @@
+import { vehicleGeometry } from "../vehicles/VehicleModels";
+import { vehicleRegistry } from "../vehicles/VehicleRegistry";
 import { stationRegistry } from "../crafting/StationRegistry";
 import { stationGeometry } from "../crafting/StationGeometry";
 import { weatherSurface } from "../weather/WeatherUniforms";
@@ -31,6 +33,7 @@ export class BuildingGeometry {
   private create(id: BuildingType): THREE.BufferGeometry {
     const definition = buildingRegistry.get(id)!,
       type = definition.model ?? id;
+    if (definition.vehicle) return vehicleGeometry(vehicleRegistry.get(definition.vehicle)!.model);
     const parts: THREE.BufferGeometry[] = [],
       dummy = new THREE.Object3D(),
       color = new THREE.Color();

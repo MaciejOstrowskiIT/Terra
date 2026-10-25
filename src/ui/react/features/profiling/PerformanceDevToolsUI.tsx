@@ -30,6 +30,7 @@ const tabs = [
   "Recording",
   "Network",
   "Progression",
+  "Vehicles",
 ] as const;
 const esc = (v: unknown) => String(v ?? "");
 const ms = (v: number | null | undefined) => `${n(v)}${v == null ? "" : " ms"}`;
@@ -505,6 +506,8 @@ export class PerformanceDevToolsUI {
           )}
         </>,
       );
+    } else if (this.tab === "Vehicles") {
+      this.renderBody(<>{table(["Vehicle metric", "Value"], [...p.counters].filter(([key]) => key.startsWith("vehicles.")).map(([key, value]) => [key, n(value)]))}<p>Near hulls simulate within 96 m of any player. Distant vehicles retain state without active bodies. Multiplayer traffic is measured in the Network tab.</p></>);
     } else if (this.tab === "Progression") {
       this.renderBody(
         <>

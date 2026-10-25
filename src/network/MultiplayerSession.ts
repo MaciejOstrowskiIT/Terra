@@ -1,3 +1,4 @@
+import { profiler } from "../profiling/PerformanceProfiler";
 import { Client, type Room } from "@colyseus/sdk";
 import { NetworkWorld } from "./State";
 import { contentManifest, contentParts } from "./ContentManifest";
@@ -34,6 +35,8 @@ export class MultiplayerSession {
   gameplay?: PlayerGameplay;
   nearby?: NearbyWorld;
   onGameplay: (s: PlayerGameplay) => void = () => {};
+  onVehicles: (s: import("../vehicles/VehicleStore").VehicleSnapshot) => void = () => {};
+  vehicles?: import("../vehicles/VehicleStore").VehicleSnapshot;
   onNearby: (s: NearbyWorld) => void = () => {};
   onFeedback: (event: WorldFeedback) => void = () => {};
   onAnimalCatalog: (animals: NearbyWorld["animals"]) => void = () => {};
@@ -206,6 +209,7 @@ export class MultiplayerSession {
       diagnostics.simulationTick = s.tick;
       this.onSnapshot(s);
     });
+    room.onMessage<import("../vehicles/VehicleStore").VehicleSnapshot>("vehicles", s => { this.vehicles = s; this.onVehicles(s); profiler.setCounter("vehicles.networkBytesPerSecond", diagnostics.categories.vehicles ?? 0); });
     room.onMessage<SelfState>("self", (s) => {
       this.self = s;
       this.incoming++;
@@ -262,6 +266,7 @@ export class MultiplayerSession {
     });
     room.onMessage<Record<string, number | null>>("serverMetrics", (s) => {
       this.serverMetrics = s;
+      for (const key of ["vehicleActive", "vehicleSleeping", "vehiclePhysicsMs", "vehicleQueries"]) profiler.setCounter("vehicles.server." + key, s[key] ?? 0);
       Object.assign(diagnostics, {
         tickMs: s.tickMs ?? 0,
         overruns: s.overruns ?? 0,

@@ -1,3 +1,4 @@
+import { VehicleController } from "../src/vehicles/VehicleController";
 import { PhysicsWorld } from "../src/physics/PhysicsWorld";
 import { PlayerController } from "../src/player/PlayerController";
 import { TerrainGenerator } from "../src/world/TerrainGenerator";
@@ -29,6 +30,7 @@ export class Simulation {
   readonly water: WaterVolumeSystem;
   readonly terrain: TerrainStreaming;
   readonly domain: AuthorityDomain;
+  readonly vehicles: VehicleController;
   readonly spawn: { x: number; z: number };
   tick = 0;
   elapsed = 0;
@@ -46,6 +48,7 @@ export class Simulation {
       (id) => this.domain?.mutations.get(id)?.removed === true,
     );
     this.domain = new AuthorityDomain(this);
+    this.vehicles = new VehicleController(this.domain.vehicles, physics, this.water, () => this.generator, (x,z) => this.terrain.collision.hasSupport(x,z));
     let spawn = { x: 8, z: 8 };
     search: for (let ring = 0; ring < 100; ring++)
       for (let i = 0; i < Math.max(1, ring * 8); i++) {
@@ -178,11 +181,13 @@ export class Simulation {
       }
       inputs.set(p, p.input);
     }
+    const vehicleActors = new Map([...this.players].map(([id,p]) => [id, { player: p.controller, input: p.input }]));
     this.physics.world.timestep = dt / 2;
     this.movementMs = 0;
     this.physicsMs = 0;
     for (let sub = 0; sub < 2; sub++) {
       const movementStart = performance.now();
+      this.vehicles.step(dt / 2, vehicleActors);
       for (const [p, input] of inputs)
         p.controller.step(
           dt / 2,
@@ -240,11 +245,13 @@ export class Simulation {
       name: p.name,
       teleport: p.teleport,
       ...c.movementSnapshot(),
+      vehicle: c.mounted,
     };
   }
   leave(id: string): void {
     const p = this.players.get(id);
     if (!p) return;
+    if (p.controller.mounted) this.vehicles.exit(id, true);
     this.saved.set(id, {
       ...this.self(p),
       gameplay: this.domain.snapshotPlayer(id),
@@ -272,6 +279,7 @@ export class Simulation {
   }
   async dispose(): Promise<void> {
     for (const id of this.players.keys()) this.leave(id);
+    this.vehicles.dispose();
     this.domain.buildingPhysics.clear();
     this.domain.animals.dispose();
     await this.terrain.dispose();

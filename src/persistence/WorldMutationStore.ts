@@ -1,3 +1,4 @@
+import { VehicleStore, type VehicleSave } from "../vehicles/VehicleStore";
 import {
   StationService,
   type TechnologyState,
@@ -66,6 +67,7 @@ export interface ResourceMutation {
   totalYield: number;
 }
 export interface WorldSave {
+  vehicles?: VehicleSave;
   progression?: ProgressionState;
   water?: import("../fishing/FishingService").FishingProgress;
   version: 12;
@@ -196,6 +198,7 @@ export function readSave(
   )
     return { data: emptySave(seed), incompatible: true, migrated: false };
   const data = emptySave(seed);
+  data.vehicles = value.vehicles;
   data.progression = value.progression;
   data.water = {
     castSequence: quantity(value.water?.castSequence),
@@ -276,6 +279,7 @@ export function readSave(
 }
 /** One atomic IndexedDB record owns world mutations, all item instances and jobs. */
 export class WorldMutationStore {
+  readonly vehicles = new VehicleStore();
   readonly progression = new ProgressionService();
   readonly characterId: string = "single-player";
   private attributeKey = "";
@@ -373,6 +377,8 @@ export class WorldMutationStore {
         "hand",
         this.survival.state.realElapsed,
       );
+    this.vehicles.onChange = () => this.survival.onChange();
+    this.buildings.vehiclePlacement = { validate: () => ({ ok: this.vehicles.records.size < 128 }), commit: p => this.vehicles.create(p) };
     this.buildings.onPlaced = (b) =>
       !b.testBuilt &&
       this.progression.built(b.position, b.id, this.survival.state.realElapsed);
@@ -474,6 +480,8 @@ export class WorldMutationStore {
     this.progression.restore(result.data.progression);
     this.refreshAttributes();
     this.buildings.restore(result.data.buildings, seed);
+    this.vehicles.restore(result.data.vehicles, seed);
+    this.buildings.reserveIdentifiers(this.vehicles.records.keys());
     this.underground = restoreUnderground(
       result.data.underground,
       this.buildings.snapshot(),
@@ -617,6 +625,7 @@ export class WorldMutationStore {
   snapshot(): WorldSave {
     return {
       version: SAVE_VERSION,
+      vehicles: this.vehicles.snapshot(),
       progression: this.progression.snapshot(),
       water: { ...this.water },
       technology: this.stations.snapshot(),
@@ -686,6 +695,7 @@ export class WorldMutationStore {
       this.mods = modSession.restore(undefined, false);
       modSession.bind(this, this.mods.state, () => this.changed());
       this.mutations.clear();
+      this.vehicles.restore(undefined, this.seed);
       this.inventory.restore(emptyInventory());
       this.progression.restore(undefined);
       this.refreshAttributes();

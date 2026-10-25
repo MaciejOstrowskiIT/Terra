@@ -1,3 +1,5 @@
+import { VehicleController } from "../vehicles/VehicleController";
+import { VehicleWorld } from "../vehicles/VehicleWorld";
 import * as THREE from "three/webgpu";
 import { FootstepAudio } from "../player/FootstepAudio";
 import { BuildingController } from "../building/BuildingController";
@@ -35,6 +37,7 @@ import { RemoteProjection } from "./RemoteProjection";
 import { RemoteWildlife } from "./RemoteWildlife";
 export class MultiplayerGame {
   private ui!: MultiplayerUICoordinator;
+  private vehicleWorld!: VehicleWorld;
   private disposed = false;
 
   private scene = new THREE.Scene();
@@ -199,6 +202,11 @@ export class MultiplayerGame {
       this.terrain,
       (x, z) => this.world.generator.waterLevel(x, z),
     );
+    const vehicleValidation = new VehicleController(store.vehicles, this.physics, this.player.swimming.water!, () => this.world.generator, (x,z) => this.terrain.hasSupport(x,z));
+    store.buildings.vehiclePlacement!.validate = p => vehicleValidation.validatePlacement(p);
+    this.vehicleWorld = new VehicleWorld(this.scene, store.vehicles, this.physics, this.interaction, id => { void this.session.command({ type: "vehicleEnter", vehicle: id }); }, false);
+    this.session.onVehicles = s => { store.vehicles.restore(s, store.seed); };
+    if (this.session.vehicles) this.session.onVehicles(this.session.vehicles);
     const client = this;
     this.ui = new MultiplayerUICoordinator({
       get world() {
@@ -249,6 +257,7 @@ export class MultiplayerGame {
       },
       flying: false,
       multiplayer: true,
+      exitVehicle: () => { void this.session.command({ type: "vehicleExit" }); },
       exitFlight: () => {},
       stopCamera: () => {},
       clearTarget: () => this.targeting?.clear(),
@@ -376,7 +385,7 @@ export class MultiplayerGame {
       this.self = s;
       this.receivedAt = performance.now();
       if (this.ready && this.session.state === "Connected") {
-        this.player.setEnabled(s.health > 0);
+        this.player.setEnabled(!s.vehicle && s.health > 0);
         this.prediction.reconcile(s);
         this.player.stats.oxygen = this.projection.store.survival.stats.oxygen;
         if (s.health <= 0) {
@@ -518,6 +527,7 @@ export class MultiplayerGame {
       time / 1000,
       dt,
     );
+    this.vehicleWorld.update(dt, this.camera);
     this.ui.updateWorkspaces(dt);
     for (let i = 0; i < 6; i++) {
       if (this.input.consume(`Digit${i + 1}`))
@@ -527,6 +537,7 @@ export class MultiplayerGame {
       time,
       dt,
       this.ready &&
+        !this.player.mounted &&
         !store.survival.dead &&
         !this.input.suspended &&
         !this.builder.active &&
@@ -536,10 +547,12 @@ export class MultiplayerGame {
       this.builder.update(time / 1000, dt);
       this.interaction.update(this.player.collider);
       if (
+        this.input.consume("KeyE") ||
         this.input.consume(this.input.useKey) ||
         this.input.consume("Interact")
       ) {
-        if (this.interaction.current) this.interaction.interact();
+        if (this.player.mounted) void this.session.command({ type: "vehicleExit" });
+        else if (this.interaction.current) this.interaction.interact();
         else {
           const direction = new THREE.Vector3();
           this.camera.getWorldDirection(direction);
@@ -559,7 +572,7 @@ export class MultiplayerGame {
       const mouse = this.input.down("Mouse0"),
         pressed = this.input.consume("Mouse0"),
         phase = this.session.nearby?.fishing.phase;
-      if (isRod && !this.builder.active) {
+      if (isRod && !this.builder.active && !this.player.mounted) {
         if (mouse && !this.fishingHeld && phase === "idle")
           void this.session.command({ type: "fish", operation: "start" });
         if (!mouse && this.fishingHeld && phase === "charging")
@@ -568,6 +581,7 @@ export class MultiplayerGame {
       this.fishingHeld = mouse;
       if (
         !isRod &&
+        !this.player.mounted &&
         !this.builder.active &&
         (mouse || pressed) &&
         time >= this.nextHit
@@ -683,6 +697,7 @@ export class MultiplayerGame {
     this.fishingLine.material.dispose();
     this.bobber.geometry.dispose();
     this.bobber.material.dispose();
+    this.vehicleWorld?.dispose();
     this.player?.dispose();
     this.terrain?.dispose();
     this.world?.dispose();

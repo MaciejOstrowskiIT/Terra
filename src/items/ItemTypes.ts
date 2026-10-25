@@ -26,7 +26,7 @@ export interface ItemDefinition {
     melee?: number;
   };
   placeable?: {
-    kind: "campfire" | "storage" | "sleeping-bag" | "torch" | "station";
-    stage: 5 | 6 | 11 | 13;
+    kind: "campfire" | "storage" | "sleeping-bag" | "torch" | "station" | "vehicle";
+    stage: 5 | 6 | 11 | 13 | 19;
   };
 }

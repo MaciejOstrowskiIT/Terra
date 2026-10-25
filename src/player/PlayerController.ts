@@ -42,6 +42,7 @@ export class PlayerController {
   readonly stats: PlayerStats;
   readonly position = new Vector3();
   readonly previousPosition = new Vector3();
+  mounted: { id: string; seat: number } | null = null;
   grounded = false;
   crouching = false;
   sprinting = false;
@@ -100,6 +101,7 @@ export class PlayerController {
       : this.config.standingHeight;
   }
   get state(): string {
+    if (this.mounted) return this.mounted.seat === 0 ? "Driving" : "Passenger";
     if (!this.enabled) return "Suspended";
     if (this.ladder.active) return "Climbing";
     if (this.swimming.active)

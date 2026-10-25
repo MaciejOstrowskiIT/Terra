@@ -2,6 +2,12 @@
 
 TypeScript, Three.js WebGPU, Rapier and deterministic streamed terrain, with React presentation. Stage 11 adds worker-generated 3D caves beneath the existing heightmap, real traversable surface openings, mine dungeons, minerals, torches and underground survival. Regional weather, wildlife, combat, crafting, modular buildings and IndexedDB saves remain integrated. Existing worlds retain their terrain generator; new seeds use version 2. Stage 13 adds placeable workshops, smelting, bronze/iron progression, equipment upgrades and repairs. Multiplayer, human NPCs and terraforming remain outside this stage.
 
+## Vehicles — Stage 19
+
+Craft and place a **two-seat Wooden Boat** or **Bicycle** through **B → Structures**. **E** boards/exits, **WASD** drives, **Shift** pedals faster and **Space** brakes the bicycle. Boats use existing water volumes, current and Rapier hull collisions. Shared strategies, Colyseus seat/movement authority, streamed models, IndexedDB/PostgreSQL saves, `api.vehicles` and **F10 → Vehicles** are integrated. See [vehicle architecture, controls, mod API and limitations](docs/vehicles.md).
+
+Vehicle-specific `Definition.ts`, `Model.ts` and `Strategy.ts` live under `src/vehicles/vehicle/<name>/`. The shared controller dispatches registered strategies and optional preparation hooks; adding another vehicle does not require changing that controller. Existing IDs, saves and registration APIs are preserved.
+
 ## React UI
 
 Normal worlds now use **streamed instanced grass** with continuous sand/snow/grass biome transitions. Mountains, deserts and beaches exclude grass. Configure **Settings → Rendering → Grass** (density, distance, wind); controls are local and independent of landscape render distance. See [grass rendering and settings](docs/grass-world.md).

@@ -1,6 +1,7 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 
 export const Layers = {
+  vehicle: 128,
   terrain: 1,
   obstacle: 2,
   player: 4,
@@ -12,6 +13,7 @@ export const Layers = {
 export const groups = (membership: number, mask = 0xffff): number =>
   ((membership << 16) | mask) >>> 0;
 export const SOLID_MASK =
+  Layers.vehicle |
   Layers.terrain |
   Layers.obstacle |
   Layers.interactable |

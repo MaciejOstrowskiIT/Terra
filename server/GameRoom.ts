@@ -677,6 +677,9 @@ export class GameRoom extends Room<{ state: NetworkWorld }> {
       this.metrics.aoiMs = performance.now() - aoiStart;
       this.profiler.record("aoiMs", this.metrics.aoiMs);
       client.send("self", this.simulation.self(p));
+      const vehicles = { version: 1 as const, records: [...d.vehicles.records.values()].filter(v => Math.hypot(v.position[0] - at.x, v.position[2] - at.z) < Math.min(448, cfg.AOI_RADIUS)) };
+      const snapshot = { ...vehicles, seats: [...this.simulation.vehicles.riders.values()].filter(r => vehicles.records.some(v => v.id === r.vehicle)).map(r => ({ player: r.id, vehicle: r.vehicle, seat: r.seat })) };
+      if (this.changed(client, "vehicles", snapshot)) client.send("vehicles", snapshot);
       if (low || medium || !sub.initialized) {
         const packet = this.replication.packet(p, sub);
         if (packet.reset || packet.updates.length || packet.removed.length)
@@ -771,6 +774,10 @@ export class GameRoom extends Room<{ state: NetworkWorld }> {
       ...this.metrics,
       tick: this.simulation.tick,
       players: this.simulation.players.size,
+      vehicleActive: this.simulation.vehicles.stats.active,
+      vehicleSleeping: this.simulation.vehicles.stats.sleeping,
+      vehiclePhysicsMs: this.simulation.vehicles.stats.physicsMs,
+      vehicleQueries: this.simulation.vehicles.stats.collisionQueries,
       entities:
         this.state.players.size +
         this.state.animals.size +

@@ -1,3 +1,4 @@
+import type { VehicleDefinition } from "../vehicles/VehicleRegistry";
 import type {
   StationDefinition,
   FuelDefinition,
@@ -46,6 +47,7 @@ type DeepPatch<T> = {
 };
 export type DefinitionPatch<T> = DeepPatch<Omit<T, "id">>;
 export interface ModDefinitions {
+  vehicles: VehicleDefinition;
   skills: SkillDefinition;
   perks: PerkDefinition;
   progressionModifiers: ProgressionModifier;
@@ -99,6 +101,7 @@ export interface ModRegistryAPI<T> {
   register(definition: T): void;
 }
 export interface ModAPI {
+  readonly vehicles: ModRegistryAPI<VehicleDefinition>;
   readonly skills: ModRegistryAPI<SkillDefinition>;
   readonly perks: ModRegistryAPI<PerkDefinition>;
   readonly progressionModifiers: ModRegistryAPI<ProgressionModifier>;

@@ -8,7 +8,7 @@ import {
 } from "../physics/PhysicsWorld";
 
 export interface Interactable {
-  kind?: "food" | "carcass";
+  kind?: "food" | "carcass" | "vehicle";
   range?: number;
   prompt: string;
   interact: () => void;
@@ -30,7 +30,7 @@ export class InteractionSystem {
       this.maxDistance,
       true,
       undefined,
-      groups(Layers.player, SOLID_MASK | Layers.food),
+      groups(Layers.player, (SOLID_MASK & ~Layers.vehicle) | Layers.food),
       exclude,
     );
     const target = hit ? this.targets.get(hit.collider.handle) : undefined;

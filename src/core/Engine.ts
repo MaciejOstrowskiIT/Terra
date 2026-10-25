@@ -1,3 +1,5 @@
+import { VehicleController } from "../vehicles/VehicleController";
+import { VehicleWorld } from "../vehicles/VehicleWorld";
 import { isBlankSeed } from "../world/SandboxSeed";
 import { FootstepAudio } from "../player/FootstepAudio";
 import RAPIER from "@dimforge/rapier3d-compat";
@@ -161,6 +163,7 @@ export class Engine {
         );
       },
       multiplayer: false,
+      exitVehicle: () => { const result = owner.vehicles.exit("local"); if (!result.ok) owner.ui.message(result.error ?? "Cannot exit"); },
       exitFlight: () => {
         if (owner.flying) owner.toggleFly();
       },
@@ -183,6 +186,9 @@ export class Engine {
     };
   }
 
+  private vehicles!: VehicleController;
+  private vehicleWorld!: VehicleWorld;
+  private vehicleActors = new Map<string, { player: PlayerController; input: import("../vehicles/VehicleController").VehicleInput }>();
   private water!: WaterVolumeSystem;
   private waterPresentation!: WaterPresentation;
   private fishing!: FishingWorld;
@@ -526,6 +532,9 @@ export class Engine {
     );
     this.footsteps = new FootstepAudio(this.animals.audio, () => this.world.generator);
     this.water = new WaterVolumeSystem(() => this.world.generator);
+    this.vehicles = new VehicleController(this.mutations.vehicles, this.physics, this.water, () => this.world.generator, (x,z) => this.terrainPhysics.hasSupport(x,z));
+    this.mutations.buildings.vehiclePlacement!.validate = p => this.vehicles.validatePlacement(p);
+    this.vehicleWorld = new VehicleWorld(this.scene, this.mutations.vehicles, this.physics, this.interaction, id => { const result = this.vehicles.enter("local", id, this.player); this.ui.message(result.ok ? "WASD · E exit · Shift pedal faster · Space brake" : result.error ?? "Cannot board"); }, true);
     this.player.swimming.water = this.water;
     this.environment.water = this.water;
     this.spawn.water = (x, y, z) => this.water.query(x, y, z);
@@ -944,6 +953,7 @@ export class Engine {
     }
   }
   private toggleFly(): void {
+    if (this.player.mounted) this.vehicles.exit("local", true);
     if (
       !import.meta.env.DEV ||
       this.mutations.survival.dead ||
@@ -974,6 +984,7 @@ export class Engine {
   }
 
   private toggleBuilding(): void {
+    if (this.player.mounted) return;
     if (this.player.ladder.active) {
       this.ui.message("Press Space to release the ladder before building.");
       return;
@@ -1549,6 +1560,7 @@ export class Engine {
               this.builder.active ||
               this.profiling.simulationActive);
           const fighting =
+            !this.player.mounted &&
             !this.player.ladder.active &&
             this.input.active &&
             this.spawn.ready &&
@@ -1567,6 +1579,10 @@ export class Engine {
               : this.idleInput;
           this.player.ladder.paused = !this.input.active || this.ui.overlayOpen;
           this.player.swimming.paused = this.player.ladder.paused;
+          if (simulating) {
+            this.vehicleActors.set("local", { player: this.player, input: { ...input, pitch: this.look.viewPitch, yaw: this.look.yaw } });
+            this.vehicles.step(fixedDt, this.vehicleActors);
+          } else this.vehicles.pause();
           this.player.step(fixedDt, input, this.look.yaw, this.look.viewPitch);
         },
         () => {
@@ -1626,7 +1642,7 @@ export class Engine {
       if (!this.spawn.ready && this.spawn.trySpawn()) this.finishSpawn();
       if (this.spawn.ready && !this.flying) {
         this.look.follow(this.player, this.physics.alpha, dt);
-        if (this.player.swimming.active && !this.mutations.survival.dead)
+        if ((this.player.swimming.active || this.player.mounted) && !this.mutations.survival.dead)
           this.mutations.playerPosition = this.feetPosition();
         if (this.player.grounded) {
           this.lastGrounded = this.feetPosition();
@@ -1667,8 +1683,8 @@ export class Engine {
         !this.builder.active &&
         !this.mutations.survival.dead
       ) {
-        this.interaction.update(this.player.collider);
-        this.interaction.interact();
+        if (this.player.mounted) { const result = this.vehicles.exit("local"); if (!result.ok) this.ui.message(result.error ?? "Cannot exit"); }
+        else { this.interaction.update(this.player.collider); this.interaction.interact(); }
       }
       if (
         this.input.consume(this.input.useKey) &&
@@ -1676,6 +1692,7 @@ export class Engine {
         !this.flying
       )
         this.useItem();
+      this.vehicleWorld.update(dt, this.camera, this.physics.alpha);
       this.food.update(dt, this.player.position);
       const wildlifeActive =
         !diagnosticsPaused &&
@@ -1702,6 +1719,7 @@ export class Engine {
           this.mutations.selectSlot(i);
       this.builder.update(time / 1000, dt);
       const gatheringEnabled =
+        !this.player.mounted &&
         this.input.active &&
         this.spawn.ready &&
         !this.flying &&
@@ -1820,6 +1838,7 @@ export class Engine {
   }
 
   private onDeath(): void {
+    if (this.player.mounted) this.vehicles.exit("local", true);
     this.ui.closeWorkspaces(true);
     this.combat?.reset();
     this.animals?.playerDied();
@@ -1879,6 +1898,8 @@ export class Engine {
     this.beacon?.dispose(this.physics, this.interaction);
     this.world?.dispose();
     this.terrainPhysics?.dispose();
+    this.vehicleWorld?.dispose();
+    this.vehicles?.dispose();
     this.player?.dispose();
     this.physicsDebug?.dispose();
     this.physics?.dispose();

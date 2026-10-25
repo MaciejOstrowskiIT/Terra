@@ -1,7 +1,11 @@
+import { itemRegistry } from "../items/ItemRegistry";
+import { vehicleRegistry } from "../vehicles/VehicleRegistry";
 import { stationRegistry } from "../crafting/StationRegistry";
 
 export type Vec3 = [number, number, number];
 export type BuildingType =
+  | "wooden-boat"
+  | "bicycle"
   | "foundation"
   | "triangle-foundation"
   | "floor"
@@ -85,6 +89,7 @@ export interface CollisionShape {
 }
 
 export interface BuildingDefinition {
+  vehicle?: string;
   model?:
     | "floor"
     | "wall"
@@ -198,6 +203,8 @@ const box = (half: Vec3, center: Vec3, pitch?: number): CollisionShape => ({
 export class BuildingRegistry {
   private entries = new Map<BuildingType, BuildingDefinition>();
   private stationIds = new Set<BuildingType>();
+
+  removeVehicle(id: string): void { const d = this.get(id); if (d?.vehicle) this.entries.delete(d.id); }
 
   removeStations(): void {
     for (const id of this.stationIds) this.entries.delete(id);
@@ -707,3 +714,16 @@ export function syncStationBuildings(): void {
 }
 
 syncStationBuildings();
+
+export function syncVehicleBuildings(): void {
+for (const v of vehicleRegistry.all()) {
+  buildingRegistry.removeVehicle(v.id);
+  if (itemRegistry.get(v.id)?.placeable?.kind !== "vehicle") continue;
+  buildingRegistry.register({
+  id: v.id as BuildingType, vehicle: v.id, name: v.name, icon: "box", description: "B places vehicle · E boards · WASD drives · E exits", health: v.durability,
+  costs: [], itemId: v.id, refund: [], terrain: true, foundation: false, category: "Structures",
+  footprint: [[-v.collider.half[0],-v.collider.half[2]],[v.collider.half[0],-v.collider.half[2]],[v.collider.half[0],v.collider.half[2]],[-v.collider.half[0],v.collider.half[2]]], sockets: [], connectors: [], collisions: [{ half: [...v.collider.half], center: [0, v.type === "LAND" ? v.collider.half[1] : -0.05, 0] }],
+});
+}
+}
+syncVehicleBuildings();

@@ -300,3 +300,6 @@ recipeRegistry.replaceAll(
         : r,
     ),
 );
+
+define("wooden-boat", "Wooden Boat", "camp", { wood: 60, "fiber-rope": 8 }, 15);
+define("bicycle", "Bicycle", "tools", { "iron-ingot": 12, wood: 8, "fiber-rope": 4 }, 20);

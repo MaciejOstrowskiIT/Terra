@@ -30,6 +30,7 @@ import {
 import { profiler } from "../profiling/PerformanceProfiler";
 export class BuildingService {
   freeBuild = false;
+  vehiclePlacement?: { validate(p: BuildingPlacement): PlacementResult; commit(p: PlacedBuilding): void };
   private records = new Map<string, PlacedBuilding>();
   private nextId = 1;
   private supported = new Set<string>();
@@ -58,6 +59,13 @@ export class BuildingService {
       .query(x, z, radius)
       .map((id) => this.records.get(id)!)
       .filter(Boolean);
+  }
+  reserveIdentifiers(ids: Iterable<string>): void {
+    for (const id of ids) {
+      if (!id.startsWith(`b1:${encodeURIComponent(this.seed)}:`)) continue;
+      const sequence = Number(id.slice(id.lastIndexOf(":") + 1));
+      if (Number.isSafeInteger(sequence) && sequence > 0 && sequence < Number.MAX_SAFE_INTEGER) this.nextId = Math.max(this.nextId, sequence + 1);
+    }
   }
   snapshot(): BuildingState {
     return {
@@ -160,6 +168,11 @@ export class BuildingService {
         Math.abs(Math.sin(existing.yaw - candidate.yaw)) < 0.001
       )
         return { ok: false, error: "A piece is already placed here." };
+    if (buildingRegistry.get(candidate.type)?.vehicle) {
+      if (!this.vehiclePlacement) return { ok: false, error: "Vehicle system unavailable." };
+      const vehicle = this.vehiclePlacement.validate(candidate);
+      if (!vehicle.ok) return vehicle;
+    }
     const checked = validate();
     if (!checked.ok) return checked;
     const cost = this.checkCost(candidate.type);
@@ -191,6 +204,11 @@ export class BuildingService {
       ...(definition.containerSlots ? { container: emptyInventory() } : {}),
     };
     this.inventory.restore(draft);
+    if (definition.vehicle) {
+      this.vehiclePlacement!.commit(record);
+      this.changed();
+      return { ok: true, id };
+    }
     this.records.set(id, record);
     this.spatial.add(record);
     this.onPlaced(record);

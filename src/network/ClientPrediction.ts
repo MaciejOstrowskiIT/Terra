@@ -69,6 +69,19 @@ export class ClientPrediction {
     const hard =
       this.teleport !== undefined && this.teleport !== state.teleport;
     this.teleport = state.teleport;
+    const mountedChanged = (this.player.mounted?.id ?? null) !== (state.vehicle?.id ?? null);
+    if (state.vehicle || mountedChanged) {
+      const before = this.player.position.clone();
+      this.pending.splice(0, this.pending.findIndex(i => i.seq > state.seq) < 0 ? this.pending.length : this.pending.findIndex(i => i.seq > state.seq));
+      this.predicted.clear();
+      this.player.mounted = state.vehicle ?? null;
+      this.player.setEnabled(!state.vehicle && state.health > 0);
+      this.player.restoreMovement(state);
+      this.player.stats.health = state.health; this.player.stats.stamina = state.stamina;
+      if (state.vehicle && !hard && before.distanceTo(state) < 3) { this.offset.x += before.x - state.x; this.offset.y += before.y - state.y; this.offset.z += before.z - state.z; }
+      else this.offset.x = this.offset.y = this.offset.z = 0;
+      return;
+    }
     const ack = this.predicted.get(state.seq);
     if (hard) {
       this.pending.length = 0;

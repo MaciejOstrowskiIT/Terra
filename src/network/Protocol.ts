@@ -68,6 +68,7 @@ export interface Pose {
   speed?: number;
 }
 export interface SelfState extends Pose {
+  vehicle?: { id: string; seat: number } | null;
   ladderCooldown?: number;
   attributes?: import("../progression/CharacterAttributes").CharacterAttributes;
   velocityX: number;
@@ -87,6 +88,8 @@ export const actionSchema = z
   .object({
     seq: z.number().int().min(1).max(0x7fffffff),
     command: z.discriminatedUnion("type", [
+      z.object({ type: z.literal("vehicleEnter"), vehicle: id }).strict(),
+      z.object({ type: z.literal("vehicleExit") }).strict(),
       z
         .object({
           type: z.literal("testGrant"),

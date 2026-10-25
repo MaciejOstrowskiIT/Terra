@@ -1,3 +1,4 @@
+import { VehicleHUD } from "./react/features/vehicles/VehicleHUD";
 import type { WorkspaceClientAPI } from "../core/GameClientAPI";
 import { InventoryUI } from "./InventoryUI";
 import { ContainerUI } from "./ContainerUI";
@@ -23,6 +24,7 @@ export class WorkspaceCoordinator {
   needs!: SurvivalUI;
   skills!: ProgressionUI;
   readonly controller = new GameUIController();
+  private vehicleHUD?: VehicleHUD;
   private initialized = false;
   private disposedWorkspaces = false;
   private panels = new Map<PanelID, ManagedPanel>();
@@ -53,6 +55,7 @@ export class WorkspaceCoordinator {
       onEscape: input.onEscape,
     });
     this.initialized = true;
+    this.vehicleHUD = new VehicleHUD(this.workspace.player, mutations.vehicles, () => this.workspace.exitVehicle());
     this.inventory = new InventoryUI(mutations, () => this.toggleInventory());
     this.inventory.onUse = (slot) => this.workspace.useItem(slot);
     this.containers = new ContainerUI(mutations, () => this.closeContainer());
@@ -247,6 +250,7 @@ export class WorkspaceCoordinator {
     return this.openPanel("campfire", id);
   }
   updateWorkspaces(dt: number): void {
+    this.vehicleHUD?.update(performance.now());
     this.inventory.update(dt);
     this.skills.update();
     this.containers.update(dt);
@@ -276,6 +280,7 @@ export class WorkspaceCoordinator {
       Object.assign(this.workspace.input, this.originalInput);
     for (const restore of this.restoreMeasurements.splice(0)) restore();
     this.panels.clear();
+    this.vehicleHUD?.dispose();
     this.inventory?.dispose();
     this.skills?.dispose();
     this.containers?.dispose();
