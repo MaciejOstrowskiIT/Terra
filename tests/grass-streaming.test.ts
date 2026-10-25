@@ -131,7 +131,25 @@ it("waits for shader preparation before starting the reveal", () => {
   expect(mesh.userData.grassReveal).toBeCloseTo(0.5);
   f.grass.dispose();
 });
-it("preserves completed reveal and repopulates root attributes across pooled LOD switches", () => {
+it("keeps the outer tile ring until all its roots have passed the distance fade", () => {
+  const f = fixture();
+  f.update();
+  WorkerStub.all[0].complete();
+  f.update(30);
+  f.update(1000);
+  const mesh = grassMesh(f.scene);
+  // Center is outside the request radius, but the tile's nearest roots are
+  // still within the 16 m draw distance. Do not remove the whole patch early.
+  f.camera.position.x = 38;
+  f.update(300);
+  expect(grassMesh(f.scene)).toBe(mesh);
+  expect(f.chunks.supersedeDecoration).not.toHaveBeenCalled();
+  f.camera.position.x = 60;
+  f.update(300);
+  expect(f.scene.getObjectByName("ground-grass")).toBeUndefined();
+  f.grass.dispose();
+});
+it("switches LOD in place without hiding tiles, re-uploading attributes or scheduling preparation", () => {
   const f = fixture();
   f.config.grassDistance = 56;
   f.update();
@@ -139,14 +157,29 @@ it("preserves completed reveal and repopulates root attributes across pooled LOD
   f.update(30);
   f.update(1000);
   const near = grassMesh(f.scene);
+  const geometry = near.geometry;
+  const matrixVersion = near.instanceMatrix.version;
+  const roots = geometry.getAttribute(
+    "grassRoot",
+  ) as THREE.InstancedBufferAttribute;
+  const rootVersion = roots.version;
+  expect(geometry.drawRange.count).toBe(105);
   f.camera.position.x = 50;
   f.update(300);
   const far = grassMesh(f.scene);
-  expect(far).not.toBe(near);
+  expect(far).toBe(near);
+  expect(far.geometry).toBe(geometry);
+  expect(geometry.drawRange.count).toBe(45);
+  expect(far.visible).toBe(true);
   expect(far.userData.grassReveal).toBe(1);
   f.camera.position.x = 43;
   f.update(300);
   expect(grassMesh(f.scene)).toBe(near);
+  expect(geometry.drawRange.count).toBe(105);
+  expect(near.instanceMatrix.version).toBe(matrixVersion);
+  expect(roots.version).toBe(rootVersion);
+  expect(f.chunks.prepareDecorations).toHaveBeenCalledOnce();
+  expect(f.chunks.supersedeDecoration).not.toHaveBeenCalled();
   expect(near.userData.grassReveal).toBe(1);
   expect(near.geometry.getAttribute("grassRoot").getY(0)).toBeCloseTo(9.965);
   f.grass.dispose();

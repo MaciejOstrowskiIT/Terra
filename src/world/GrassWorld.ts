@@ -63,7 +63,6 @@ export class GrassWorld {
   private density = -1;
   private readonly pool = new VegetationBatchPool(32, 24, 16 * 1024 * 1024);
   private readonly near = grassBladeGeometry();
-  private readonly far = grassBladeGeometry();
   private readonly shader = grassMaterial(this.exclusion);
   private disposed = false;
   private failures = 0;
@@ -74,9 +73,6 @@ export class GrassWorld {
     private budget: StreamingBudget,
   ) {
     scene.add(this.group);
-    // Keep identical attribute layouts; cheap far silhouette uses three blades, one segment.
-    const index = this.far.getIndex()!;
-    this.far.setIndex(Array.from(index.array).slice(0, 15 * 3));
   }
   private ensureWorker(): void {
     if (this.worker || this.disposed) return;
@@ -183,11 +179,11 @@ export class GrassWorld {
       }
       // Both swap points lie beyond the shader's 24–32 m detail fade.
       const far = tile.far ? d > 36 : d > 40;
-      if (far !== tile.far && tile.mesh) {
-        // Geometry changes only on hysteretic tile crossings; material stays shared.
+      if (far !== tile.far) {
         tile.far = far;
-        this.release(tile);
-        this.install(tile);
+        // Keep GPU buffers, object bindings and visibility. Replacing the mesh
+        // would leave a bare patch while RenderPreparation compiles its replacement.
+        tile.mesh?.geometry.setDrawRange(0, far ? 15 * 3 : 35 * 3);
       }
     }
     const r = Math.ceil(distance / SIZE),
@@ -204,15 +200,31 @@ export class GrassWorld {
       }
     wanted.sort((a, b) => a.d - b.d);
     const priority = new Set(wanted.slice(0, 128).map((p) => `${p.x},${p.z}`));
-    for (const [key, tile] of this.tiles)
-      if (!priority.has(key)) {
+    let missing = 0;
+    for (const key of priority) if (!this.tiles.has(key)) missing++;
+    // Preserve the outer ring until every clump is beyond the shader fade.
+    // Only reclaim it early if the hard tile budget actually needs that space.
+    if (this.tiles.size + missing > 128) {
+      const outer = [...this.tiles.entries()]
+        .filter(([key]) => !priority.has(key))
+        .sort((a, b) => {
+          const distanceTo = (tile: Tile) =>
+            Math.hypot(
+              (tile.x + 0.5) * SIZE - position.x,
+              (tile.z + 0.5) * SIZE - position.z,
+            );
+          return distanceTo(b[1]) - distanceTo(a[1]);
+        });
+      for (const [key, tile] of outer) {
+        if (this.tiles.size + missing <= 128) break;
         this.release(tile);
         this.tiles.delete(key);
       }
+    }
     for (const p of wanted) {
       if (this.tiles.size >= 128) break;
       const key = `${p.x},${p.z}`;
-      if (this.tiles.has(key)) continue;
+      if (this.tiles.has(key) || !priority.has(key)) continue;
       const chunk = this.chunks.chunks.get(
         `${Math.floor((p.x * SIZE) / this.config.chunkSize)},${Math.floor((p.z * SIZE) / this.config.chunkSize)}`,
       );
@@ -288,11 +300,11 @@ export class GrassWorld {
     const output = tile.output;
     if (!output?.matrices.length) return;
     const mesh = this.pool.acquire(
-      tile.far ? this.far : this.near,
+      this.near,
       this.shader.material,
       output.matrices.length / 16,
       () => {
-        const geometry = (tile.far ? this.far : this.near).clone();
+        const geometry = this.near.clone();
         const capacity =
           2 **
           Math.ceil(Math.log2(Math.max(1024, output.matrices.length / 16)));
@@ -307,6 +319,7 @@ export class GrassWorld {
         return geometry;
       },
     );
+    mesh.geometry.setDrawRange(0, tile.far ? 15 * 3 : 35 * 3);
     mesh.position.set(tile.x * SIZE, 0, tile.z * SIZE);
     mesh.updateMatrix();
     mesh.instanceMatrix.array.set(output.matrices);
@@ -378,7 +391,6 @@ export class GrassWorld {
     this.reset();
     this.pool.dispose();
     this.near.dispose();
-    this.far.dispose();
     this.shader.material.dispose();
     this.exclusion.dispose();
     this.group.removeFromParent();
