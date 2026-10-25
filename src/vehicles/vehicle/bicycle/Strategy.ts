@@ -4,12 +4,20 @@ import type {
 } from "../../VehicleStrategyRegistry";
 
 export const strategy: VehicleStrategy = (
-  { record: p, definition: d, water: w, floor, slope, groundSupport },
+  {
+    record: p,
+    definition: d,
+    water: w,
+    floor,
+    slope,
+    groundSupport,
+    driverPresent,
+  },
   i,
   dt,
 ) => {
   const deep = w.depth > 0.8 && p.position[1] < w.surfaceHeight + 0.6;
-  const braking = i.jump || i.ascend === true;
+  const braking = driverPresent === false || i.jump || i.ascend === true;
   const speed = Math.hypot(p.velocity[0], p.velocity[2]);
   p.yaw -= i.x * d.steering * dt * Math.min(1, speed / 2);
   const target =

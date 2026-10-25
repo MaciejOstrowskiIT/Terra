@@ -4,6 +4,7 @@ import { PhysicsWorld } from "../src/physics/PhysicsWorld";
 import { InteractionSystem } from "../src/interaction/InteractionSystem";
 import { VehicleStore } from "../src/vehicles/VehicleStore";
 import { VehicleWorld } from "../src/vehicles/VehicleWorld";
+import { vehicleGeometry } from "../src/vehicles/VehicleModels";
 
 let physics: PhysicsWorld,
   store: VehicleStore,
@@ -133,3 +134,53 @@ it("reuses bounded transient history and clears it when restoring a world", () =
   store.restore(saved, "ride");
   expect(store.previousPoses.size).toBe(0);
 });
+
+it.each([60, 144])(
+  "animates helicopter rotors independently at %i FPS",
+  (fps) => {
+    const record = store.records.get("b1:ride:1")!;
+    record.definition = "helicopter";
+    record.velocity = [0, 0, 0];
+    record.yaw = 0.7;
+    for (let frame = 0; frame < fps; frame++) world.update(1 / fps, camera);
+    const body = scene.children.find(
+      (object) => object.name === "Light Helicopter",
+    ) as Mesh;
+    const main = body.getObjectByName("main-rotor") as Mesh;
+    const tail = body.getObjectByName("tail-rotor") as Mesh;
+    expect(body.rotation.y).toBeCloseTo(0.7, 8);
+    expect(main.rotation.y).toBeCloseTo(32 % (Math.PI * 2), 8);
+    expect(tail.rotation.x).toBeCloseTo(48 % (Math.PI * 2), 8);
+    expect(main.position.toArray()).toEqual([0, 1.42, -0.1]);
+    expect(tail.position.toArray()).toEqual([0.2, 0.37, 3.3]);
+    // Placement previews keep the complete static silhouette, with no duplicate blades in-world.
+    const preview = vehicleGeometry("helicopter");
+    expect(
+      body.geometry.getAttribute("position").count +
+        main.geometry.getAttribute("position").count +
+        tail.geometry.getAttribute("position").count,
+    ).toBe(preview.getAttribute("position").count);
+    preview.dispose();
+    const geometry = main.geometry;
+    let disposals = 0;
+    geometry.addEventListener("dispose", () => disposals++);
+    store.records.set("second-helicopter", {
+      ...record,
+      id: "second-helicopter",
+    });
+    world.update(1 / fps, camera);
+    const second = scene.children.filter(
+      (object) => object.name === "Light Helicopter",
+    )[1];
+    expect((second.getObjectByName("main-rotor") as Mesh).geometry).toBe(
+      geometry,
+    );
+    camera.position.x = 1000;
+    world.update(1 / fps, camera);
+    expect(scene.children).toHaveLength(0);
+    expect(disposals).toBe(0);
+    // Cached part geometry is released once when the presentation system is disposed.
+    world.dispose();
+    expect(disposals).toBe(1);
+  },
+);

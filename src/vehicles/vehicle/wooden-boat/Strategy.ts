@@ -1,7 +1,7 @@
 import type { VehicleStrategy } from "../../VehicleStrategyRegistry";
 
 export const strategy: VehicleStrategy = (
-  { record: p, definition: d, water: w, floor },
+  {record: p, definition: d, water: w, floor},
   i,
   dt,
 ) => {

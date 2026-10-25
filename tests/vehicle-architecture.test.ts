@@ -24,7 +24,8 @@ it("registers extracted strategies and preserves the original two-argument API",
 });
 
 it("preserves built-in definitions and exact model buffers across extraction", () => {
-  const fingerprints = vehicleRegistry.all().map((definition) => {
+  const fingerprints = ["wooden-boat", "bicycle"].map((id) => {
+    const definition = vehicleRegistry.get(id)!;
     const geometry = vehicleGeometry(definition.model);
     const hash = createHash("sha256");
     hash.update(JSON.stringify(definition));

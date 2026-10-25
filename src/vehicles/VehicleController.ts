@@ -341,7 +341,7 @@ export class VehicleController {
         : this.generator().height(p.position[0], p.position[2]);
       const input = driver
         ? actors.get(driver.id)!.input
-        : { x: 0, z: 0, jump: true, crouch: false, sprint: false };
+        : { x: 0, z: 0, jump: false, crouch: false, sprint: false };
       const strategy = getVehicleStrategy(d.strategy);
       const context: VehicleMotionContext = {
         record: p,
@@ -349,6 +349,7 @@ export class VehicleController {
         water: w,
         floor,
         slope: 0,
+        driverPresent: !!driver,
       };
       if (strategy?.prepare) {
         strategy.prepare(context, ground, this.physics, this.generator(), body);

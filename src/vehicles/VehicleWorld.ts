@@ -1,7 +1,11 @@
 import * as THREE from "three/webgpu";
 import type { VehicleStore, VehicleRecord } from "./VehicleStore";
 import { vehicleRegistry } from "./VehicleRegistry";
-import { vehicleGeometry } from "./VehicleModels";
+import {
+  vehicleGeometry,
+  vehicleModelParts,
+  type VehicleModelPart,
+} from "./VehicleModels";
 import type { PhysicsWorld } from "../physics/PhysicsWorld";
 import type { InteractionSystem } from "../interaction/InteractionSystem";
 import RAPIER from "@dimforge/rapier3d-compat";
@@ -11,6 +15,7 @@ const angleDelta = (to: number, from: number) =>
   Math.atan2(Math.sin(to - from), Math.cos(to - from));
 export class VehicleWorld {
   private geometry = new Map<string, THREE.BufferGeometry>();
+  private partGeometry = new Map<VehicleModelPart, THREE.BufferGeometry>();
   private material = new THREE.MeshStandardNodeMaterial({
     vertexColors: true,
     roughness: 0.9,
@@ -24,6 +29,7 @@ export class VehicleWorld {
       record: VehicleRecord;
       hull?: RAPIER.Collider;
       lean: number;
+      parts: { mesh: THREE.Mesh; definition: VehicleModelPart }[];
     }
   >();
   constructor(
@@ -51,7 +57,7 @@ export class VehicleWorld {
       if (!entry) {
         let geometry = this.geometry.get(d.model);
         if (!geometry) {
-          geometry = vehicleGeometry(d.model);
+          geometry = vehicleGeometry(d.model, true);
           this.geometry.set(d.model, geometry);
         }
         const mesh = new THREE.Mesh(geometry, this.material);
@@ -61,6 +67,18 @@ export class VehicleWorld {
         mesh.rotation.y = p.yaw;
         mesh.rotation.x = p.pitch ?? 0;
         mesh.rotation.z = p.roll ?? 0;
+        const parts = vehicleModelParts(d.model).map((definition) => {
+          let geometry = this.partGeometry.get(definition);
+          if (!geometry) {
+            geometry = definition.geometry();
+            this.partGeometry.set(definition, geometry);
+          }
+          const part = new THREE.Mesh(geometry, this.material);
+          part.name = definition.id;
+          part.position.set(...definition.position);
+          mesh.add(part);
+          return { mesh: part, definition };
+        });
         this.scene.add(mesh);
         // Query-only interaction shape; authoritative hull collision is owned by VehiclePhysics.
         const collider = this.physics.world.createCollider(
@@ -80,7 +98,7 @@ export class VehicleWorld {
                 groups(Layers.vehicle),
               ),
             );
-        entry = { mesh, collider, record: p, hull, lean: 0 };
+        entry = { mesh, collider, record: p, hull, lean: 0, parts };
         this.meshes.set(p.id, entry);
       }
       entry.record = p;
@@ -143,6 +161,12 @@ export class VehicleWorld {
       entry.hull?.setRotation(mesh.quaternion);
       entry.collider.setTranslation(mesh.position);
       entry.collider.setRotation(mesh.quaternion);
+      for (const part of entry.parts) {
+        const axis = part.definition.axis;
+        part.mesh.rotation[axis] =
+          (part.mesh.rotation[axis] + part.definition.radiansPerSecond * dt) %
+          (Math.PI * 2);
+      }
     }
     for (const [id, entry] of this.meshes)
       if (!desired.has(id)) {
@@ -164,6 +188,8 @@ export class VehicleWorld {
     this.meshes.clear();
     for (const g of this.geometry.values()) g.dispose();
     this.geometry.clear();
+    for (const g of this.partGeometry.values()) g.dispose();
+    this.partGeometry.clear();
     this.material.dispose();
   }
 }

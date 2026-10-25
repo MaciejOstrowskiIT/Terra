@@ -43,6 +43,10 @@ Trusted, bundled extensions can register `registerVehicleStrategy(id, strategy)`
 
 ## Mod API
 
+Unattended vehicles receive neutral movement input, including `jump: false`. Motion context exposes optional `driverPresent`; the bicycle strategy brakes when it is explicitly false. Other strategies must not interpret absence of a driver as a synthetic jump/climb command. Omitting the field remains compatible with existing direct strategy callers.
+
+Models can pass an optional third `VehicleModelAnimation` argument to `registerVehicleModel`: a body geometry factory and separate pivoted parts with axis/speed. VehicleWorld shares their geometry/material, animates streamed parts using delta time and releases cached buffers on disposal. The two-argument registration API and complete static `vehicleGeometry(id)` preview remain available. Helicopter main/tail rotors use this path; their rotation never changes hull collision, seats or saved/networked attitude. Rotors currently spin at fixed visual speeds while streamed, without engine/RPM state. Helicopter A/D controls yaw; absolute camera heading is not a turn-axis input.
+
 API 1 adds `api.vehicles.get/all/register/patch`, also available as manifest `content.vehicles.add/patch`. IDs use the existing `mod-id:name` namespace. JSON mods can reuse `boat`/`bicycle` models and `paddles`/`pedals` strategies; JSON never executes arbitrary controllers or model factories. For a placeable mod vehicle, register a **same-ID item** with `category: "placeable"`, `maxStack: 1`, `placeable: {kind: "vehicle", stage: 19}` and an optional crafting recipe. The building registry generates its placement binding. The first seat must be the sole driver seat; up to seven passengers are supported. Missing strategies cannot be placed. New strategies/models are explicit trusted source extensions loaded on the required client/server entry points.
 
 Example manifest patch:

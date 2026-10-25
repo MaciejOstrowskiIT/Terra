@@ -159,6 +159,47 @@ describe("vehicle physics and seat authority", () => {
     }
   });
 
+  it("keeps an unattended helicopter grounded and climbs only on pilot input", () => {
+    wet = false;
+    const helicopter = {
+      ...record("helicopter"),
+      position: [10, 1.02, 10] as [number, number, number],
+    };
+    store.restore({ version: 1, records: [helicopter] }, "vehicles");
+    const pilot = player("one");
+    run(2);
+    const current = store.records.get(helicopter.id)!;
+    expect(current.position[1]).toBeCloseTo(1.02, 3);
+    expect(current.velocity[1]).toBe(0);
+    expect(vehicles.enter("one", helicopter.id, pilot).ok).toBe(true);
+    // Runtime inputs include absolute camera heading; looking away must not spin the hull.
+    Object.assign(actors.get("one")!.input, { yaw: 2.4 });
+    run(0.5);
+    expect(current.position[1]).toBeCloseTo(1.02, 3);
+    expect(current.yaw).toBe(0);
+    actors.get("one")!.input = { ...idle, jump: true };
+    run(0.5);
+    expect(current.position[1]).toBeGreaterThan(1.5);
+    expect(current.velocity[1]).toBeGreaterThan(0);
+    actors.get("one")!.input = { ...idle, x: 1 };
+    run(0.25);
+    expect(current.yaw).toBeLessThan(0);
+  });
+
+  it("automatically brakes an unattended bicycle without sending jump input", () => {
+    wet = false;
+    const bicycle = record("bicycle");
+    bicycle.velocity = [0, 0, -5];
+    store.restore({ version: 1, records: [bicycle] }, "vehicles");
+    player("one");
+    run(0.2);
+    const current = store.records.get(bicycle.id)!;
+    expect(Math.hypot(current.velocity[0], current.velocity[2])).toBeLessThan(
+      0.5,
+    );
+    expect(vehicles.riders.size).toBe(0);
+  });
+
   it("floats, follows currents and paddles/turns without depending on water chunk identity", () => {
     const p = player("one");
     expect(vehicles.enter("one", record().id, p).ok).toBe(true);

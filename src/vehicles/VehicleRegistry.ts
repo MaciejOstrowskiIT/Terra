@@ -1,5 +1,6 @@
 import { definition as boatDefinition } from "./vehicle/wooden-boat/Definition";
 import { definition as bicycleDefinition } from "./vehicle/bicycle/Definition";
+import { definition as helicopterDefinition } from "./vehicle/helicopter/Definition";
 import { DefinitionRegistry } from "../mods/DefinitionRegistry";
 import type { Vec3 } from "../building/BuildingRegistry";
 
@@ -65,3 +66,4 @@ export class VehicleRegistry extends DefinitionRegistry<VehicleDefinition> {
 export const vehicleRegistry = new VehicleRegistry();
 vehicleRegistry.register(boatDefinition);
 vehicleRegistry.register(bicycleDefinition);
+vehicleRegistry.register(helicopterDefinition);

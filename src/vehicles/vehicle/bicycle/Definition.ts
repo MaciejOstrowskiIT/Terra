@@ -6,7 +6,7 @@ export const definition: VehicleDefinition = {
   type: "LAND",
   strategy: "pedals",
   model: "bicycle",
-  speed: 7,
+  speed: 17,
   acceleration: 3.5,
   steering: 1.4,
   mass: 18,

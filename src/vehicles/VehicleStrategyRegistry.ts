@@ -9,6 +9,7 @@ import {
   strategy as bicycleStrategy,
   prepareGround,
 } from "./vehicle/bicycle/Strategy";
+import { strategy as helicopterStrategy } from "./vehicle/helicopter/Strategy";
 
 export interface VehicleMotionContext {
   record: VehicleRecord;
@@ -16,6 +17,8 @@ export interface VehicleMotionContext {
   water: WaterSample;
   floor: number;
   slope: number;
+  /** False for unattended vehicles; absent for legacy strategy callers. */
+  driverPresent?: boolean;
   groundSupport?: {
     pitch: number;
     roll: number;
@@ -62,3 +65,5 @@ export function getVehicleStrategy(id: string): StrategyEntry | undefined {
 }
 registerVehicleStrategy("paddles", boatStrategy);
 registerVehicleStrategy("pedals", bicycleStrategy, prepareGround);
+
+registerVehicleStrategy("helicopter-flight", helicopterStrategy);
