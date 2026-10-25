@@ -1,18 +1,22 @@
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { BuildingWheel } from "./BuildingWheel";
+import { useSyncExternalStore } from "react";
 import { createUIRoot as createRoot } from "../../bridge/createUIRoot";
 import { createPortal, flushSync } from "react-dom";
 import { BoundElement } from "../../bridge/UIBindings";
 import { ViewStore } from "../../bridge/ViewStore";
 
-interface Piece {
+export interface Piece {
   id: string;
   name: string;
   category: string;
   label: string;
   art: string;
+  cost?: string;
+  description?: string;
 }
 interface Actions {
   select: (index: number) => void;
+  menu: (open: boolean, escape?: boolean) => void;
   category: (category: string) => void;
   demo: () => void;
   exit: () => void;
@@ -26,23 +30,25 @@ function BuildingWorkspace({
   pieces,
   actions,
   confirmation,
+  wheel,
 }: {
-  store: ViewStore<{ selected: number; category: string }>;
+  store: ViewStore<{ selected: number; category: string; menu: boolean }>;
   pieces: Piece[];
   actions: Actions;
   confirmation: HTMLElement;
+  wheel: HTMLElement;
 }) {
-  const view = useSyncExternalStore(store.subscribe, store.getSnapshot),
-    palette = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    palette.current
-      ?.querySelector<HTMLElement>(".selected")
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [view.selected]);
+  const view = useSyncExternalStore(store.subscribe, store.getSnapshot);
   return (
     <>
       <div className="build-heading">
-        <span className="build-eyebrow">TERRA / HOMESTEAD</span>
+        <div className="build-brand">
+          <span className="build-eyebrow">TERRA / HOMESTEAD</span>
+          <strong>Build</strong>
+          <button type="button" onClick={() => actions.menu(true)}>
+            Choose piece <kbd>B</kbd>
+          </button>
+        </div>
         <BoundElement
           as="button"
           type="button"
@@ -81,7 +87,7 @@ function BuildingWorkspace({
             type="button"
             id="build-lower"
             aria-label="Lower foundation 10 cm"
-            title="PageDown / Shift + wheel down"
+            title="Minus (−) / PageDown / Shift + wheel down"
             onClick={() => actions.height(-1)}
           >
             −
@@ -92,50 +98,19 @@ function BuildingWorkspace({
             type="button"
             id="build-raise"
             aria-label="Raise foundation 10 cm"
-            title="PageUp / Shift + wheel up"
+            title="Equals (=) / PageUp / Shift + wheel up"
             onClick={() => actions.height(1)}
           >
             +
           </BoundElement>
         </BoundElement>
       </div>
-      <nav className="build-categories" aria-label="Building categories">
-        {[
-          "All",
-          "Floors",
-          "Vertical Access",
-          "Doors & Hatches",
-          "Structures",
-        ].map((name) => (
-          <button
-            type="button"
-            key={name}
-            data-build-category={name}
-            aria-pressed={view.category === name}
-            onClick={() => actions.category(name)}
-          >
-            {name}
-          </button>
-        ))}
-      </nav>
-      <div id="build-palette" ref={palette} aria-label="Building pieces">
-        {pieces.map((p, index) => (
-          <button
-            type="button"
-            key={p.id}
-            aria-label={`Build ${p.name}`}
-            title={p.name}
-            data-piece={p.id}
-            data-category={p.category}
-            className={view.selected === index ? "selected" : ""}
-            hidden={view.category !== "All" && p.category !== view.category}
-            onClick={() => actions.select(index)}
-          >
-            <span dangerouslySetInnerHTML={{ __html: p.art }} />
-            <span>{p.label}</span>
-          </button>
-        ))}
-      </div>
+      <BoundElement
+        as="p"
+        id="build-stair-direction"
+        className="build-direction"
+        hidden
+      />
       <div className="build-placement">
         <BoundElement as="strong" id="build-status" />
         <BoundElement as="span" id="build-cost" />
@@ -146,9 +121,22 @@ function BuildingWorkspace({
         </span>
         <BoundElement as="span" id="build-height-hint" />
         <span>
-          <b>RMB / ESC / B</b> cancel
+          <b>B / RMB</b> choose · <b>ESC</b> exit
         </span>
       </div>
+      {view.menu &&
+        createPortal(
+          <BuildingWheel
+            pieces={pieces}
+            selected={view.selected}
+            category={view.category}
+            onCategory={actions.category}
+            onSelect={actions.select}
+            onClose={(escape) => actions.menu(false, escape)}
+            onExit={actions.exit}
+          />,
+          wheel,
+        )}
       {createPortal(
         <div>
           <span className="build-eyebrow">DELIBERATE DEMOLITION</span>
@@ -182,11 +170,12 @@ function BuildingWorkspace({
 export function mountBuildingWorkspace(
   host: HTMLElement,
   confirmation: HTMLElement,
+  wheel: HTMLElement,
   pieces: Piece[],
   actions: Actions,
 ) {
   const root = createRoot(host, "BuildingWorkspace"),
-    store = new ViewStore({ selected: -1, category: "All" });
+    store = new ViewStore({ selected: -1, category: "All", menu: false });
   flushSync(() =>
     root.render(
       <BuildingWorkspace
@@ -194,6 +183,7 @@ export function mountBuildingWorkspace(
         pieces={pieces}
         actions={actions}
         confirmation={confirmation}
+        wheel={wheel}
       />,
     ),
   );
@@ -201,7 +191,12 @@ export function mountBuildingWorkspace(
     select(selected: number, category: string) {
       const current = store.getSnapshot();
       if (selected !== current.selected || category !== current.category)
-        store.publish({ selected, category });
+        store.publish({ ...current, selected, category });
+    },
+    menu(menu: boolean) {
+      const current = store.getSnapshot();
+      if (current.menu !== menu)
+        flushSync(() => store.publish({ ...current, menu }));
     },
     dispose() {
       root.unmount();

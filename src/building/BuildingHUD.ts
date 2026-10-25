@@ -22,7 +22,7 @@ const symbol = (id: string) => {
           ? "M7 31V4h22v27M12 30V9h12v21m-2-13h-1"
           : id === "pillar"
             ? "M13 4h10v28H13ZM10 8h16M10 28h16"
-            : id === "triangle-foundation"
+            : id === "triangle-foundation" || id === "triangle-floor"
               ? "m4 25 14-19 14 19-14 7Zm0 0h28M18 32v-7"
               : id === "wall"
                 ? "M4 7h28v24H4ZM10 7v24m8-24v24m8-24v24M4 14h28M4 25h28"
@@ -40,8 +40,10 @@ const shortName = (id: string) =>
       ? "Stair opening"
       : id.includes(":")
         ? (buildingRegistry.get(id)?.name ?? id)
-        : id === "triangle-foundation"
-          ? "Triangle"
+        : id === "triangle-foundation" || id === "triangle-floor"
+          ? id === "triangle-floor"
+            ? "Triangle floor"
+            : "Triangle base"
           : id === "storage-box"
             ? "Storage"
             : id === "foundation"
@@ -49,7 +51,7 @@ const shortName = (id: string) =>
               : id.charAt(0).toUpperCase() + id.slice(1);
 const category = (d: BuildingDefinition) =>
   d.category ??
-  (d.foundation || d.id === "floor"
+  (d.foundation || d.id === "floor" || d.id === "triangle-floor"
     ? "Floors"
     : d.id === "stairs"
       ? "Vertical Access"
@@ -59,6 +61,8 @@ const category = (d: BuildingDefinition) =>
 export class BuildingHUD {
   readonly root = document.createElement("section");
 
+  private wheel = document.createElement("section");
+  menuOpen = false;
   private confirm = document.createElement("section");
   private presentation: ReturnType<typeof mountBuildingWorkspace>;
   private selected = -1;
@@ -72,7 +76,11 @@ export class BuildingHUD {
     onExit: () => void,
     onConfirm: () => void,
     onCancel: () => void,
-    controls: { rotate: () => void; height: (direction: number) => void },
+    controls: {
+      rotate: () => void;
+      height: (direction: number) => void;
+      menu: (open: boolean, escape?: boolean) => void;
+    },
   ) {
     this.root.id = "building-hud";
     this.root.hidden = true;
@@ -82,19 +90,27 @@ export class BuildingHUD {
     this.confirm.setAttribute("role", "alertdialog");
     this.confirm.setAttribute("aria-label", "Confirm demolition");
 
-    document.body.append(this.root, this.confirm);
+    this.wheel.id = "building-wheel";
+    this.wheel.hidden = true;
+    document.body.append(this.root, this.confirm, this.wheel);
     this.presentation = mountBuildingWorkspace(
       this.root,
       this.confirm,
+      this.wheel,
       buildingRegistry.buildable().map((d) => ({
         id: d.id,
         name: d.name,
+        description: d.description,
         label: shortName(d.id),
         category: category(d),
         art: symbol(d.model ?? d.id),
+        cost: d.costs
+          .map((c) => `${c.quantity} ${ITEMS[c.itemId]?.name ?? c.itemId}`)
+          .join(" · "),
       })),
       {
         select: onSelect,
+        menu: controls.menu,
         demo: onDemo,
         exit: onExit,
         confirm: onConfirm,
@@ -104,10 +120,6 @@ export class BuildingHUD {
         category: (name) => {
           this.category = name;
           this.filterPalette();
-          const index = buildingRegistry
-            .buildable()
-            .findIndex((d) => name === "All" || category(d) === name);
-          if (index >= 0) onSelect(index);
         },
       },
     );
@@ -122,6 +134,13 @@ export class BuildingHUD {
     this.root.hidden = !active;
     document.body.classList.toggle("building-mode", active);
   }
+  setMenu(open: boolean): void {
+    this.menuOpen = open;
+    document.body.classList.toggle("building-wheel-open", open);
+    this.wheel.hidden = !open;
+    this.root.classList.toggle("wheel-open", open);
+    this.presentation.menu(open);
+  }
   private filterPalette(): void {
     this.presentation.select(this.selected, this.category);
   }
@@ -135,6 +154,7 @@ export class BuildingHUD {
     snapped = "",
     yaw = 0,
     lift = 0,
+    descending = false,
   ): void {
     if (index !== this.selected) {
       if (this.category !== "All" && this.category !== category(definition)) {
@@ -154,14 +174,27 @@ export class BuildingHUD {
     );
     const height = definition.foundation && !demolishing;
     uiBindings.hidden("build-height", !height);
-    uiBindings.hidden("build-piece-detail", height);
+    uiBindings.hidden("build-piece-detail", false);
+    uiBindings.hidden(
+      "build-stair-direction",
+      definition.id !== "stairs" || demolishing,
+    );
+    this.text(
+      "build-stair-direction",
+      descending
+        ? "Descending from upper landing · R switches anchor"
+        : "Ascending from lower landing · R switches anchor",
+    );
     this.text(
       "build-height-value",
       snapped ? "Height matched" : `Lift +${lift.toFixed(1)} m`,
     );
-    this.text("build-height-hint", height ? "PgUp / PgDn · height" : "");
+    this.text(
+      "build-height-hint",
+      height ? "− / = · height 0–3 m · snapped bases match neighbours" : "",
+    );
     uiBindings.disabled("build-lower", Boolean(snapped) || lift <= 0);
-    uiBindings.disabled("build-raise", Boolean(snapped) || lift >= 0.6);
+    uiBindings.disabled("build-raise", Boolean(snapped) || lift >= 3);
     uiBindings.disabled("build-rotate", demolishing);
     this.text(
       "build-rotation",
@@ -236,9 +269,11 @@ export class BuildingHUD {
     uiBindings.text(id, text);
   }
   dispose(): void {
+    document.body.classList.remove("building-wheel-open");
     this.abort.abort();
     this.presentation.dispose();
     this.root.remove();
     this.confirm.remove();
+    this.wheel.remove();
   }
 }

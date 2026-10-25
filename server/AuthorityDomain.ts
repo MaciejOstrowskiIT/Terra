@@ -633,7 +633,7 @@ export class AuthorityDomain {
               ).isInside
             )
               return fail("Cannot build underwater");
-            if (candidate.grounded) {
+            if (candidate.grounded || def.foundation) {
               const checked = terrainPlacementCheck(
                 candidate,
                 def.footprint.map(([x, z]) => {

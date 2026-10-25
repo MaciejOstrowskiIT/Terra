@@ -5,6 +5,7 @@ export type BuildingType =
   | "foundation"
   | "triangle-foundation"
   | "floor"
+  | "triangle-floor"
   | "wall"
   | "doorway"
   | "door"
@@ -302,6 +303,25 @@ define("floor", "Wooden floor", 20, {
   ],
   collisions: [box([1.5, 0.08, 1.5], [0, -0.08, 0])],
 });
+define("triangle-floor", "Triangle floor", 15, {
+  category: "Floors",
+  description: "3 m edges · upper floors, walls and triangular extensions",
+  footprint: triangleFootprint,
+  sockets: deckSockets(triangleFootprint, false),
+  connectors: [
+    ...edgeConnectors(triangleFootprint, "upper-edge", false),
+    ...edgeConnectors(triangleFootprint, "deck-edge", true),
+    ...edgeConnectors(triangleFootprint, "stairs-top", true),
+    ...triangleFootprint.map((p, i) => ({
+      id: `pillar-${i}`,
+      target: "pillar-top" as const,
+      position: [p[0], 0, p[1]] as Vec3,
+      yaw: 0,
+      opposite: false,
+    })),
+  ],
+  collisions: [{ ...box([1.5, 0.08, H / 2], [0, -0.08, 0]), kind: "triangle" }],
+});
 const wallSockets: SnapPoint[] = [
   { id: "ladder-front", type: "ladder-mount", position: [0, 0, -0.75], yaw: 0 },
   { id: "ladder-back", type: "ladder-mount", position: [0, 0, 0.75], yaw: PI },
@@ -399,6 +419,17 @@ define("stairs", "Wooden stairs", 25, {
     box([0.06, Math.sqrt(18) / 2, 0.08], [0.62, 1.35, 0], -PI / 4),
   ],
 });
+// Additional top anchor preserves every existing stair snap ID and orientation.
+buildingRegistry
+  .get("stairs")!
+  .connectors.push({
+    id: "top-landing",
+    target: "deck-edge",
+    position: [0, 3, -1.5],
+    yaw: 0,
+    opposite: true,
+    rotationStep: PI / 2,
+  });
 // The original stair anchors remain unchanged for existing bases.
 buildingRegistry.get("stairs")!.connectors.push({
   id: "through-opening",

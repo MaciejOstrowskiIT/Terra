@@ -6,6 +6,7 @@ export function isWeatherCover(p: PlacedBuilding): boolean {
   return (
     p.type === "roof" ||
     p.type === "floor" ||
+    p.type === "triangle-floor" ||
     !!d?.opening ||
     !!(d?.hinge?.axis === "x" && !p.doorOpen)
   );
@@ -25,7 +26,17 @@ export function buildingCoversPoint(
       Math.abs(local[2] - d.hinge.pivot[2] - c.center[2]) <= c.half[2]
     );
   }
-  if (Math.abs(local[0]) > 1.5 || Math.abs(local[2]) > 1.5) return false;
+  let positive = false,
+    negative = false;
+  for (let i = 0; i < d.footprint.length; i++) {
+    const a = d.footprint[i],
+      b = d.footprint[(i + 1) % d.footprint.length];
+    const cross =
+      (b[0] - a[0]) * (local[2] - a[1]) - (b[1] - a[1]) * (local[0] - a[0]);
+    positive ||= cross > 0.0001;
+    negative ||= cross < -0.0001;
+    if (positive && negative) return false;
+  }
   return (
     !d.opening ||
     Math.abs(local[0] - d.opening.center[0]) >= d.opening.width / 2 ||

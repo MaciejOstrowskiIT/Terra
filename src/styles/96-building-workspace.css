@@ -1,0 +1,338 @@
+/* Selection is mounted only while open; placement remains a compact React HUD. */
+#building-hud {
+  width: min(410px, calc(100vw - 24px));
+  max-height: calc(100dvh - 150px);
+  left: auto;
+  right: 18px;
+  bottom: 80px;
+  transform: none;
+  padding: 16px;
+  overflow: auto;
+  border-radius: 14px;
+  background: #122a22f2;
+  border: 1px solid #d2cfad45;
+  box-shadow: 0 12px 40px #0004;
+}
+#building-hud.wheel-open {
+  visibility: hidden;
+}
+#building-hud .build-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#building-hud .build-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+#building-hud .build-eyebrow {
+  font-size: 10px;
+  color: #a7b7a2;
+}
+#building-hud .build-brand strong {
+  display: none;
+}
+#building-hud .build-brand button {
+  margin-left: auto;
+}
+#building-hud button {
+  background: #d6dfbf0d;
+  border: 1px solid #c9d1af44;
+  color: #ede9d7;
+  border-radius: 7px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+#building-hud .build-piece-title {
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 14px 0 8px;
+}
+#building-hud .build-piece-title h2 {
+  font-size: 20px;
+  color: #f0d19a;
+}
+#building-hud #build-piece-detail {
+  flex-basis: 100%;
+  text-align: left;
+  color: #afc1b2;
+}
+#building-hud #build-height {
+  margin-left: 0;
+}
+#building-hud .build-placement {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #d1d4ad26;
+}
+#building-hud #build-status {
+  color: #abd3ab;
+  font-size: 14px;
+}
+#building-hud.placement-invalid #build-status {
+  color: #edb49e;
+}
+#building-hud #build-cost {
+  font-size: 12px;
+}
+#building-hud .build-hint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 11px;
+}
+.build-direction {
+  color: #cfcca3;
+  font-size: 12px;
+}
+#building-wheel {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  color: #f2e8d5;
+}
+#building-wheel[hidden],
+#building-hud[hidden] {
+  display: none;
+}
+.build-wheel-backdrop {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  background: #07110c96;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.build-wheel-dialog {
+  width: min(600px, 96vw);
+  max-height: 100%;
+  padding: 14px 18px 18px;
+  box-sizing: border-box;
+  text-align: center;
+}
+.build-wheel-dialog header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  letter-spacing: 3px;
+  color: #e5ddc9;
+}
+.build-wheel-dialog button {
+  border: 1px solid #ede1bd45;
+  border-radius: 8px;
+  background: #14271ef0;
+  color: #eee4cf;
+  padding: 9px 13px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.build-wheel-dialog header button {
+  font-size: 24px;
+  padding: 1px 12px;
+}
+.build-wheel-dialog button:hover,
+.build-wheel-dialog button[aria-pressed="true"] {
+  color: #fff2df;
+  background: #a44532;
+  border-color: #e4b58d;
+}
+.build-wheel-dialog button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.build-wheel-dialog button:focus-visible {
+  outline: 2px solid #ffdc96;
+  outline-offset: 3px;
+}
+.build-wheel-dialog nav {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 12px 0 6px;
+}
+.build-wheel-dialog nav button {
+  font-size: 12px;
+  padding: 7px 10px;
+}
+.build-wheel-disc {
+  position: relative;
+  width: min(520px, 100%, calc(100dvh - 225px));
+  margin: 0 auto;
+  aspect-ratio: 1;
+}
+.build-wheel-ring {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 8px 18px #0004);
+}
+.build-wheel-ring [data-sector] {
+  cursor: pointer;
+  outline: none;
+}
+.build-wheel-ring [data-sector] > path {
+  fill: #eee6d3;
+  stroke: #142b2230;
+  stroke-width: 1;
+  transition: fill 0.1s;
+}
+.build-wheel-ring [data-sector] svg {
+  color: #a54432;
+  pointer-events: none;
+}
+.build-wheel-ring [data-sector] svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.build-wheel-ring [data-sector].highlighted > path {
+  fill: #b44833;
+}
+.build-wheel-ring [data-sector].highlighted svg {
+  color: #fff0d8;
+}
+.build-wheel-ring [data-sector]:focus-visible > path {
+  stroke: #ffdc96;
+  stroke-width: 4;
+}
+.build-wheel-center {
+  position: absolute;
+  inset: 23% 22%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  gap: 6px;
+}
+.build-wheel-art svg {
+  width: 54px;
+  height: 54px;
+  stroke: #e4aa77;
+  fill: none;
+  stroke-width: 1.5;
+}
+.build-wheel-center small {
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-size: 10px;
+  color: #d8b787;
+}
+.build-wheel-center h2 {
+  font-size: clamp(16px, 2.8vw, 25px);
+  line-height: 1.12;
+  margin: 0;
+  color: #fff1d6;
+}
+.build-wheel-center p {
+  margin: 3px 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #c5cec0;
+}
+.build-wheel-center strong {
+  font-size: 12px;
+  color: #edcf95;
+}
+.build-wheel-center > span:last-child {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #9aa991;
+  margin-top: 6px;
+}
+.build-wheel-dialog footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  margin: 5px 0;
+  font-size: 12px;
+}
+.build-wheel-help {
+  font-size: 12px;
+  color: #b6c1ad;
+  margin: 12px 0 8px;
+}
+.build-wheel-dialog .build-wheel-exit {
+  background: transparent;
+  font-size: 11px;
+  border-color: transparent;
+  color: #b9c4b2;
+}
+@media (max-width: 700px) {
+  #building-hud {
+    right: 12px;
+    bottom: 86px;
+    max-height: 38dvh;
+    padding: 12px;
+  }
+  .build-wheel-dialog {
+    padding: 10px;
+  }
+  .build-wheel-center p {
+    display: none;
+  }
+  .build-wheel-art svg {
+    width: 38px;
+    height: 38px;
+  }
+}
+@media (max-height: 550px) {
+  .build-wheel-dialog {
+    width: min(690px, 98vw);
+    padding: 8px;
+  }
+  .build-wheel-dialog nav {
+    margin: 4px 0;
+  }
+  .build-wheel-disc {
+    width: min(340px, calc(100dvh - 150px));
+  }
+  .build-wheel-center p,
+  .build-wheel-art,
+  .build-wheel-center small,
+  .build-wheel-center > span:last-child {
+    display: none;
+  }
+  .build-wheel-center h2 {
+    font-size: 16px;
+  }
+  .build-wheel-help {
+    margin: 5px;
+  }
+  .build-wheel-dialog footer button {
+    padding: 5px 12px;
+  }
+}
+body.building-mode .world-card,
+body.building-wheel-open .topbar,
+body.building-wheel-open .bottom-bar,
+body.building-wheel-open .scene-label,
+body.building-wheel-open .world-location,
+body.building-wheel-open .controls-strip,
+body.building-wheel-open .compass,
+body.building-wheel-open .input-mode-choice,
+body.building-wheel-open #home,
+body.building-wheel-open #open-skills,
+body.building-wheel-open .flight-hud,
+body.building-wheel-open .multiplayer-hud {
+  visibility: hidden;
+  pointer-events: none;
+}
+body.building-wheel-open .progression-launcher {
+  visibility: hidden;
+  pointer-events: none;
+}

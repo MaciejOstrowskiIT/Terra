@@ -312,9 +312,12 @@ export class MultiplayerGame {
     this.builder.onMessage = (text) => {
       store.notice = text;
     };
+    this.input.onSecondary = () => {
+      if (this.builder.active) this.builder.toggleMenu();
+    };
     this.input.onToggleBuilding = () => {
       if (!store.survival.dead) {
-        if (this.builder.active) this.builder.exit();
+        if (this.builder.active) this.builder.toggleMenu();
         else this.builder.enter();
       }
     };

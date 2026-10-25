@@ -2,7 +2,12 @@ import { defaultConfig as worldDefaults } from "../src/world/types";
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import RAPIER from "@dimforge/rapier3d-compat";
-import { Scene, PerspectiveCamera, Vector3 } from "three/webgpu";
+import {
+  InstancedMesh as importThreeInstancedMesh,
+  Scene,
+  PerspectiveCamera,
+  Vector3,
+} from "three/webgpu";
 import { BuildingService } from "../src/building/BuildingService";
 import {
   buildingRegistry,
@@ -103,7 +108,7 @@ describe("authored placement, snapping and support transactions", () => {
       [],
       [{ height: 0, normalY: 0.8 }],
       [{ height: 0.3, normalY: 1 }],
-      [{ height: -2, normalY: 1 }],
+      [{ height: -5, normalY: 1 }],
       [
         { height: 0, normalY: 1 },
         { height: 1, normalY: 1 },
@@ -187,6 +192,8 @@ describe("authored placement, snapping and support transactions", () => {
     for (const bad of [
       { ...p, position: [12, 0.18, 8.5] as Vec3 },
       { ...p, supportIds: [] },
+      { ...p, foundationDepth: Infinity },
+      { ...p, foundationDepth: 3 },
       { ...p, yaw: NaN },
       { ...ground("floor"), grounded: false },
     ])
@@ -360,6 +367,82 @@ describe("real Rapier building geometry and player collisions", () => {
       yaw: Math.PI,
     };
     expect(buildings.validate(overlapping, player.collider).ok).toBe(false);
+  });
+  it("adds walls and doorways beneath an existing roof without allowing real overlaps", () => {
+    const root = put(ground());
+    const side = attach("wall", root, "edge-1-wall");
+    attach("wall", root, "edge-3-wall");
+    attach("roof", side, "top");
+    attach("wall", root, "edge-0-wall");
+    attach("doorway", root, "edge-2-wall");
+    expect(
+      buildings.validate(
+        snapPlacement(buildingRegistry.get("wall")!, root, "edge-2-wall")!,
+        player.collider,
+      ).ok,
+    ).toBe(false);
+  });
+  it("seats an internal stair flight beneath an already built roof", () => {
+    const root = put(ground()),
+      side = attach("wall", root, "edge-1-wall");
+    attach("wall", root, "edge-3-wall");
+    attach("roof", side, "top");
+    const stairs = snapPlacement(
+      buildingRegistry.get("stairs")!,
+      root,
+      "edge-2-deck",
+      4,
+    )!;
+    expect(stairs.position).toEqual(root.position);
+    put(stairs);
+  });
+  it("supports triangular floors and descending stairs directly from an upper floor", () => {
+    const root = put(ground()),
+      wall = attach("wall", root, "edge-0-wall"),
+      upper = attach("floor", wall, "top");
+    const triangle = attach("triangle-floor", upper, "edge-1-deck");
+    const buried = snapPlacement(
+      buildingRegistry.get("stairs")!,
+      root,
+      "edge-2-deck",
+      1,
+    )!;
+    expect(buildings.validate(buried, player.collider).ok).toBe(false);
+    expect(triangle.position[1]).toBe(upper.position[1]);
+    const down = snapPlacement(
+      buildingRegistry.get("stairs")!,
+      upper,
+      "edge-2-deck",
+      1,
+    )!;
+    expect(down.snap!.childSocket).toBe("top-landing");
+    expect(down.position[1]).toBeCloseTo(upper.position[1] - 3);
+    expect(snapMatches(down, upper)).toBe(true);
+    const placed = put(down);
+    expect(service.isSupported(placed.id)).toBe(true);
+  });
+  it("derives elevated foundation supports from terrain and persists their matching collider depth", () => {
+    const p = ground("foundation", [10, 3.18, 10]);
+    expect(terrainPlacementCheck(p, [{ height: 0, normalY: 1 }]).ok).toBe(true);
+    expect(p.foundationDepth).toBe(3.2);
+    const root = put(p),
+      poses = buildings.poses(root);
+    expect(poses).toHaveLength(5);
+    const post = poses[1];
+    expect(
+      post.position.y - (post.shape as RAPIER.Cuboid).halfExtents.y,
+    ).toBeCloseTo(-0.02);
+    expect((post.shape as RAPIER.Cuboid).halfExtents.x).toBeCloseTo(0.11);
+    const saved = service.snapshot();
+    service.restore(saved, "building-test");
+    expect(service.get(root.id)!.foundationDepth).toBe(3.2);
+    const renderer = new BuildingRenderer(new Scene());
+    renderer.rebuild([...service.pieces.values()]);
+    const supports = renderer.group.children.filter(
+      (o) => o instanceof importThreeInstancedMesh && o.count === 4,
+    );
+    expect(supports.length).toBeGreaterThan(0);
+    renderer.dispose();
   });
   it("lets the player walk on a foundation and blocks its wall", () => {
     const root = put(ground());

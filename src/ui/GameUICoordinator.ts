@@ -31,6 +31,7 @@ export class GameUICoordinator
   private released = false;
   private binding?: AbortController;
   private initializedPresentation = false;
+  private stopGrassStudy?: () => void;
   private restorePresentationInput?: () => void;
   constructor(private readonly api: GameClientAPI) {
     super(api);
@@ -39,6 +40,17 @@ export class GameUICoordinator
     super.initialize();
     if (this.initializedPresentation) return;
     this.initializedPresentation = true;
+    if (this.api.config.seed === "blankgrass") {
+      void import("./react/features/grass/GrassStudyPanel").then(
+        ({ mountGrassStudyPanel }) => {
+          if (!this.released)
+            this.stopGrassStudy = mountGrassStudyPanel(
+              this.api,
+              () => this.startup.ready,
+            );
+        },
+      );
+    }
     this.registerPanel("settings", {
       isOpen: () => this.view.settingsOpen,
       show: () => {
@@ -363,6 +375,7 @@ export class GameUICoordinator
   override dispose(): void {
     if (this.released) return;
     this.released = true;
+    this.stopGrassStudy?.();
     this.binding?.abort();
     this.restorePresentationInput?.();
     this.startup.dispose();

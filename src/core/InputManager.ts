@@ -1,3 +1,4 @@
+import { gameKeyCode } from "./InputKey";
 import { TouchState } from "./TouchState";
 import { TouchControls } from "../ui/TouchControls";
 
@@ -59,9 +60,10 @@ export class InputManager {
     document.addEventListener(
       "keydown",
       (e) => {
+        const code = gameKeyCode(e);
         if (!this.canEnter()) return;
         if (this.externalOverlay) return;
-        if (e.code === "Escape") {
+        if (code === "Escape") {
           e.preventDefault();
           e.stopPropagation();
           if (e.repeat || this.escapeHeld) return;
@@ -71,24 +73,24 @@ export class InputManager {
           }
           return;
         }
-        if (e.code === "Tab") {
+        if (code === "Tab") {
           e.preventDefault();
           if (!e.repeat) this.onToggleInventory();
           return;
         }
-        if (e.code === "KeyK" && !this.editing(e.target)) {
+        if (code === "KeyK" && !this.editing(e.target)) {
           e.preventDefault();
           if (!e.repeat) this.onToggleSkills();
           return;
         }
         if (this.suspended) return;
         if (this.editing(e.target)) return;
-        if (e.code === "KeyB") {
+        if (code === "KeyB") {
           e.preventDefault();
           if (!e.repeat) this.onToggleBuilding();
           return;
         }
-        if (e.code === "F3") {
+        if (code === "F3") {
           e.preventDefault();
           if (!e.repeat) {
             this.clear();
@@ -97,8 +99,10 @@ export class InputManager {
           return;
         }
         if (!this.active) return;
+        if (/^(Key[WASD]|Space|ShiftLeft|ShiftRight)$/.test(code))
+          this.touchControls.keyboard();
         if (
-          e.code === this.useKey ||
+          code === this.useKey ||
           [
             "Space",
             "KeyC",
@@ -115,20 +119,25 @@ export class InputManager {
             "KeyV",
             "PageUp",
             "PageDown",
-          ].includes(e.code) ||
-          /^(Digit|Numpad)[1-6]$/.test(e.code)
+            "Minus",
+            "Equal",
+            "NumpadAdd",
+            "NumpadSubtract",
+          ].includes(code) ||
+          /^(Digit|Numpad)[1-6]$/.test(code)
         )
           e.preventDefault();
-        if (!this.held.has(e.code) && !e.repeat) this.pressed.add(e.code);
-        this.held.add(e.code);
+        if (!this.held.has(code) && !e.repeat) this.pressed.add(code);
+        this.held.add(code);
       },
       opts,
     );
     document.addEventListener(
       "keyup",
       (e) => {
-        this.held.delete(e.code);
-        if (e.code === "Escape") {
+        const code = gameKeyCode(e);
+        this.held.delete(code);
+        if (code === "Escape") {
           this.escapeHeld = false;
           this.resumeOnEscapeUp = false;
         }
@@ -343,6 +352,7 @@ export class InputManager {
     if (!this.canEnter()) return;
     if (this.touchControls.enabled) {
       if (!this.suspended && !this.externalOverlay && !this.active) {
+        this.focusGame();
         this.drag = true;
         this.activeChanged(true);
       }

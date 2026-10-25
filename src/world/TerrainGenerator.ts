@@ -1,3 +1,4 @@
+import { isBlankSeed } from "./SandboxSeed";
 import { BlankTerrainGenerator } from "./BlankTerrainGenerator";
 import { LegacyTerrainGenerator } from "./LegacyTerrainGenerator";
 import { ContinentalGenerator } from "./ContinentalGenerator";
@@ -12,17 +13,16 @@ export class TerrainGenerator implements WorldGenerator {
   constructor(config: WorldConfig) {
     this.config = {
       ...config,
-      ...(config.seed === "blank"
+      ...(isBlankSeed(config.seed)
         ? { vegetationDensity: 0, caveVersion: 0 as const }
         : {}),
     };
     this.version = config.generatorVersion ?? 1;
-    this.implementation =
-      config.seed === "blank"
-        ? new BlankTerrainGenerator(this.config)
-        : this.version === 2
-          ? new ContinentalGenerator(this.config)
-          : new LegacyTerrainGenerator(this.config);
+    this.implementation = isBlankSeed(config.seed)
+      ? new BlankTerrainGenerator(this.config)
+      : this.version === 2
+        ? new ContinentalGenerator(this.config)
+        : new LegacyTerrainGenerator(this.config);
   }
   get biomes(): WorldGenerator["biomes"] {
     return this.implementation.biomes;
@@ -78,7 +78,7 @@ export class TerrainGenerator implements WorldGenerator {
       let lod = this.legacyLODs.get(segments);
       if (!lod) {
         lod = new (
-          this.config.seed === "blank"
+          isBlankSeed(this.config.seed)
             ? BlankTerrainGenerator
             : LegacyTerrainGenerator
         )({

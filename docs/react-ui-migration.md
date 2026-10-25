@@ -20,6 +20,27 @@ All active game screens now render their layout with React. `index.html` contain
 
 ## Update and authority rules
 
+### Settings refresh optimization
+
+`features/settings/SettingsModel.ts` keeps stable per-folder and per-controller snapshots. A bounded 200 ms compatibility scan discovers added/removed/renamed controls and folder state, but reads values only for mounted controls with subscribers. It notifies only changed cells; the previous whole-tree JSON signature and global React revision are removed. Reopening settings synchronizes immediately. The detached lil-gui model still owns validation, option mapping, numeric clamping, colors and change/finish callbacks.
+
+Memoized settings/folder views preserve unchanged inputs and focus. Closed folders render their title without mounting descendants. Search temporarily reveals matching descendants without changing `_closed`; clearing search returns to the previous layout. Color snapshots compare displayed hex values so in-place color edits remain observable. Dynamic options, numeric bounds, disabled/hidden flags, registration and removal remain supported. Timers, the visibility observer and subscriptions are released on disposal. No save format, gameplay settings or renderer behavior changes.
+
+Local before/after capture: `blank`, WebGPU, development build, 1280×720, fresh page and default Generation/Rendering folders open. Settings idle; no builds/tests ran during capture. Durations differ, so capture totals must not be compared directly.
+
+| Metric | Before | After |
+| --- | ---: | ---: |
+| Capture duration | 15.1 s | 24.6 s |
+| Mounted controls, including collapsed folders | 198 | 26 |
+| React settings commits | 71 | 2 |
+| React settings mean render | 7.66 ms | 1.95 ms |
+| React settings total render CPU | 543.6 ms | 3.9 ms |
+| Mean compatibility scan | 0.21 ms | 0.09 ms |
+
+Afterward, the two settings commits were initial mount and late registration; idle telemetry in closed folders no longer drove React updates. Only two after samples means its p95 is not a useful tail-latency benchmark. These results demonstrate reduced settings CPU work, not a guaranteed FPS gain or production benchmark. A browser check verified searching `wind`, changing/restoring its numeric override, clearing search without opening Weather workshop, and mounting/unmounting Camera controls (26 → 28 → 26). A stale Fast Refresh model instance required a page reload during development; the fresh final run produced no new UI errors.
+
+Validation for this increment: **652 tests passed, 3 skipped**, TypeScript and production client build passed. Focused tests cover isolated notifications, inactive telemetry, reopen synchronization, lazy sections/search, late registrations, options/bounds, in-place colors, stable NaN values and disposal. Existing large Three/Rapier bundle warnings remain.
+
 UI derives snapshots from existing services and sends the same commands as before. It never advances crafting jobs, grants multiplayer rewards, applies damage or writes world saves. Single-player and multiplayer share the React progression window. Multiplayer XP testing remains disabled. Inventory and container transfers retain existing atomic validation and cursor recovery.
 
 Subscriptions update on revisions or existing bounded presentation cadences. Hand crafting/station progress has a separate subscription from recipe controls. Closed settings stop their model scan. Touch joystick movement and floating damage positions retain direct compositor transforms; canvas charts/maps and Three.js rendering are drawing systems, not React state updated per frame.
@@ -77,3 +98,6 @@ Inventory event increment: the full suite passed **640 tests**, with **3 skipped
 Panel switches first recover/validate any occupied inventory or storage cursor. A rejected close keeps input suspended and consumes Escape. Forced death/world-reset closure closes skills as well as inventory/storage. Disposal restores input callbacks and releases UI before the engine disposes input and world services. Lazy settings imports check the coordinator/engine disposed state before creating resources. Tests cover these transitions, idempotent cleanup, disconnect closure and command delegation.
 
 Multiplayer presentation increment: six coordinator tests cover mount/disposal idempotence, native listener cleanup, cursor-safe sandbox opening, server-command delegation, local graphics preferences, HUD cadence, lazy network reports and stale callback suppression. The client no longer contains `uiBindings`, displayed element lookups or concrete HUD/test-tool construction. Shared workspace closure does not resume input while the connection cannot enter gameplay.
+
+
+Tablet input increment: `TouchLayout.tsx` owns touch action buttons, controlled preferences and the input-mode portal. `TouchControls.ts` retains pointer/input lifecycle and persistence, using typed React callbacks and a snapshot store rather than DOM select/slider/click listeners. The shared building wheel uses captured touch gestures and numeric sector hit-testing; inventory/stations and skills retain their existing React presentations. `97-tablet-input.css` adds explicit tablet layout and hybrid keyboard/touch HUD treatment. See [tablet guide](tablet-controls.md) for validation and physical-device limits.

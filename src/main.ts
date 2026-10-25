@@ -3,6 +3,8 @@ import { mountAppShell } from "./ui/react/shell/AppShell";
 import "./style.css";
 import "./styles/90-workspaces.css";
 import "./styles/95-mobile.css";
+import "./styles/96-building-workspace.css";
+import "./styles/97-tablet-input.css";
 
 import "./ui/react/styles/tailwind.css";
 

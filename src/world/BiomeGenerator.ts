@@ -1,3 +1,4 @@
+import { isBlankSeed } from "./SandboxSeed";
 import { lerp, smoothstep } from "../utils/MathUtils";
 import { NoiseGenerator } from "./NoiseGenerator";
 import type { BiomeName, WorldConfig } from "./types";
@@ -28,7 +29,7 @@ export class BiomeGenerator {
     height: number,
     slope: number,
   ): { name: BiomeName; color: RGB; forest: number; snow: number } {
-    if (this.config.seed === "blank")
+    if (isBlankSeed(this.config.seed))
       return {
         name: "Grasslands",
         color: [0.18, 0.22, 0.18],

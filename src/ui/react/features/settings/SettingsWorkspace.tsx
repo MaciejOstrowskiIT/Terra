@@ -1,5 +1,12 @@
 import { uiPerformance } from "../../../../profiling/UIPerformance";
-import { useEffect, useState } from "react";
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { SettingsModel } from "./SettingsModel";
 import { createUIRoot as createRoot } from "../../bridge/createUIRoot";
 import { flushSync } from "react-dom";
 import GUI, {
@@ -18,9 +25,6 @@ interface Callbacks {
 }
 const internals = (controller: Controller) =>
   controller as unknown as Callbacks;
-function valueOf(controller: Controller): unknown {
-  return controller.getValue() as unknown;
-}
 function matches(
   controller: Controller,
   path: string,
@@ -30,14 +34,21 @@ function matches(
     `${path} ${controller._name} ${controller.property}`.toLowerCase();
   return terms.every((term) => text.includes(term));
 }
-function Setting({
+const Setting = memo(function Setting({
   controller: c,
-  refresh,
+  model,
 }: {
   controller: Controller;
-  refresh: () => void;
+  model: SettingsModel;
 }) {
-  const value = valueOf(c);
+  const cell = useMemo(() => model.control(c), [model, c]);
+  const view = useSyncExternalStore(
+    cell.subscribe,
+    cell.getSnapshot,
+    cell.getSnapshot,
+  );
+  const value = view.value;
+  const refresh = () => model.sync();
   const finish = () => {
     internals(c)._callOnFinishChange();
     refresh();
@@ -52,30 +63,30 @@ function Setting({
     input = (
       <button
         type="button"
-        disabled={c._disabled}
+        disabled={view.disabled}
         onClick={() => {
           if (typeof value === "function") value.call(c.object);
           internals(c)._callOnChange();
           refresh();
         }}
       >
-        {c._name}
+        {view.name}
       </button>
     );
   else if (c instanceof OptionController)
     input = (
       <select
-        aria-label={c._name}
-        disabled={c._disabled}
+        aria-label={view.name}
+        disabled={view.disabled}
         value={Math.max(
           0,
-          c._values.findIndex((v: unknown) => v === value),
+          view.values.findIndex((v: unknown) => v === value),
         )}
         onChange={(event) =>
-          change(c._values[Number(event.target.value)] as unknown, true)
+          change(view.values[Number(event.target.value)] as unknown, true)
         }
       >
-        {c._names.map((name: unknown, i: number) => (
+        {view.names.map((name: unknown, i: number) => (
           <option key={i} value={i}>
             {String(name)}
           </option>
@@ -86,9 +97,9 @@ function Setting({
     input = (
       <input
         type="color"
-        aria-label={c._name}
-        disabled={c._disabled}
-        value={c.$input.value || "#000000"}
+        aria-label={view.name}
+        disabled={view.disabled}
+        value={view.color || "#000000"}
         onChange={(event) => {
           internals(c)._setValueFromHexString?.(event.target.value);
           finish();
@@ -99,8 +110,8 @@ function Setting({
     input = (
       <input
         type="checkbox"
-        aria-label={c._name}
-        disabled={c._disabled}
+        aria-label={view.name}
+        disabled={view.disabled}
         checked={value}
         onChange={(event) => change(event.target.checked, true)}
       />
@@ -110,12 +121,12 @@ function Setting({
     input = (
       <input
         type="number"
-        aria-label={c._name}
-        disabled={c._disabled}
+        aria-label={view.name}
+        disabled={view.disabled}
         value={Number.isFinite(value) ? value : ""}
-        min={numeric?._min as number | undefined}
-        max={numeric?._max as number | undefined}
-        step={(numeric?._step as number | undefined) ?? "any"}
+        min={view.min}
+        max={view.max}
+        step={view.step ?? "any"}
         onChange={(event) => {
           const number = event.target.valueAsNumber;
           if (Number.isFinite(number)) {
@@ -135,8 +146,8 @@ function Setting({
     input = (
       <input
         type="text"
-        aria-label={c._name}
-        disabled={c._disabled}
+        aria-label={view.name}
+        disabled={view.disabled}
         value={String(value ?? "")}
         onChange={(event) => change(event.target.value)}
         onBlur={finish}
@@ -147,34 +158,43 @@ function Setting({
     );
   return (
     <div
-      className={`controller ${c.domElement.className.replace("controller", "")}`}
-      hidden={c._hidden}
+      className={`controller ${view.className.replace("controller", "")}`}
+      hidden={view.hidden}
     >
       <div className="name">
-        {c instanceof FunctionController ? "" : c._name}
+        {c instanceof FunctionController ? "" : view.name}
       </div>
       <div className="widget">{input}</div>
     </div>
   );
-}
-function Folder({
+});
+
+const Folder = memo(function Folder({
   gui,
   path,
   terms,
-  refresh,
+  model,
+  catalog,
   root = false,
 }: {
   gui: GUI;
   path: string;
   terms: string[];
-  refresh: () => void;
+  model: SettingsModel;
+  catalog: number;
   root?: boolean;
 }) {
-  const currentPath = `${path} ${gui._title}`;
-  const controllers = gui.controllers.filter(
+  const cell = model.folder(gui);
+  const view = useSyncExternalStore(
+    cell.subscribe,
+    cell.getSnapshot,
+    cell.getSnapshot,
+  );
+  const currentPath = path + " " + view.title;
+  const controllers = view.controllers.filter(
     (c) => !terms.length || matches(c, currentPath, terms),
   );
-  const visibleFolders = gui.folders.filter(
+  const visibleFolders = view.folders.filter(
     (folder) =>
       !terms.length ||
       folder.controllersRecursive().some((c) => {
@@ -187,11 +207,11 @@ function Folder({
         return matches(c, ancestors.join(" "), terms);
       }),
   );
-  const open = root || terms.length > 0 || !gui._closed;
+  const open = root || terms.length > 0 || !view.closed;
+  if (view.hidden) return null;
   return (
     <div
-      className={`lil-gui${root ? " root" : ""}${open ? "" : " closed"}`}
-      hidden={gui._hidden}
+      className={"lil-gui" + (root ? " root" : "") + (open ? "" : " closed")}
     >
       {!root && (
         <button
@@ -200,86 +220,76 @@ function Folder({
           aria-expanded={open}
           onClick={() => {
             gui.open(gui._closed);
-            refresh();
+            model.sync();
           }}
         >
-          {gui._title}
+          {view.title}
         </button>
       )}
-      <div className="children" hidden={!open}>
-        {controllers.map((c) => (
-          <Setting
-            key={c.property + c._name}
-            controller={c}
-            refresh={refresh}
-          />
-        ))}
-        {visibleFolders.map((folder, i) => (
-          <Folder
-            key={folder._title + i}
-            gui={folder}
-            path={currentPath}
-            terms={terms}
-            refresh={refresh}
-          />
-        ))}
-      </div>
+      {open && (
+        <div className="children">
+          {controllers.map((c) => (
+            <Setting key={model.key(c)} controller={c} model={model} />
+          ))}
+          {visibleFolders.map((folder) => (
+            <Folder
+              key={model.key(folder)}
+              gui={folder}
+              path={currentPath}
+              terms={terms}
+              model={model}
+              catalog={catalog}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
-}
+});
+export { Folder as SettingsTree };
+
 function SettingsWorkspace({
   gui,
   api,
+  model,
 }: {
   gui: GUI;
   api: { query: string; refresh?: () => void };
+  model: SettingsModel;
 }) {
-  const [query, setQuery] = useState(api.query),
-    [, revision] = useState(0);
-  const refresh = () => revision((n) => n + 1);
-  api.refresh = () => {
-    setQuery(api.query);
-    refresh();
-  };
+  const [query, setQuery] = useState(api.query);
+  const catalog = useSyncExternalStore(
+    model.catalog.subscribe,
+    model.catalog.getSnapshot,
+    model.catalog.getSnapshot,
+  );
+  api.refresh = () => setQuery(api.query);
   useEffect(() => {
-    const seen = new WeakSet<Controller>();
-    let previous = "";
-    const timer = window.setInterval(
-      () =>
-        uiPerformance.measure("adapter.settings.scan", () => {
-          if (!document.body.classList.contains("settings-open")) return;
-          const controllers = gui.controllersRecursive();
-          // The compatibility model is never displayed; stop its per-controller RAF listeners.
-          for (const controller of controllers)
-            if (!seen.has(controller)) {
-              seen.add(controller);
-              controller.listen(false);
-            }
-          const signature = JSON.stringify([
-            gui.foldersRecursive().map((f) => [f._title, f._closed, f._hidden]),
-            controllers.map((c) => [
-              c._name,
-              c._disabled,
-              c._hidden,
-              c instanceof ColorController
-                ? (c.updateDisplay(), c.$input.value)
-                : valueOf(c),
-            ]),
-          ]);
-          if (signature !== previous) {
-            previous = signature;
-            refresh();
-          }
-        }),
-      200,
-    );
+    let open = document.body.classList.contains("settings-open");
+    const observer = new MutationObserver(() => {
+      const next = document.body.classList.contains("settings-open");
+      if (next && !open) model.sync();
+      open = next;
+    });
+    observer.observe(document.body, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+    const timer = window.setInterval(() => {
+      if (!document.body.classList.contains("settings-open")) return;
+      uiPerformance.measure("adapter.settings.scan", () => model.sync());
+    }, 200);
     return () => {
       clearInterval(timer);
+      observer.disconnect();
       api.refresh = undefined;
     };
-  }, [gui, api]);
-  const terms =
-    query.trim().length >= 2 ? query.toLowerCase().trim().split(/\s+/) : [];
+  }, [model, api]);
+  const terms = useMemo(
+    () =>
+      query.trim().length >= 2 ? query.toLowerCase().trim().split(/\s+/) : [],
+    [query],
+  );
   const count = terms.length
     ? gui.controllersRecursive().filter((c) => {
         const path: string[] = [];
@@ -341,15 +351,25 @@ function SettingsWorkspace({
           No settings found matching "{query.trim()}"
         </p>
       )}
-      <Folder gui={gui} path="" terms={terms} refresh={refresh} root />
+      <Folder
+        gui={gui}
+        path=""
+        terms={terms}
+        model={model}
+        catalog={terms.length ? catalog : 0}
+        root
+      />
     </>
   );
 }
 export function mountSettingsWorkspace(host: HTMLElement, gui: GUI) {
   const root = createRoot(host, "SettingsWorkspace"),
+    model = new SettingsModel(gui),
     api = { query: "" } as { query: string; refresh?: () => void };
   host.dataset.reactSettings = "";
-  flushSync(() => root.render(<SettingsWorkspace gui={gui} api={api} />));
+  flushSync(() =>
+    root.render(<SettingsWorkspace gui={gui} api={api} model={model} />),
+  );
   return {
     search(query: string) {
       api.query = query;
@@ -369,6 +389,7 @@ export function mountSettingsWorkspace(host: HTMLElement, gui: GUI) {
     },
     dispose() {
       root.unmount();
+      model.dispose();
     },
   };
 }

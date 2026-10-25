@@ -1,3 +1,4 @@
+import { isBlankSeed } from "../world/SandboxSeed";
 import { uiBindings } from "../ui/react/bridge/UIBindings";
 import { inlandWaterMaterial } from "../world/SurfaceMaterials";
 import { addToDraft } from "../inventory/InventoryService";
@@ -39,7 +40,7 @@ export function applyUndergroundConfig(
   config: WorldConfig,
   store: WorldMutationStore,
 ): void {
-  config.caveVersion = config.seed === "blank" ? 0 : store.underground.version;
+  config.caveVersion = isBlankSeed(config.seed) ? 0 : store.underground.version;
   config.caveBlockedRegions = [...store.underground.blockedRegions];
   config.caveEntranceVersion = 2;
   config.caveLegacyEntranceRegions = [

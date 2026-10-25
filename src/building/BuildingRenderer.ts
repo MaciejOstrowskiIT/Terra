@@ -36,6 +36,9 @@ export class BuildingRenderer {
     side: THREE.DoubleSide,
   });
   private dummy = new THREE.Object3D();
+  private supportGeometry = new THREE.BoxGeometry(0.22, 1, 0.22);
+  private supports!: THREE.InstancedMesh;
+  private ghostSupports!: THREE.InstancedMesh;
   private arrows: ArrowPickupRenderer;
   private ghostTarget = new THREE.Vector3();
   private doors = new Map<string, DoorAnimation>();
@@ -55,6 +58,28 @@ export class BuildingRenderer {
   private collapseCursor = 0;
   constructor(private scene: THREE.Scene) {
     this.arrows = new ArrowPickupRenderer(this.group);
+    const color = new THREE.Color("#634c35"),
+      positions = this.supportGeometry.getAttribute("position");
+    this.supportGeometry.setAttribute(
+      "color",
+      new THREE.Float32BufferAttribute(
+        Array.from({ length: positions.count }, () => color.toArray()).flat(),
+        3,
+      ),
+    );
+    this.supports = new THREE.InstancedMesh(
+      this.supportGeometry,
+      this.assets.material,
+      4096,
+    );
+    this.ghostSupports = new THREE.InstancedMesh(
+      this.supportGeometry,
+      this.ghostMaterial,
+      4,
+    );
+    this.supports.count = this.ghostSupports.count = 0;
+    this.supports.visible = this.ghostSupports.visible = false;
+    this.group.add(this.supports, this.ghostSupports);
     for (const d of buildingRegistry.all()) {
       const mesh = new THREE.InstancedMesh(
         this.assets.get(d.id),
@@ -130,6 +155,7 @@ export class BuildingRenderer {
     return this.dummy.matrix;
   }
   rebuild(records: PlacedBuilding[]): void {
+    this.updateSupports(this.supports, records);
     this.arrows.rebuild(records);
     const byType = new Map<BuildingType, PlacedBuilding[]>();
     for (const p of records) {
@@ -191,6 +217,7 @@ export class BuildingRenderer {
     dt: number,
     snapped = false,
   ): void {
+    this.updateSupports(this.ghostSupports, [p]);
     const changed = this.ghost.geometry !== this.assets.get(p.type);
     this.ghost.geometry = this.assets.get(p.type);
     const target = this.ghostTarget.set(...p.position);
@@ -207,6 +234,57 @@ export class BuildingRenderer {
   }
   hideGhost(): void {
     this.ghost.visible = false;
+    this.ghostSupports.visible = false;
+  }
+  private updateSupports(
+    mesh: THREE.InstancedMesh,
+    records: readonly BuildingPlacement[],
+  ): void {
+    const needed = records.reduce(
+      (sum, p) =>
+        sum +
+        ((p.foundationDepth ?? 0.9) > 0.9
+          ? buildingRegistry.get(p.type)!.footprint.length
+          : 0),
+      0,
+    );
+    if (needed > mesh.instanceMatrix.count && mesh === this.supports) {
+      const replacement = new THREE.InstancedMesh(
+        this.supportGeometry,
+        this.assets.material,
+        2 ** Math.ceil(Math.log2(needed)),
+      );
+      mesh.removeFromParent();
+      mesh.dispose();
+      this.group.add(replacement);
+      this.supports = mesh = replacement;
+    }
+    let count = 0;
+    for (const p of records) {
+      const extra = (p.foundationDepth ?? 0.9) - 0.9;
+      if (extra <= 0.001) continue;
+      const d = buildingRegistry.get(p.type)!;
+      if (!d.foundation) continue;
+      for (const [x, z] of d.footprint) {
+        const at = worldPoint(
+          [x * 0.91, -0.88 - extra / 2, z * 0.91],
+          p.position,
+          p.yaw,
+        );
+        this.dummy.position.set(...at);
+        this.dummy.rotation.set(0, p.yaw, 0);
+        this.dummy.scale.set(1, extra + 0.04, 1);
+        this.dummy.updateMatrix();
+        mesh.setMatrixAt(count++, this.dummy.matrix);
+      }
+    }
+    mesh.count = count;
+    mesh.visible = count > 0;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (count) {
+      mesh.computeBoundingBox();
+      mesh.computeBoundingSphere();
+    }
   }
   collapse(records: PlacedBuilding[], now: number): void {
     for (const p of records) {
@@ -334,6 +412,11 @@ export class BuildingRenderer {
     }
     this.ghost.visible = true;
     this.flames.visible = true;
+    for (const mesh of [this.supports, this.ghostSupports]) {
+      mesh.visible = true;
+      mesh.count = 1;
+      mesh.setMatrixAt(0, new THREE.Matrix4());
+    }
     this.flames.count = 1;
     this.flames.setMatrixAt(0, new THREE.Matrix4());
     this.collapses[0].mesh.visible = true;
@@ -346,6 +429,8 @@ export class BuildingRenderer {
         b.mesh.count = 0;
       }
       this.ghost.visible = false;
+      this.supports.visible = this.ghostSupports.visible = false;
+      this.supports.count = this.ghostSupports.count = 0;
       this.flames.visible = false;
       this.flames.count = 0;
       this.collapses[0].mesh.visible = false;
@@ -358,6 +443,9 @@ export class BuildingRenderer {
     for (const l of this.lights) l.intensity = 0;
   }
   dispose(): void {
+    this.supports.dispose();
+    this.ghostSupports.dispose();
+    this.supportGeometry.dispose();
     this.arrows.dispose();
     this.group.removeFromParent();
     for (const b of this.batches.values()) b.mesh.dispose();

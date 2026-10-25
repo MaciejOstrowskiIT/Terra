@@ -1,3 +1,4 @@
+import { isBlankSeed } from "../world/SandboxSeed";
 import RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three/webgpu";
 import { BuildingController } from "../building/BuildingController";
@@ -566,7 +567,7 @@ export class Engine {
     };
     this.input.onToggleBuilding = () => this.toggleBuilding();
     this.input.onSecondary = () => {
-      if (this.builder.active) this.builder.exit();
+      if (this.builder.active) this.builder.toggleMenu();
       else if (this.input.active && !this.combat.usesSecondary) this.useItem();
     };
     this.mutations.crafting.onComplete = (name, quantity) => {
@@ -641,7 +642,10 @@ export class Engine {
       store: this.mutations,
       physicsDebug: this.physicsDebug,
       preparation: this.renderPreparation,
-      overlay: { open: () => this.ui.prepareDiagnostics(), close: () => this.ui.diagnosticsClosed() },
+      overlay: {
+        open: () => this.ui.prepareDiagnostics(),
+        close: () => this.ui.diagnosticsClosed(),
+      },
       zones: [
         { target: this.look, method: "look", name: "player.camera.look" },
         {
@@ -888,7 +892,7 @@ export class Engine {
       this.look.syncAngles();
       this.spawnLookAt = null;
     }
-    if (this.config.seed === "blank") {
+    if (isBlankSeed(this.config.seed)) {
       this.world.chunks.pinnedPosition = this.player.position;
       return;
     }
@@ -979,7 +983,7 @@ export class Engine {
     )
       return;
     if (this.builder.active) {
-      this.builder.exit();
+      this.builder.toggleMenu();
       return;
     }
     if (this.flying) this.toggleFly();
