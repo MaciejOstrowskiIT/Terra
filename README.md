@@ -2,6 +2,12 @@
 
 TypeScript, Three.js WebGPU, Rapier and deterministic streamed terrain, with React presentation. Stage 11 adds worker-generated 3D caves beneath the existing heightmap, real traversable surface openings, mine dungeons, minerals, torches and underground survival. Regional weather, wildlife, combat, crafting, modular buildings and IndexedDB saves remain integrated. Existing worlds retain their terrain generator; new seeds use version 2. Stage 13 adds placeable workshops, smelting, bronze/iron progression, equipment upgrades and repairs. Multiplayer, human NPCs and terraforming remain outside this stage.
 
+## Launcher and session startup
+
+Opening the site shows a lightweight React **Singleplayer / Multiplayer** launcher. Singleplayer lists saved seeds from the existing IndexedDB database or accepts a new seed; **Play world / Continue world** imports the local game runtime. Multiplayer reuses the server URL, character profiles and display name form; **Connect** initializes shared content, connects to the server and then loads its game presentation. The server supplies the world configuration and seed. A seed link opens local world configuration with that seed prefilled; `?multiplayer=1` opens server configuration. Neither link starts a session automatically. **Main menu** returns from singleplayer to mode selection with a page reload, releasing the previous session.
+
+Three.js, Rapier, game styles and simulation modules are excluded from the initial launcher dependency graph. No save schema or database version changes were made. `src/app/SingleplayerRuntime.ts` owns offline startup; `src/app/GameBootstrap.ts` prepares the shared shell/content only after Play or Connect. World loading still uses the existing readiness checks rather than a fixed delay. Build with `npm run build`, then run `npm run check:launcher` to verify deferred imports and print the initial asset size. Asset size is not a measurement of time to playable world.
+
 ## Vehicles — Stage 19
 
 Craft and place a **two-seat Wooden Boat** or **Bicycle** through **B → Structures**. **E** boards/exits, **WASD** drives, **Shift** pedals faster and **Space** brakes the bicycle. Boats use existing water volumes, current and Rapier hull collisions. Shared strategies, Colyseus seat/movement authority, streamed models, IndexedDB/PostgreSQL saves, `api.vehicles` and **F10 → Vehicles** are integrated. See [vehicle architecture, controls, mod API and limitations](docs/vehicles.md).

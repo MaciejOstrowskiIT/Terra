@@ -1,4 +1,5 @@
 import { updateLoading } from "../loading/LoadingOverlay";
+import "../../../../network/multiplayer.css";
 import { useRef, useState } from "react";
 import { createUIRoot as createRoot } from "../../bridge/createUIRoot";
 import { flushSync } from "react-dom";
@@ -26,7 +27,15 @@ function initialProfile() {
     };
   }
 }
-function MultiplayerConnect({ connected }: { connected: () => void }) {
+export function MultiplayerConnect({
+  connected,
+  back,
+  prepare,
+}: {
+  connected: () => void;
+  back?: () => void;
+  prepare?: () => Promise<void>;
+}) {
   const [initial] = useState(initialProfile);
   const [profiles, setProfiles] = useState(initial.profiles),
     [profile, setProfile] = useState(initial.selected);
@@ -42,11 +51,13 @@ function MultiplayerConnect({ connected }: { connected: () => void }) {
   const [status, setStatus] = useState(initial.error),
     [busy, setBusy] = useState(false);
   const nameInput = useRef<HTMLInputElement>(null);
+  const connecting = useRef(false);
   const local = new URL(location.href);
   local.searchParams.delete("multiplayer");
   const disabled = busy || !!initial.error;
   async function connect(): Promise<void> {
-    if (disabled) return;
+    if (disabled || connecting.current) return;
+    connecting.current = true;
     setBusy(true);
     setStatus("Connecting to world…");
     let session: MultiplayerSession | undefined,
@@ -54,10 +65,19 @@ function MultiplayerConnect({ connected }: { connected: () => void }) {
     try {
       selectGuestProfile(profile);
       saveGuestProfile({ id: profile, name });
+      await prepare?.();
       const { MultiplayerSession } =
         await import("../../../../network/MultiplayerSession");
       session = new MultiplayerSession(endpoint.trim(), profile);
       await session.connect(name.trim());
+      document.body.classList.add("multiplayer-menu");
+      updateLoading({
+        visible: true,
+        title: "Joining your shared world",
+        detail: "Preparing the renderer and restoring server state.",
+        retry: "",
+        recoverable: false,
+      });
       const { MultiplayerGame } =
         await import("../../../../network/MultiplayerGame");
       game = new MultiplayerGame(session);
@@ -66,12 +86,15 @@ function MultiplayerConnect({ connected }: { connected: () => void }) {
     } catch (error) {
       game?.dispose();
       await session?.disconnect();
+      document.body.classList.remove("multiplayer-menu", "multiplayer-game");
+      updateLoading({ visible: false });
       setStatus(
         String(error).includes("Player already connected")
           ? "This character is already connected in another tab. Choose New profile to join as a different player, or close the other session and retry. After a lost connection, reconnection is reserved for up to 20 seconds. Changing Display name does not change the character."
           : String(error),
       );
       setBusy(false);
+      connecting.current = false;
     }
   }
   return (
@@ -179,9 +202,15 @@ function MultiplayerConnect({ connected }: { connected: () => void }) {
       <button type="submit" disabled={disabled}>
         Connect
       </button>
-      <a className="multiplayer-local" href={local.href}>
-        Single Player
-      </a>
+      {back ? (
+        <button type="button" disabled={busy} onClick={back}>
+          Back
+        </button>
+      ) : (
+        <a className="multiplayer-local" href={local.href}>
+          Single Player
+        </a>
+      )}
       <p role="status" aria-live="polite">
         {status}
       </p>
@@ -194,11 +223,13 @@ export function installReactSessionSwitcher(): void {
   document.querySelector(".top-actions")?.prepend(host);
   const root = createRoot(host, "MultiplayerConnect");
   const url = new URL(location.href);
-  url.searchParams.set("multiplayer", "1");
+  url.searchParams.delete("multiplayer");
+  url.searchParams.delete("mode");
+  url.searchParams.delete("seed");
   flushSync(() =>
     root.render(
       <a className="multiplayer-switch" href={url.href}>
-        Multiplayer
+        Main menu
       </a>,
     ),
   );

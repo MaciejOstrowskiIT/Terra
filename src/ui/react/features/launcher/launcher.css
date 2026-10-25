@@ -1,0 +1,256 @@
+/* Standalone launcher: no game styles, external fonts, renderer or image assets. */
+html {
+  background: #142b26;
+}
+body {
+  margin: 0;
+}
+.terra-launcher {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  overflow: auto;
+  color: #263d32;
+  background: #dbe4d6;
+  font:
+    17px/1.55 system-ui,
+    sans-serif;
+  isolation: isolate;
+}
+.terra-launcher *,
+.terra-launcher *::before,
+.terra-launcher *::after {
+  box-sizing: border-box;
+}
+.launcher-landscape {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at 20% 10%, #f4efcf 0, transparent 48%),
+    linear-gradient(150deg, #bfcebd, #718e7e);
+}
+.launcher-landscape i {
+  position: absolute;
+  width: 140%;
+  height: 65%;
+  bottom: -34%;
+  left: -20%;
+  border-radius: 45% 60% 0 0;
+  transform: rotate(-13deg);
+  background: #688478;
+}
+.launcher-landscape i:nth-child(2) {
+  bottom: -43%;
+  transform: rotate(16deg);
+  background: #3d6053;
+}
+.launcher-landscape i:nth-child(3) {
+  bottom: -52%;
+  left: 10%;
+  transform: rotate(-8deg);
+  background: #234538;
+}
+.launcher-layout {
+  width: min(780px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: max(32px, env(safe-area-inset-top)) 0
+    max(26px, env(safe-area-inset-bottom));
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 24px;
+}
+.launcher-brand {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  color: #244236;
+}
+.launcher-brand span {
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -3px;
+}
+.launcher-brand small,
+.launcher-eyebrow,
+.launcher-footer {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+.launcher-brand small {
+  border-left: 1px solid #49685766;
+  padding-left: 24px;
+}
+.launcher-card {
+  padding: clamp(24px, 5vw, 48px);
+  border: 1px solid #ffffff88;
+  border-radius: 22px;
+  background: #f5f4eaf5;
+  box-shadow: 0 28px 100px #122d2930;
+}
+.terra-launcher h1 {
+  font:
+    500 clamp(30px, 5vw, 48px)/1.12 system-ui,
+    sans-serif;
+  letter-spacing: -0.04em;
+  margin: 16px 0 20px;
+  color: #263d32;
+}
+.terra-launcher p {
+  margin: 12px 0;
+}
+.launcher-eyebrow {
+  color: #647563;
+}
+.launcher-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 30px 0;
+}
+.terra-launcher button {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid #a6b39d;
+  border-radius: 9px;
+  color: #284333;
+  background: #e6eadc;
+  padding: 12px 20px;
+  min-height: 48px;
+}
+.terra-launcher button:hover:not(:disabled) {
+  background: #d4dfca;
+  border-color: #69866a;
+}
+.terra-launcher button:focus-visible,
+.terra-launcher input:focus-visible,
+.terra-launcher select:focus-visible {
+  outline: 3px solid #879c68;
+  outline-offset: 4px;
+}
+.terra-launcher button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.launcher-modes button {
+  display: grid;
+  text-align: left;
+  gap: 8px;
+  padding: 24px;
+  background: #f4f5ec;
+}
+.launcher-modes button > span {
+  font-size: 28px;
+  color: #8b9b70;
+}
+.launcher-modes strong {
+  font-size: 24px;
+}
+.launcher-modes small {
+  font-size: 15px;
+  color: #63725e;
+  font-weight: 400;
+}
+.launcher-modes b {
+  justify-self: end;
+  font-size: 24px;
+}
+.launcher-help {
+  color: #65715f;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.launcher-setup label {
+  display: grid;
+  gap: 8px;
+  margin: 20px 0;
+  font-weight: 600;
+}
+.launcher-setup input,
+.launcher-setup select {
+  width: 100%;
+  padding: 14px;
+  border: 1px solid #a6b39d;
+  border-radius: 8px;
+  background: #fffef7;
+  color: #253d31;
+  font: inherit;
+  min-height: 50px;
+}
+.launcher-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+.terra-launcher .launcher-primary {
+  background: #2f503e;
+  color: #fffde8;
+  border-color: #2f503e;
+}
+.terra-launcher .launcher-primary:hover:not(:disabled) {
+  background: #234334;
+}
+.launcher-error {
+  color: #913f2d;
+  overflow-wrap: anywhere;
+}
+.launcher-footer {
+  color: #e4ead9;
+  text-align: center;
+}
+#game-launcher .multiplayer-connect {
+  position: static;
+  inset: auto;
+  transform: none;
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#game-launcher .multiplayer-connect h1 {
+  font-size: clamp(30px, 5vw, 48px);
+}
+#game-launcher .multiplayer-connect [role="status"] {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .launcher-layout {
+    width: calc(100% - 24px);
+    gap: 16px;
+    padding-top: max(16px, env(safe-area-inset-top));
+  }
+  .launcher-brand small {
+    font-size: 9px;
+  }
+  .launcher-modes {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin: 22px 0;
+  }
+  .launcher-modes button {
+    grid-template-columns: 36px 1fr 24px;
+    padding: 18px;
+    column-gap: 14px;
+  }
+  .launcher-modes button > span {
+    grid-row: 1 / 3;
+  }
+  .launcher-modes small {
+    grid-column: 2;
+  }
+  .launcher-modes b {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    align-self: center;
+  }
+}

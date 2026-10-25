@@ -6,6 +6,7 @@
     "mod:new": "node scripts/create-mod.mjs",
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
+    "check:launcher": "node scripts/check-launcher-bundle.mjs",
     "typecheck": "tsc --noEmit",
     "typecheck:server": "tsc --noEmit -p server/tsconfig.json",
     "build:server": "npm run typecheck:server && node scripts/build-server.mjs",

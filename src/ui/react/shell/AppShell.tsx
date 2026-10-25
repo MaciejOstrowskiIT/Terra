@@ -30,6 +30,9 @@ export function AppShell() {
           <span className="brand-caption">WORLD EXPLORER</span>
         </a>
         <div className="top-actions">
+          <a className="icon-button" href={import.meta.env.BASE_URL}>
+            Main menu
+          </a>
           <span className="version">EXPERIMENT 011</span>
           <button
             id="settings"
