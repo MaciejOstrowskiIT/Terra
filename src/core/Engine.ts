@@ -1,4 +1,5 @@
 import { isBlankSeed } from "../world/SandboxSeed";
+import { FootstepAudio } from "../player/FootstepAudio";
 import RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three/webgpu";
 import { BuildingController } from "../building/BuildingController";
@@ -225,6 +226,7 @@ export class Engine {
   private combat!: CombatSystem;
   private underground!: UndergroundWorldManager;
   private weather!: WeatherManager;
+  private footsteps!: FootstepAudio;
 
   private spawnLookAt: Vec3 | null = null;
   private resumeOnSpawn = false;
@@ -522,6 +524,7 @@ export class Engine {
       this.animals,
       this.renderer,
     );
+    this.footsteps = new FootstepAudio(this.animals.audio, () => this.world.generator);
     this.water = new WaterVolumeSystem(() => this.world.generator);
     this.player.swimming.water = this.water;
     this.environment.water = this.water;
@@ -1690,6 +1693,7 @@ export class Engine {
           !this.builder.active &&
           !this.mutations.survival.dead,
       );
+      this.footsteps.update(dt, this.player, wildlifeActive && this.input.active);
       for (let i = 0; i < 6; i++)
         if (
           this.input.consume(`Digit${i + 1}`) ||
@@ -1867,6 +1871,7 @@ export class Engine {
     this.stationEffects?.dispose();
     this.underground?.dispose();
     this.weather?.dispose();
+    this.footsteps?.dispose();
     this.animals?.dispose();
 
     this.food?.clear();

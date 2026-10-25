@@ -1,0 +1,164 @@
+/* React owns these controls; do not depend on lil-gui's injected DOM stylesheet. */
+[data-react-settings] {
+  --settings-accent: #345f45;
+  color: #263f34;
+  font:
+    14px/1.45 "DM Sans",
+    sans-serif;
+}
+
+[data-react-settings] .lil-gui {
+  width: 100%;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+[data-react-settings] .lil-gui:not(.root) {
+  margin: 10px 0;
+  border: 1px solid #38563e26;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #ffffff45;
+}
+
+[data-react-settings] .lil-gui > .title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 0;
+  text-align: left;
+  font: inherit;
+  font-weight: 650 !important;
+  cursor: pointer;
+  background: #dce5d675 !important;
+}
+
+[data-react-settings] .lil-gui > .title::before {
+  content: "›";
+  font-size: 22px;
+  line-height: 1;
+  transform: rotate(90deg);
+}
+
+[data-react-settings] .lil-gui.closed > .title::before {
+  transform: none;
+}
+
+[data-react-settings] .lil-gui > .children {
+  padding: 6px 10px;
+}
+
+[data-react-settings] .lil-gui.root > .children {
+  padding: 0;
+}
+
+[data-react-settings] .controller {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(90px, 44%);
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 7px 0;
+  border-bottom: 1px solid #375b3514;
+}
+
+[data-react-settings] .controller:last-child {
+  border-bottom: 0;
+}
+[data-react-settings] .controller[hidden] {
+  display: none;
+}
+[data-react-settings] .controller .name {
+  overflow-wrap: anywhere;
+}
+[data-react-settings] .widget {
+  min-width: 0;
+}
+
+[data-react-settings] .widget :is(input, select, button) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 38px;
+  margin: 0;
+  padding: 7px 9px;
+  border: 1px solid #536b4345;
+  border-radius: 7px;
+  background: #fffdf5;
+  color: #263f34;
+  font: inherit;
+}
+
+[data-react-settings] .widget input[type="checkbox"] {
+  display: block;
+  width: 24px;
+  min-height: 24px;
+  height: 24px;
+  margin-left: auto;
+  appearance: auto;
+  accent-color: var(--settings-accent);
+  cursor: pointer;
+}
+
+[data-react-settings] .widget input[type="color"] {
+  padding: 3px;
+}
+[data-react-settings] .controller.lil-function {
+  display: block;
+}
+[data-react-settings] .controller.lil-function > .name {
+  display: none;
+}
+[data-react-settings] .widget button {
+  background: var(--settings-accent);
+  color: #fffbed;
+  border-color: transparent;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+[data-react-settings] .widget :disabled {
+  background: #e7ebdf;
+  color: #526449;
+  border-color: transparent;
+  opacity: 1;
+  cursor: default;
+}
+
+[data-react-settings] :is(input, select, button):focus-visible {
+  outline: 2px solid var(--settings-accent);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  [data-react-settings] .lil-gui > .title:hover {
+    background: #d0ddc5 !important;
+  }
+  [data-react-settings] .widget button:hover {
+    background: #254d34;
+  }
+}
+
+@media (pointer: coarse) {
+  [data-react-settings] .widget :is(input, select, button) {
+    min-height: 44px;
+  }
+  [data-react-settings] .widget input[type="checkbox"] {
+    min-height: 28px;
+    height: 28px;
+    width: 28px;
+  }
+  [data-react-settings] .controller {
+    min-height: 50px;
+  }
+}
+
+@media (max-width: 360px) {
+  [data-react-settings] .controller {
+    grid-template-columns: minmax(0, 1fr) minmax(70px, 40%);
+    gap: 7px;
+  }
+}
