@@ -28,13 +28,20 @@ export class BiomeGenerator {
     z: number,
     height: number,
     slope: number,
-  ): { name: BiomeName; color: RGB; forest: number; snow: number } {
+  ): {
+    name: BiomeName;
+    color: RGB;
+    forest: number;
+    snow: number;
+    grass?: number;
+  } {
     if (isBlankSeed(this.config.seed))
       return {
         name: "Grasslands",
         color: [0.18, 0.22, 0.18],
         forest: 0,
         snow: 0,
+        grass: 0,
       };
     const altitude = (height - this.config.seaLevel) / this.config.heightScale;
     const temperature =
@@ -61,10 +68,11 @@ export class BiomeGenerator {
       (1 - smoothstep(0.85, 1.9, slope));
     const beach = 1 - smoothstep(2, 10, height - this.config.seaLevel);
     let color = blend(palettes.grass, palettes.forest, forest);
-    color = blend(color, palettes.sand, desert);
-    color = blend(color, palettes.rock, mountain);
+    color = blend(color, palettes.sand, smoothstep(0.05, 0.45, desert));
+    color = blend(color, palettes.snow, smoothstep(0.25, 0.5, mountain));
+    color = blend(color, palettes.rock, smoothstep(1, 1.7, slope));
     color = blend(color, palettes.snow, snow);
-    color = blend(color, palettes.beach, beach);
+    color = blend(color, palettes.beach, smoothstep(0.08, 0.5, beach));
     const variation = this.climate.sample(x * 0.025, z * 0.025) * 0.035;
     color = color.map((c) => Math.max(0, c + variation)) as RGB;
     let name: BiomeName = "Grasslands";
@@ -74,6 +82,12 @@ export class BiomeGenerator {
     if (snow > 0.45) name = "Snowy mountains";
     if (beach > 0.5) name = "Beaches";
     if (height < this.config.seaLevel) name = "Ocean";
-    return { name, color, forest, snow };
+    const grass =
+      (1 - smoothstep(0.15, 0.45, desert)) *
+      (1 - smoothstep(0.15, 0.5, mountain)) *
+      (1 - smoothstep(0.05, 0.4, snow)) *
+      (1 - smoothstep(0.1, 0.5, beach)) *
+      (1 - smoothstep(0.4, 0.85, slope));
+    return { name, color, forest, snow, grass };
   }
 }

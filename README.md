@@ -4,6 +4,8 @@ TypeScript, Three.js WebGPU, Rapier and deterministic streamed terrain, with Rea
 
 ## React UI
 
+Normal worlds now use **streamed instanced grass** with continuous sand/snow/grass biome transitions. Mountains, deserts and beaches exclude grass. Configure **Settings → Rendering → Grass** (density, distance, wind); controls are local and independent of landscape render distance. See [grass rendering and settings](docs/grass-world.md).
+
 Visual grass prototype: open **`?seed=blankgrass`** for a 40 × 40 m meadow with green ground, instanced blades, flowers, GPU wind, density/distance controls and a fixed-camera A/B benchmark. Ordinary worlds are unchanged. See [grass study and recorded results](docs/grass-study.md).
 
 Tablet keyboard covers: choose **Controls → Keyboard + touch look** for WASD plus finger camera control. The mode selector remains available in-game. The radial building picker supports slide-to-preview/release-to-select gestures. See [tablet controls and UI](docs/tablet-controls.md).

@@ -4,7 +4,7 @@ import type { World } from "../world/World";
 import { ContinentalGenerator } from "../world/ContinentalGenerator";
 import { estimateWorldBuffers } from "./exploration/WorldMemoryMetrics";
 import { RiverDebugOverlay } from "./exploration/RiverDebugOverlay";
-import { WorldAtlas } from "./exploration/WorldAtlas";
+import { WorldAtlas } from "./exploration/WorldAtlas.tsx";
 
 export class WorldExplorationView {
   private state = {

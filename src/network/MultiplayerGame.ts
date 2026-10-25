@@ -187,6 +187,7 @@ export class MultiplayerGame {
       this.scene,
       this.interaction,
     );
+    this.world.grass.buildings = store.buildings;
     this.builder = new BuildingController(
       store.buildings,
       this.buildings,

@@ -28,6 +28,16 @@ export async function buildGameSettings(
     context.quality,
     context.world.distant.vegetation,
   );
+  const grassStats = context.panel.gui.addFolder("Grass performance");
+  for (const key of [
+    "tiles",
+    "clumps",
+    "queued",
+    "generationMs",
+    "uploadMs",
+  ] as const)
+    grassStats.add(context.world.grass.stats, key).listen().disable();
+  grassStats.close();
   context.weather.controls(context.panel.gui);
   context.testTools = new TestToolsSettings(
     context.mutations,

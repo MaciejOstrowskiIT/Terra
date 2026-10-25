@@ -32,6 +32,11 @@ export interface WorldConfig {
   amplitude: number;
   lacunarity: number;
   persistence: number;
+  /** Local visual grass preferences; never included in generation metadata. */
+  grassEnabled?: boolean;
+  grassDensity?: number;
+  grassDistance?: number;
+  grassWind?: boolean;
   vegetationDensity: number;
   wireframe: boolean;
   fog: boolean;
@@ -57,6 +62,10 @@ export const defaultConfig: WorldConfig = {
   amplitude: 1,
   lacunarity: 2.04,
   persistence: 0.48,
+  grassEnabled: true,
+  grassDensity: 1,
+  grassDistance: 56,
+  grassWind: true,
   vegetationDensity: 1,
   wireframe: false,
   fog: true,
@@ -98,6 +107,8 @@ export interface ChunkData {
   gridResolution?: number;
   entranceRevision?: string;
   biomeColors?: Float32Array;
+  /** Cached visual habitat samples on the original terrain grid. */
+  grassCoverage?: Float32Array;
   waterPositions?: Float32Array;
   waterAttributes?: Float32Array;
   positions: Float32Array;

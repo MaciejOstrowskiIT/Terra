@@ -356,6 +356,7 @@ export class Engine {
       this.scene,
       this.interaction,
     );
+    this.world.grass.buildings = this.mutations.buildings;
     this.buildings.toggleGuard = (p, progress) =>
       !buildingRegistry.get(p.type)?.hinge ||
       this.buildings.physics.validateDoorToggle(

@@ -116,6 +116,7 @@ export class ContinentalGenerator implements WorldGenerator {
             : this.height(cx * size + x * step, cz * size + z * step);
     const positions = new Float32Array(count * 3),
       normals = new Float32Array(count * 3),
+      grassCoverage = new Float32Array(count),
       colors = new Float32Array(count * 3),
       biomeColor = new Float32Array(count * 3),
       indices = new Uint32Array(n * n * 6);
@@ -145,6 +146,7 @@ export class ContinentalGenerator implements WorldGenerator {
         positions.set([ix * step, h, iz * step], i);
         normals.set([-dx * inv, inv, -dz * inv], i);
         colors.set(b.color, i);
+        grassCoverage[i / 3] = b.grass ?? 0;
         biomeColor.set(biomeColors[b.name], i);
       }
     for (let z = 0; z < n; z++)
@@ -155,6 +157,8 @@ export class ContinentalGenerator implements WorldGenerator {
       }
     const springs = visualOnly ? [] : riverSprings(this, cx, cz);
     return {
+      gridResolution: n,
+      grassCoverage: includeDetails ? grassCoverage : undefined,
       positions,
       normals,
       colors,

@@ -2,7 +2,7 @@ import { generationMetadata } from "./GenerationMetadata";
 import type { ChunkData, ChunkRequest } from "./types";
 
 // Bump whenever generation code changes without a new world-generator version.
-export const TERRAIN_CACHE_REVISION = 2;
+export const TERRAIN_CACHE_REVISION = 4;
 export function generatedChunkKey(
   job: ChunkRequest,
   layer: "chunk" | "horizon" = "chunk",
@@ -45,7 +45,12 @@ function bytes(data: ChunkData): number {
     data.colors.byteLength +
     data.indices.byteLength +
     data.details.length * 128;
-  for (const a of [data.waterPositions, data.waterAttributes, data.biomeColors])
+  for (const a of [
+    data.waterPositions,
+    data.waterAttributes,
+    data.biomeColors,
+    data.grassCoverage,
+  ])
     total += a?.byteLength ?? 0;
   if (data.forest)
     for (const a of [

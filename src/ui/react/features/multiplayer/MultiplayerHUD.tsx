@@ -13,15 +13,22 @@ export function mountMultiplayerHUD(actions: {
     detailDistance?: number;
     simulationDistance?: number;
     objectDetail?: number;
+    grassDensity?: number;
+    grassDistance?: number;
+    grassEnabled?: boolean;
+    grassWind?: boolean;
   };
   changeGraphics(
     key:
       | "renderDistance"
       | "detailDistance"
       | "simulationDistance"
-      | "objectDetail",
+      | "objectDetail"
+      | "grassDensity"
+      | "grassDistance",
     value: number,
   ): void;
+  changeGrass(key: "grassEnabled" | "grassWind", enabled: boolean): void;
   forest: { enabled: boolean; adaptive: boolean };
   simulation: { latencyMs: number; jitterMs: number; inputLossPercent: number };
 }) {
@@ -44,6 +51,8 @@ export function mountMultiplayerHUD(actions: {
               ["detailDistance", "Detailed terrain (chunks)", 2, 6, 1],
               ["simulationDistance", "Local physics distance (m)", 96, 256, 16],
               ["objectDetail", "Object detail reach", 0.5, 1.5, 0.1],
+              ["grassDensity", "Grass density", 0, 2, 0.1],
+              ["grassDistance", "Grass distance (m)", 16, 96, 8],
             ] as const
           ).map(([key, label, min, max, step]) => (
             <label key={key}>
@@ -53,7 +62,14 @@ export function mountMultiplayerHUD(actions: {
                 min={min}
                 max={max}
                 step={step}
-                defaultValue={actions.graphics[key] ?? min}
+                defaultValue={
+                  actions.graphics[key] ??
+                  (key === "grassDensity"
+                    ? 1
+                    : key === "grassDistance"
+                      ? 56
+                      : min)
+                }
                 onChange={(e) => {
                   const n = Number(e.currentTarget.value);
                   if (Number.isFinite(n))
@@ -79,6 +95,16 @@ export function mountMultiplayerHUD(actions: {
                 onChange={(e) => {
                   actions.forest[key] = e.currentTarget.checked;
                 }}
+              />
+            </label>
+          ))}
+          {(["grassEnabled", "grassWind"] as const).map((key) => (
+            <label key={key}>
+              {key === "grassEnabled" ? "Enable grass" : "Grass wind"}
+              <input
+                type="checkbox"
+                defaultChecked={actions.graphics[key] !== false}
+                onChange={(e) => actions.changeGrass(key, e.target.checked)}
               />
             </label>
           ))}

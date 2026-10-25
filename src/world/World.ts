@@ -1,3 +1,4 @@
+import { GrassWorld } from "./GrassWorld";
 import { GrassStudyRenderer } from "./GrassStudyRenderer";
 import * as THREE from "three/webgpu";
 import { ChunkManager } from "./ChunkManager";
@@ -12,6 +13,7 @@ import { profiler } from "../profiling/PerformanceProfiler";
 import type { WorldConfig } from "./types";
 
 export class World {
+  readonly grass: GrassWorld;
   grassStudy?: GrassStudyRenderer;
   private waterMetricsAt = 0;
   caveTemperature = 10;
@@ -42,6 +44,7 @@ export class World {
     this.generator = new TerrainGenerator(config);
     this.chunks = new ChunkManager(scene, config);
     this.chunks.streamingBudget = this.streaming;
+    this.grass = new GrassWorld(scene, config, this.chunks, this.streaming);
     this.distant = new DistantTerrain(scene, config);
     this.distant.streamingBudget = this.streaming;
     this.seams = new TerrainSeams(
@@ -67,6 +70,7 @@ export class World {
         : undefined;
   }
   regenerate(): void {
+    this.grass.reset();
     this.generator = new TerrainGenerator(this.config);
     this.chunks.reset();
     this.distant.reset();
@@ -86,6 +90,7 @@ export class World {
     if (!frameStarted) this.streaming.beginFrame();
     this.chunks.setView(camera);
     this.chunks.update(camera.position);
+    this.grass.update(camera, this.underground < 0.05);
     if (this.coverageRevision !== this.chunks.revision) {
       this.coverageRevision = this.chunks.revision;
       this.coverage.length = 0;
