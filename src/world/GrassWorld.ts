@@ -24,10 +24,17 @@ interface Tile {
   output?: GrassTileOutput;
   mesh?: THREE.InstancedMesh;
   far: boolean;
-  born: number;
+  born?: number;
   requestId?: number;
   revealed?: boolean;
   entranceRevision?: string;
+}
+function revealProgress(tile: Tile, now: number): number {
+  const t =
+    tile.born === undefined
+      ? 0
+      : Math.min(1, Math.max(0, (now - tile.born) / 900));
+  return t * t * (3 - 2 * t);
 }
 /** Visual tiles only. The server never uses camera-dependent foliage for simulation. */
 export class GrassWorld {
@@ -118,7 +125,7 @@ export class GrassWorld {
     }
     if (density !== this.density) {
       this.density = density;
-      for (const tile of this.tiles.values()) this.setCount(tile, now);
+      for (const tile of this.tiles.values()) this.setCount(tile);
     }
     if (this.ready && this.budget.permit("grass.upload")) {
       const started = performance.now(),
@@ -127,7 +134,7 @@ export class GrassWorld {
       const tile = this.tiles.get(result.key);
       if (tile && tile.requestId === result.id) {
         tile.output = result;
-        tile.born = now;
+        tile.born = undefined;
         tile.revealed = false;
         this.install(tile);
         this.stats.generationMs = result.ms;
@@ -135,11 +142,14 @@ export class GrassWorld {
       this.stats.uploadMs = performance.now() - started;
       this.budget.charge(started);
     }
-    // Bounded tile list, no per-blade transforms. Reveal only changes draw counts.
+    // Start after backend preparation makes the mesh visible, not at worker completion.
+    // One uniform per tile; instance transforms and draw counts stay fixed.
     for (const tile of this.tiles.values())
-      if (tile.mesh && !tile.revealed) {
-        this.setCount(tile, now);
-        if (now - tile.born >= 500) tile.revealed = true;
+      if (tile.mesh?.visible && !tile.revealed) {
+        tile.born ??= now;
+        const progress = revealProgress(tile, now);
+        tile.mesh.userData.grassReveal = progress;
+        if (progress === 1) tile.revealed = true;
       }
     if (!this.pending && !this.ready && this.budget.permit("grass.dispatch"))
       this.dispatch(camera.position);
@@ -171,7 +181,8 @@ export class GrassWorld {
         this.tiles.delete(key);
         continue;
       }
-      const far = tile.far ? d > 24 : d > 32;
+      // Both swap points lie beyond the shader's 24–32 m detail fade.
+      const far = tile.far ? d > 36 : d > 40;
       if (far !== tile.far && tile.mesh) {
         // Geometry changes only on hysteretic tile crossings; material stays shared.
         tile.far = far;
@@ -211,8 +222,7 @@ export class GrassWorld {
         z: p.z,
         data: chunk.data,
         entranceRevision: chunk.data.entranceRevision,
-        far: p.d > 32,
-        born: 0,
+        far: p.d > 40,
       });
     }
   }
@@ -281,27 +291,62 @@ export class GrassWorld {
       tile.far ? this.far : this.near,
       this.shader.material,
       output.matrices.length / 16,
+      () => {
+        const geometry = (tile.far ? this.far : this.near).clone();
+        const capacity =
+          2 **
+          Math.ceil(Math.log2(Math.max(1024, output.matrices.length / 16)));
+        geometry.setAttribute(
+          "grassRoot",
+          new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3),
+        );
+        geometry.setAttribute(
+          "grassBasis",
+          new THREE.InstancedBufferAttribute(new Float32Array(capacity * 2), 2),
+        );
+        return geometry;
+      },
     );
     mesh.position.set(tile.x * SIZE, 0, tile.z * SIZE);
     mesh.updateMatrix();
     mesh.instanceMatrix.array.set(output.matrices);
     mesh.instanceColor!.array.set(output.colors);
+    const roots = mesh.geometry.getAttribute(
+      "grassRoot",
+    ) as THREE.InstancedBufferAttribute;
+    const basis = mesh.geometry.getAttribute(
+      "grassBasis",
+    ) as THREE.InstancedBufferAttribute;
+    for (let i = 0; i < output.matrices.length / 16; i++) {
+      roots.setXYZ(
+        i,
+        output.matrices[i * 16 + 12],
+        output.matrices[i * 16 + 13],
+        output.matrices[i * 16 + 14],
+      );
+      basis.setXY(i, output.matrices[i * 16], output.matrices[i * 16 + 8]);
+    }
+    roots.needsUpdate = true;
+    basis.needsUpdate = true;
     mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = true;
     mesh.computeBoundingSphere();
     if (mesh.boundingSphere) mesh.boundingSphere.radius += 0.4;
     mesh.name = "ground-grass";
     mesh.userData.grass = true;
+    // Preserve reveal when swapping LOD; newly generated tiles start hidden.
+    mesh.userData.grassReveal = tile.revealed
+      ? 1
+      : revealProgress(tile, performance.now());
     tile.mesh = mesh;
-    this.setCount(tile, performance.now());
+    this.setCount(tile);
     this.group.add(mesh);
     freezeWorldTransforms(mesh);
     this.chunks.prepareDecorations(mesh);
   }
-  private setCount(tile: Tile, now: number): void {
+  private setCount(tile: Tile): void {
     if (tile.mesh && tile.output) {
-      const reveal = Math.min(1, Math.max(0.02, (now - tile.born) / 500));
       tile.mesh.count = Math.floor(
-        (((tile.output.matrices.length / 16) * this.density) / 2) * reveal,
+        ((tile.output.matrices.length / 16) * this.density) / 2,
       );
     }
   }

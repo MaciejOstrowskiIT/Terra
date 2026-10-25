@@ -2,7 +2,8 @@ import * as THREE from "three/webgpu";
 export function grassBladeGeometry(): THREE.BufferGeometry {
   const vertices: number[] = [],
     indices: number[] = [],
-    colors: number[] = [];
+    colors: number[] = [],
+    detail: number[] = [];
   for (let blade = 0; blade < 7; blade++) {
     const angle = blade * 2.4,
       height = 0.42 + (blade % 4) * 0.12,
@@ -20,6 +21,7 @@ export function grassBladeGeometry(): THREE.BufferGeometry {
           z + Math.cos(angle) * bend - Math.sin(angle) * side * width * (1 - t),
         );
         colors.push(0.8 + t * 0.2, 0.8 + t * 0.2, 0.8 + t * 0.2);
+        detail.push(blade >= 3 ? 1 : 0);
       }
     }
     vertices.push(
@@ -28,6 +30,7 @@ export function grassBladeGeometry(): THREE.BufferGeometry {
       z + Math.cos(angle) * 0.23,
     );
     colors.push(1, 1, 1);
+    detail.push(blade >= 3 ? 1 : 0);
     indices.push(
       start,
       start + 2,
@@ -49,6 +52,7 @@ export function grassBladeGeometry(): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  g.setAttribute("grassDetail", new THREE.Float32BufferAttribute(detail, 1));
   g.setIndex(indices);
   g.computeVertexNormals();
   g.computeBoundingSphere();
